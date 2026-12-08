@@ -134,12 +134,16 @@ describe("ProjectTopBar help control", () => {
     expect(screen.getByTestId("notifications-sheet")).toBeTruthy();
   });
 
-  it("keeps both label lines truncating, which is what stops a third control overflowing the bar", async () => {
+  it("keeps both label lines capped, which is what stops a third control overflowing the bar", async () => {
     await renderBar();
 
     // The project name was already capped; the subtitle was not, and adding the help mark cut
-    // its width budget by roughly a third on the narrowest supported phone.
-    expect(screen.getByText("Villa Les Oliviers").props.numberOfLines).toBe(1);
+    // its width budget by roughly a third on the narrowest supported phone. Wave 9: the name
+    // may take a second line (Android cut "Nhà 5 – Vitr…" at 360 dp), never a third.
+    expect(screen.getByText("Villa Les Oliviers").props.numberOfLines).toBe(2);
+    expect(screen.getByTestId("project-top-bar-name")).toHaveTextContent(
+      "Villa Les Oliviers",
+    );
     expect(
       screen.getByText(i18n.t("shell.switchProject")).props.numberOfLines,
     ).toBe(1);
