@@ -4,6 +4,7 @@ import { Pressable, Text, View } from "react-native";
 
 import { useShell } from "@/components/shell/shell-context";
 import { Icon } from "@/components/ui/icon";
+import { useAnySheetOpen } from "@/components/ui/sheet";
 import { useChatChannels, useChatEnabled } from "@/features/chat/chat-api";
 import { useSelectedProject } from "@/features/projects/selected-project";
 import { useTokens } from "@/theme/tokens";
@@ -41,7 +42,9 @@ export function useChatFabReserve(base = 24): number {
 
 /**
  * Floating chat button (design 2a): 52 px card circle bottom-right above the tab bar with the
- * total unread count as an accent pill. Rendered only when the backend enables chat.
+ * total unread count as an accent pill. Rendered only when the backend enables chat, and not
+ * while a shell sheet or any bottom sheet is open (L0-01): it is then neither drawn nor
+ * touchable nor announced.
  */
 export function ChatFab() {
   const { t } = useTranslation();
@@ -49,12 +52,13 @@ export function ChatFab() {
   const router = useRouter();
   const pathname = usePathname();
   const { tabBarHeight, sheet } = useShell();
+  const sheetOpen = useAnySheetOpen();
   const { projectId } = useSelectedProject();
   const enabled = useChatEnabled();
   const onProjectTab = PROJECT_TAB_PATHS.has(pathname);
   const channels = useChatChannels(enabled && onProjectTab);
 
-  if (!enabled || !onProjectTab || sheet !== null) return null;
+  if (!enabled || !onProjectTab || sheet !== null || sheetOpen) return null;
   const unread = (channels.data ?? []).reduce(
     (sum, channel) => sum + channel.unread_count,
     0,

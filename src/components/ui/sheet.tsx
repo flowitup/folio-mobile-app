@@ -4,7 +4,14 @@ import {
   BottomSheetScrollView,
 } from "@gorhom/bottom-sheet";
 import type { BottomSheetBackdropProps } from "@gorhom/bottom-sheet";
-import { forwardRef, useCallback, useEffect, useRef, useState } from "react";
+import {
+  forwardRef,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import type { PropsWithChildren } from "react";
 import { BackHandler, Keyboard, Platform, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -12,6 +19,35 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTokens } from "@/theme/tokens";
 
 const DEFAULT_SNAP_POINTS = ["50%", "90%"];
+
+/**
+ * How many sheets are open right now, for what floats over the screen (the chat button) and
+ * must step aside while one is: a sheet is presented in a portal above the screen, so the
+ * screen itself cannot tell.
+ */
+let openSheets = 0;
+const openSheetListeners = new Set<() => void>();
+
+function countOpenSheet(delta: 1 | -1) {
+  openSheets += delta;
+  openSheetListeners.forEach((listener) => listener());
+}
+
+function subscribeOpenSheets(listener: () => void) {
+  openSheetListeners.add(listener);
+  return () => {
+    openSheetListeners.delete(listener);
+  };
+}
+
+/** True while any `Sheet` is open: from the moment it starts to slide in until it has closed. */
+export function useAnySheetOpen(): boolean {
+  return useSyncExternalStore(
+    subscribeOpenSheets,
+    () => openSheets > 0,
+    () => false,
+  );
+}
 
 type Props = PropsWithChildren<{
   title?: string;
@@ -79,6 +115,11 @@ export const Sheet = forwardRef<BottomSheetModal, Props>(function Sheet(
     setOpen(false);
     onDismiss?.();
   }, [onDismiss]);
+  useEffect(() => {
+    if (!open) return;
+    countOpenSheet(1);
+    return () => countOpenSheet(-1);
+  }, [open]);
   useEffect(() => {
     if (!open) return;
     const subscription = BackHandler.addEventListener(
