@@ -134,6 +134,10 @@ export function FloatingTabBar({ state, navigation }: TabBarProps) {
   const { workerMode } = useWorkerMode();
   const pathname = usePathname();
   const keyboardShown = useKeyboardShown();
+  // The item under the finger, for the pressed tint. Not a `style` function: css-interop drops
+  // those on the phone (native-rootcause.md, cause 1), which had packed the items to the left
+  // and taken the active pill away.
+  const [pressedKey, setPressedKey] = useState<string | null>(null);
 
   const currentRoute = state.routes[state.index];
   const currentName = currentRoute?.name ?? "index";
@@ -239,10 +243,17 @@ export function FloatingTabBar({ state, navigation }: TabBarProps) {
               accessibilityShowsLargeContentViewer
               accessibilityLargeContentTitle={label}
               onPress={item.onPress}
-              style={({ pressed }) => ({
-                // Width follows the label; the free space is shared equally. Shrinking only
-                // happens if the labels ever outgrow the bar, where the label then steps its
-                // size down (adjustsFontSizeToFit) instead of being cut.
+              onPressIn={() => setPressedKey(item.key)}
+              onPressOut={() =>
+                setPressedKey((current) =>
+                  current === item.key ? null : current,
+                )
+              }
+              style={{
+                // Width follows the label; the free space is shared equally, so the gaps
+                // between labels are equal. Shrinking only happens if the labels ever outgrow
+                // the bar, where the label then steps its size down (adjustsFontSizeToFit)
+                // instead of being cut.
                 flexGrow: 1,
                 flexShrink: 1,
                 flexBasis: "auto",
@@ -255,10 +266,10 @@ export function FloatingTabBar({ state, navigation }: TabBarProps) {
                 gap: 2,
                 backgroundColor: item.active
                   ? colors.activePill
-                  : pressed
+                  : pressedKey === item.key
                     ? colors.pressed
                     : undefined,
-              })}
+              }}
             >
               <Icon name={iconOf(item.key)} size={22} color={mark} />
               <Text

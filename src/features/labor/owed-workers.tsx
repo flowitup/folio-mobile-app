@@ -41,7 +41,8 @@ function monthCaption(month: string, asOf: string): string {
   );
 }
 
-function OwedRow({
+/** One worker of "Lương": name and months | amount | chevron (exported for the native style test). */
+export function OwedRow({
   name,
   amount,
   caption,
@@ -65,7 +66,11 @@ function OwedRow({
       accessibilityLabel={[name, amount, caption].filter(Boolean).join(", ")}
       onPress={onPress}
       android_ripple={{ color: tokens.line }}
-      style={({ pressed }) => ({
+      // Pressed: the ripple on Android, 70 % on iOS. A plain style, never a function: css-interop
+      // drops a style function on the phone (native-rootcause.md, cause 1: name, months, amount
+      // and chevron had stacked into a column).
+      className={Platform.OS !== "android" ? "active:opacity-70" : undefined}
+      style={{
         minHeight: ROW_MIN_HEIGHT,
         paddingVertical: 9,
         flexDirection: "row",
@@ -73,8 +78,7 @@ function OwedRow({
         gap: 12,
         borderTopWidth: first ? 0 : 1,
         borderTopColor: tokens.line,
-        opacity: pressed && Platform.OS !== "android" ? 0.7 : 1,
-      })}
+      }}
     >
       <View style={{ flex: 1 }}>
         <Text
@@ -191,13 +195,13 @@ export function OwedWorkersList({
         accessibilityState={{ expanded: settledOpen }}
         onPress={() => setSettledOpen((open) => !open)}
         android_ripple={{ color: tokens.line }}
-        style={({ pressed }) => ({
+        className={Platform.OS !== "android" ? "active:opacity-70" : undefined}
+        style={{
           minHeight: 56,
           flexDirection: "row",
           alignItems: "center",
           gap: 12,
-          opacity: pressed && Platform.OS !== "android" ? 0.7 : 1,
-        })}
+        }}
       >
         <Text
           style={{

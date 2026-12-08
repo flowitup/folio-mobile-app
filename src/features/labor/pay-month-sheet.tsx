@@ -67,7 +67,8 @@ function owedLines(workers: OwedWorker[] | undefined): OwedWorker[] {
   return sortOwed((workers ?? []).filter((w) => (centsOf(w.owed) ?? 0) > 0));
 }
 
-function TickRow({
+/** One worker of the sheet: tick | name | amount on one line (exported for the native style test). */
+export function TickRow({
   worker,
   ticked,
   first,
@@ -88,7 +89,11 @@ function TickRow({
       accessibilityLabel={`${worker.name}, ${amount}`}
       onPress={onToggle}
       android_ripple={{ color: tokens.line }}
-      style={({ pressed }) => ({
+      // Pressed: the ripple on Android, 70 % on iOS. A plain style, never a function: css-interop
+      // drops a style function on the phone (native-rootcause.md, cause 1: the row had become a
+      // column, tick over name over amount).
+      className={Platform.OS !== "android" ? "active:opacity-70" : undefined}
+      style={{
         minHeight: ROW_MIN_HEIGHT,
         paddingVertical: 8,
         flexDirection: "row",
@@ -96,8 +101,7 @@ function TickRow({
         gap: 12,
         borderTopWidth: first ? 0 : 1,
         borderTopColor: tokens.line,
-        opacity: pressed && Platform.OS !== "android" ? 0.7 : 1,
-      })}
+      }}
     >
       <View
         style={{
