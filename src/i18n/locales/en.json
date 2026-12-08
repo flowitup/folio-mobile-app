@@ -2281,5 +2281,18 @@
     "settledRow_other": "Paid in full · {{count}} workers",
     "empty": "No worker is still owed on this project.",
     "loadError": "Could not load the salary list."
+  },
+  "laborLogSheet": {
+    "search_one": "Search {{count}} worker",
+    "search_other": "Search {{count}} workers",
+    "noMatch": "No worker matches “{{q}}”.",
+    "groupRecent_one": "On this site · last 7 days · {{count}} worker",
+    "groupRecent_other": "On this site · last 7 days · {{count}} workers",
+    "groupOthers_one": "Other company workers · {{count}}",
+    "groupOthers_other": "Other company workers · {{count}}",
+    "selected_one": "{{count}} selected",
+    "selected_other": "{{count}} selected",
+    "extraHours_one": "+{{count}} h",
+    "extraHours_other": "+{{count}} h"
   }
 }

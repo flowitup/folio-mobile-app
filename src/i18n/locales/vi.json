@@ -2281,5 +2281,18 @@
     "settledRow_other": "Đã trả đủ · {{count}} thợ",
     "empty": "Không còn thợ nào chưa trả ở công trình này.",
     "loadError": "Không tải được danh sách lương."
+  },
+  "laborLogSheet": {
+    "search_one": "Tìm trong {{count}} thợ",
+    "search_other": "Tìm trong {{count}} thợ",
+    "noMatch": "Không có thợ nào khớp với “{{q}}”.",
+    "groupRecent_one": "Ở công trình này · 7 ngày qua · {{count}} thợ",
+    "groupRecent_other": "Ở công trình này · 7 ngày qua · {{count}} thợ",
+    "groupOthers_one": "Thợ khác của công ty · {{count}}",
+    "groupOthers_other": "Thợ khác của công ty · {{count}}",
+    "selected_one": "Đã chọn {{count}}",
+    "selected_other": "Đã chọn {{count}}",
+    "extraHours_one": "+{{count}} h",
+    "extraHours_other": "+{{count}} h"
   }
 }

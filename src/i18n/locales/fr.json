@@ -2281,5 +2281,18 @@
     "settledRow_other": "Payés en totalité · {{count}} ouvriers",
     "empty": "Plus aucun ouvrier à payer sur ce chantier.",
     "loadError": "Impossible de charger la liste des salaires."
+  },
+  "laborLogSheet": {
+    "search_one": "Rechercher parmi {{count}} ouvrier",
+    "search_other": "Rechercher parmi {{count}} ouvriers",
+    "noMatch": "Aucun ouvrier ne correspond à « {{q}} ».",
+    "groupRecent_one": "Sur ce chantier · 7 derniers jours · {{count}} ouvrier",
+    "groupRecent_other": "Sur ce chantier · 7 derniers jours · {{count}} ouvriers",
+    "groupOthers_one": "Autres ouvriers de l'entreprise · {{count}}",
+    "groupOthers_other": "Autres ouvriers de l'entreprise · {{count}}",
+    "selected_one": "{{count}} sélectionné",
+    "selected_other": "{{count}} sélectionnés",
+    "extraHours_one": "+{{count}} h",
+    "extraHours_other": "+{{count}} h"
   }
 }

@@ -657,6 +657,7 @@ function LaborTabContent() {
 
         <LogDaySheet
           ref={logDaySheet}
+          projectId={id}
           date={selectedDay}
           workers={workers.data ?? []}
           loggedWorkerIds={new Set(dayEntries.map((e) => e.worker_id))}

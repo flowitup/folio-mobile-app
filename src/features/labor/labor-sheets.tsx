@@ -62,6 +62,12 @@ import type {
   Worker,
   WorkerRateChange,
 } from "./labor-types";
+import {
+  groupWorkersForLog,
+  logSelectionSummary,
+  recentCrewWindow,
+  workersForLog,
+} from "./log-day-list";
 import { useClosedMonths } from "./month-closure";
 
 export type SheetHandle = { open: () => void; close: () => void };
@@ -561,17 +567,40 @@ type LogDayProps = {
   lastDayEntries: LaborEntry[];
   submitting: boolean;
   onSubmit: (entries: BulkLogEntry[]) => void;
+  /** The site, to read who worked here in the 7 days before `date` (the first group). */
+  projectId?: string;
 };
 
-/** Worker tiles for one day: tap toggles, shift chip cycles full → half → overtime, supplement stepper. */
+/**
+ * Worker tiles for one day (L41 to L44): an accent-free search, the site's crew of the last
+ * 7 days first, then the other workers; tap toggles, shift chip cycles full → half →
+ * overtime, supplement stepper; the selection's figures above the confirm button. Nothing
+ * is ticked on open and nothing is saved before the confirm; the payload is unchanged.
+ */
 export const LogDaySheet = forwardRef<SheetHandle, LogDayProps>(
   function LogDaySheet(
-    { date, workers, loggedWorkerIds, lastDayEntries, submitting, onSubmit },
+    {
+      date,
+      workers,
+      loggedWorkerIds,
+      lastDayEntries,
+      submitting,
+      onSubmit,
+      projectId,
+    },
     ref,
   ) {
     const { t } = useTranslation();
     const sheet = useRef<BottomSheetModal>(null);
     const [states, setStates] = useState<Record<string, TileState>>({});
+    const [query, setQuery] = useState("");
+    const crewWindow = date ? recentCrewWindow(date) : null;
+    const recentEntries = useLaborEntries(
+      projectId ?? "",
+      crewWindow?.from,
+      crewWindow?.to,
+      Boolean(projectId && crewWindow),
+    );
 
     useEffect(() => {
       const next: Record<string, TileState> = {};
@@ -582,6 +611,7 @@ export const LogDaySheet = forwardRef<SheetHandle, LogDayProps>(
           supplement_hours: 0,
         };
       setStates(next);
+      setQuery("");
     }, [workers, date]);
 
     useImperativeHandle(ref, () => ({
@@ -589,9 +619,11 @@ export const LogDaySheet = forwardRef<SheetHandle, LogDayProps>(
       close: () => sheet.current?.dismiss(),
     }));
 
-    const available = workers.filter(
-      (worker) => worker.is_active && !loggedWorkerIds.has(worker.id),
-    );
+    const available = workersForLog(workers, loggedWorkerIds, "");
+    const shown = workersForLog(workers, loggedWorkerIds, query);
+    const groups = date
+      ? groupWorkersForLog(shown, recentEntries.data ?? [], date)
+      : { recent: [], others: shown };
     const update = (id: string, patch: Partial<TileState>) =>
       setStates((current) => ({
         ...current,
@@ -614,7 +646,117 @@ export const LogDaySheet = forwardRef<SheetHandle, LogDayProps>(
       });
     }
 
-    const selectedCount = Object.values(states).filter((s) => s.checked).length;
+    const selection = logSelectionSummary(states);
+    const selectedCount = selection.count;
+    const summaryParts = [
+      t("laborLogSheet.selected", { count: selection.count }),
+      ...SHIFT_TYPES.filter((shift) => selection.byShift[shift] > 0).map(
+        (shift) =>
+          `${selection.byShift[shift]} ${t(`labor.shift.${shift}`).toLowerCase()}`,
+      ),
+      ...(selection.extraHours > 0
+        ? [t("laborLogSheet.extraHours", { count: selection.extraHours })]
+        : []),
+    ];
+
+    const renderRow = (worker: Worker) => {
+      const state = states[worker.id] ?? {
+        checked: false,
+        shift_type: "full" as ShiftType,
+        supplement_hours: 0,
+      };
+      return (
+        <Card
+          key={worker.id}
+          className={`mb-2 ${state.checked ? "border-primary bg-paper-2" : ""}`}
+        >
+          <View className="flex-row items-center">
+            <Pressable
+              testID={`log-tile-${worker.id}`}
+              onPress={() => update(worker.id, { checked: !state.checked })}
+              className="flex-1 flex-row items-center"
+            >
+              <View
+                className={`mr-3 h-5 w-5 items-center justify-center rounded border ${state.checked ? "border-primary bg-primary" : "border-border"}`}
+              >
+                {state.checked ? (
+                  <Text className="text-xs text-primary-foreground">✓</Text>
+                ) : null}
+              </View>
+              <View
+                className="mr-2 h-3 w-3 rounded-full"
+                style={{
+                  backgroundColor: worker.role_color ?? "#a3a3a3",
+                }}
+              />
+              <Text className="flex-1 text-base text-primary">
+                {worker.name}
+              </Text>
+            </Pressable>
+            {state.checked ? (
+              <Pressable
+                testID={`log-shift-${worker.id}`}
+                accessibilityRole="button"
+                accessibilityLabel={`${t("labor.log.shiftType")}: ${t(`labor.shift.${state.shift_type}`)}`}
+                onPress={() =>
+                  update(worker.id, {
+                    shift_type: cycleShift(state.shift_type),
+                  })
+                }
+                // J2-004: a 44 pt target with a 3:1 edge and the 12 radius of the controls.
+                className="min-h-[44px] items-center justify-center rounded-[12px] border border-line-strong px-3"
+              >
+                <Text className="font-sans text-[13px] text-ink">
+                  {t(`labor.shift.${state.shift_type}`)}
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
+          {state.checked ? (
+            <View className="mt-2 flex-row items-center">
+              <Text className="mr-2 min-w-0 flex-1 text-xs text-muted-foreground">
+                {t("labor.log.supplement")}
+              </Text>
+              <Pressable
+                testID={`log-supp-minus-${worker.id}`}
+                accessibilityRole="button"
+                accessibilityLabel={`${t("labor.log.supplement")} −1`}
+                onPress={() =>
+                  update(worker.id, {
+                    supplement_hours: Math.max(0, state.supplement_hours - 1),
+                  })
+                }
+                className="h-11 w-11 items-center justify-center rounded-lg border border-border"
+              >
+                <Text className="text-lg text-primary">−</Text>
+              </Pressable>
+              {/* Wide enough for "12 h" so the value never breaks onto two lines. */}
+              <Text
+                testID={`log-supp-value-${worker.id}`}
+                className="mx-1 min-w-[48px] text-center text-sm text-primary"
+                numberOfLines={1}
+              >
+                {state.supplement_hours}
+                {"\u00a0"}h
+              </Text>
+              <Pressable
+                testID={`log-supp-plus-${worker.id}`}
+                accessibilityRole="button"
+                accessibilityLabel={`${t("labor.log.supplement")} +1`}
+                onPress={() =>
+                  update(worker.id, {
+                    supplement_hours: Math.min(12, state.supplement_hours + 1),
+                  })
+                }
+                className="h-11 w-11 items-center justify-center rounded-lg border border-border"
+              >
+                <Text className="text-lg text-primary">+</Text>
+              </Pressable>
+            </View>
+          ) : null}
+        </Card>
+      );
+    };
 
     return (
       <Sheet
@@ -633,116 +775,61 @@ export const LogDaySheet = forwardRef<SheetHandle, LogDayProps>(
               onPress={applyLastDay}
             />
           ) : null}
+          {available.length > 0 ? (
+            <Input
+              testID="log-day-search"
+              value={query}
+              onChangeText={setQuery}
+              placeholder={t("laborLogSheet.search", {
+                count: available.length,
+              })}
+              accessibilityLabel={t("laborLogSheet.search", {
+                count: available.length,
+              })}
+              autoCorrect={false}
+              autoCapitalize="none"
+              returnKeyType="search"
+              className="mb-3"
+            />
+          ) : null}
           {available.length === 0 ? (
             <Text className="text-muted-foreground">
               {t("labor.log.noWorkers")}
             </Text>
           ) : null}
-          {available.map((worker) => {
-            const state = states[worker.id] ?? {
-              checked: false,
-              shift_type: "full" as ShiftType,
-              supplement_hours: 0,
-            };
-            return (
-              <Card
-                key={worker.id}
-                className={`mb-2 ${state.checked ? "border-primary bg-paper-2" : ""}`}
-              >
-                <View className="flex-row items-center">
-                  <Pressable
-                    testID={`log-tile-${worker.id}`}
-                    onPress={() =>
-                      update(worker.id, { checked: !state.checked })
-                    }
-                    className="flex-1 flex-row items-center"
-                  >
-                    <View
-                      className={`mr-3 h-5 w-5 items-center justify-center rounded border ${state.checked ? "border-primary bg-primary" : "border-border"}`}
-                    >
-                      {state.checked ? (
-                        <Text className="text-xs text-primary-foreground">
-                          ✓
-                        </Text>
-                      ) : null}
-                    </View>
-                    <View
-                      className="mr-2 h-3 w-3 rounded-full"
-                      style={{
-                        backgroundColor: worker.role_color ?? "#a3a3a3",
-                      }}
-                    />
-                    <Text className="flex-1 text-base text-primary">
-                      {worker.name}
-                    </Text>
-                  </Pressable>
-                  {state.checked ? (
-                    <Pressable
-                      testID={`log-shift-${worker.id}`}
-                      onPress={() =>
-                        update(worker.id, {
-                          shift_type: cycleShift(state.shift_type),
-                        })
-                      }
-                      className="rounded-full border border-border px-3 py-1"
-                    >
-                      <Text className="text-xs text-primary">
-                        {t(`labor.shift.${state.shift_type}`)}
-                      </Text>
-                    </Pressable>
-                  ) : null}
-                </View>
-                {state.checked ? (
-                  <View className="mt-2 flex-row items-center">
-                    <Text className="mr-2 min-w-0 flex-1 text-xs text-muted-foreground">
-                      {t("labor.log.supplement")}
-                    </Text>
-                    <Pressable
-                      testID={`log-supp-minus-${worker.id}`}
-                      accessibilityRole="button"
-                      accessibilityLabel={`${t("labor.log.supplement")} −1`}
-                      onPress={() =>
-                        update(worker.id, {
-                          supplement_hours: Math.max(
-                            0,
-                            state.supplement_hours - 1,
-                          ),
-                        })
-                      }
-                      className="h-11 w-11 items-center justify-center rounded-lg border border-border"
-                    >
-                      <Text className="text-lg text-primary">−</Text>
-                    </Pressable>
-                    {/* Wide enough for "12 h" so the value never breaks onto two lines. */}
-                    <Text
-                      testID={`log-supp-value-${worker.id}`}
-                      className="mx-1 min-w-[48px] text-center text-sm text-primary"
-                      numberOfLines={1}
-                    >
-                      {state.supplement_hours}
-                      {"\u00a0"}h
-                    </Text>
-                    <Pressable
-                      testID={`log-supp-plus-${worker.id}`}
-                      accessibilityRole="button"
-                      accessibilityLabel={`${t("labor.log.supplement")} +1`}
-                      onPress={() =>
-                        update(worker.id, {
-                          supplement_hours: Math.min(
-                            12,
-                            state.supplement_hours + 1,
-                          ),
-                        })
-                      }
-                      className="h-11 w-11 items-center justify-center rounded-lg border border-border"
-                    >
-                      <Text className="text-lg text-primary">+</Text>
-                    </Pressable>
-                  </View>
-                ) : null}
-              </Card>
-            );
-          })}
+          {available.length > 0 && shown.length === 0 ? (
+            <Text testID="log-day-no-match" className="text-muted-foreground">
+              {t("laborLogSheet.noMatch", { q: query.trim() })}
+            </Text>
+          ) : null}
+          {groups.recent.length > 0 ? (
+            <Text
+              testID="log-group-recent"
+              accessibilityRole="header"
+              className="mb-2 mt-1 text-sm font-semibold text-muted-foreground"
+            >
+              {t("laborLogSheet.groupRecent", { count: groups.recent.length })}
+            </Text>
+          ) : null}
+          {groups.recent.map(renderRow)}
+          {groups.others.length > 0 ? (
+            <Text
+              testID="log-group-others"
+              accessibilityRole="header"
+              className="mb-2 mt-3 text-sm font-semibold text-muted-foreground"
+            >
+              {t("laborLogSheet.groupOthers", { count: groups.others.length })}
+            </Text>
+          ) : null}
+          {groups.others.map(renderRow)}
+          {selectedCount > 0 ? (
+            <Text
+              testID="log-day-summary"
+              className="mb-2 mt-2 text-center text-sm text-muted-foreground"
+            >
+              {summaryParts.join(" · ")}
+            </Text>
+          ) : null}
           <Button
             testID="log-day-submit"
             label={t("labor.log.submit", { count: selectedCount })}
