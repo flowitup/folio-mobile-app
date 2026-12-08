@@ -15,8 +15,9 @@ import { NeedsActionCard } from "@/features/dashboard/needs-action-card";
 import { SAFE_AREA_METRICS } from "./helpers/release-qa-fixtures";
 
 /**
- * Touch targets reach 44 pt on the top bar and the home "Cần xử lý" rows (J2-004, D2-017). The
- * top-bar buttons keep their drawn size and gain a hit slop; each home row is at least 44 pt tall.
+ * Touch targets reach the platform minimum on the top bar and the home "Cần xử lý" rows (J2-004,
+ * D2-017). Each top-bar control is drawn at least BUTTON_MIN_HEIGHT.sm (44 pt iOS, 48 dp
+ * Android), with no hit slop (wave 7, item 5); each home row is at least 44 pt tall.
  *
  * Geometry is the phone's, not Expo web's: NativeWind compiles 1rem to 14 pt on iOS and Android
  * (`inlineRem`, default 14), so `h-10` is 35 pt and `gap-2` 7 pt there. Hit slop only exists on
@@ -53,6 +54,8 @@ jest.mock("@/features/notes/notes-api", () => ({
   useDismissNotification: () => ({ mutate: jest.fn(), isPending: false }),
   useMarkActivityRead: () => ({ mutate: jest.fn() }),
 }));
+
+type Tone = "paper" | "ink";
 
 const IOS_MIN = 44;
 
