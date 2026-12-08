@@ -46,6 +46,21 @@ const EMPTY_DRAFT: NoteDraft = {
 /** Stands for the "new note" form next to the ids of the notes opened to edit. */
 const NEW_NOTE = "new";
 
+/**
+ * Touch area of the "＋" button (L0-25). On the phone it is drawn 35 pt tall (`h-10`, 1rem = 14
+ * pt) and about 34 pt wide, centred in the 42 pt row of the search field: 4.5 pt above and below
+ * make 44 pt, 7 pt on each side at least 48 pt. Left stops at the search field (`gap-2`, 7 pt).
+ * The row carries the slop that reaches past its own edges (1 pt above and below, 7 pt right,
+ * inside the screen's `p-4`) so it does not cut the button's area. Nothing is drawn differently.
+ */
+const NOTES_CREATE_HIT_SLOP = {
+  top: 4.5,
+  bottom: 4.5,
+  left: 7,
+  right: 7,
+} as const;
+const NOTES_TOOLBAR_HIT_SLOP = { top: 1, bottom: 1, right: 7 } as const;
+
 function noteDraft(note: Note): NoteDraft {
   return {
     title: note.title,
@@ -201,7 +216,11 @@ function ProjectNotes({ id }: { id: string }) {
         refreshControl={pullToRefresh}
         contentContainerClassName="p-4 pb-12"
       >
-        <View className="mb-3 flex-row items-center gap-2">
+        <View
+          testID="notes-toolbar"
+          className="mb-3 flex-row items-center gap-2"
+          hitSlop={canWrite ? NOTES_TOOLBAR_HIT_SLOP : undefined}
+        >
           <SearchInput
             testID="notes-search"
             className="flex-1"
@@ -214,6 +233,7 @@ function ProjectNotes({ id }: { id: string }) {
               testID="notes-create"
               label="＋"
               size="sm"
+              hitSlop={NOTES_CREATE_HIT_SLOP}
               onPress={() => openForm(null)}
             />
           ) : null}

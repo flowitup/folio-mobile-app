@@ -47,6 +47,17 @@ const PRIORITY_CLASS = {
 } as const;
 
 /**
+ * Touch area of the lane tabs (L0-25). On the phone a tab is about 34.5 pt tall (`pt-2 pb-2.5`,
+ * 14 px text, 2 pt line; 1rem = 14 pt), and a scroller cuts touches at its own edges, so hit
+ * slop alone cannot reach past the row. The row's frame therefore starts 12 pt higher, inside
+ * the 16 pt gap above it (empty paper), and its content 12 pt lower: the tabs stay where they
+ * are drawn and take those 12 pt as slop, at least 46 pt in all. The cap on the scroller grows
+ * by the same 12 (`max-h-11` was 44 px). Nothing is drawn differently.
+ */
+const LANE_REACH = 12;
+const LANE_HIT_SLOP = { top: LANE_REACH } as const;
+
+/**
  * Kế hoạch: lane tabs (underline + mono count), task list card, create / edit / move / delete.
  * Every company role gets this board (the backend gates list / create / edit / move on
  * `project:read`); only Delete needs `project:update`, so a member in worker mode sees the
@@ -180,9 +191,9 @@ export default function PlanningTab() {
             further along the row, not as missing. */}
         <EdgeFadeScrollView
           testID="planning-lanes"
-          className="-mx-4 border-b border-line"
-          scrollClassName="max-h-11"
-          contentContainerClassName="flex-row gap-[18px] px-4"
+          className="-mx-4 -mt-[12px] border-b border-line"
+          scrollClassName="max-h-[56px]"
+          contentContainerClassName="flex-row gap-[18px] px-4 pt-[12px]"
           fadeColor={tokens.paper}
         >
           {BOARD_COLUMNS.map((value) => {
@@ -193,6 +204,7 @@ export default function PlanningTab() {
                 testID={`lane-${value}`}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: active }}
+                hitSlop={LANE_HIT_SLOP}
                 onPress={() => setLane(value)}
                 className={`flex-row items-center gap-1.5 border-b-2 pb-2.5 pt-2 ${active ? "border-ink" : "border-transparent"}`}
               >

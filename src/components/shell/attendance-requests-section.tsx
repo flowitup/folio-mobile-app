@@ -16,6 +16,14 @@ import { formatDate } from "@/lib/format/date";
 type Shift = AttendancePending["shift_type"] | undefined;
 
 /**
+ * Touch area of "Duyệt" / "Từ chối" (L0-25): the pills are 28 pt tall on the phone (`h-8`, 1rem
+ * = 14 pt); 10 pt above and below make 48 pt, inside the request's own `py-3` (10.5 pt) and the
+ * `gap-2` (7 pt) over the text above. The row carries the same slop so it does not cut the
+ * pills' areas at its own edges. Nothing is drawn differently.
+ */
+export const ATTENDANCE_ACTION_HIT_SLOP = { top: 10, bottom: 10 } as const;
+
+/**
  * Bell section for managers: worker-submitted days waiting for validation
  * (`attendance_pending`) and proposed edits on already validated days
  * (`attendance_change`, shown as "current → requested"), each followed by what the
@@ -121,10 +129,16 @@ export function AttendanceRequestsSection({
                   : shiftLabel(item.shift_type, item.supplement_hours)}
                 {reason(item) ? ` — ${reason(item)}` : ""}
               </Text>
-              <View className="flex-row gap-2">
+              {/* 8 pt between the two touch areas (`gap-2` is 7 pt on the phone). */}
+              <View
+                testID={`attendance-actions-${item.entry_id}`}
+                className="flex-row gap-[8px]"
+                hitSlop={ATTENDANCE_ACTION_HIT_SLOP}
+              >
                 <Pressable
                   testID={`attendance-validate-${item.entry_id}`}
                   accessibilityRole="button"
+                  hitSlop={ATTENDANCE_ACTION_HIT_SLOP}
                   disabled={busy}
                   onPress={() => approve(item)}
                   className="h-8 flex-1 items-center justify-center rounded-full bg-positive active:opacity-70"
@@ -138,6 +152,7 @@ export function AttendanceRequestsSection({
                 <Pressable
                   testID={`attendance-reject-${item.entry_id}`}
                   accessibilityRole="button"
+                  hitSlop={ATTENDANCE_ACTION_HIT_SLOP}
                   onPress={() => setRejecting(item)}
                   className="h-8 flex-1 items-center justify-center rounded-full border border-line-2 active:opacity-70"
                 >
