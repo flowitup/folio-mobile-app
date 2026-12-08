@@ -4,7 +4,14 @@ import { useColorScheme } from "nativewind";
 import { useEffect, useState } from "react";
 import type { ComponentProps } from "react";
 import { useTranslation } from "react-i18next";
-import { AppState, Keyboard, Pressable, Text, View } from "react-native";
+import {
+  AppState,
+  Keyboard,
+  Pressable,
+  Text,
+  View,
+  useWindowDimensions,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useShell } from "@/components/shell/shell-context";
@@ -56,6 +63,29 @@ const WORKER_TAB_LABEL_KEYS: Record<(typeof WORKER_TABS)[number], string> = {
 };
 
 /**
+ * Geometry of the bar (design spec §3.1, C5 = A): a 60-high pill (6 + 48 + 6), 48-high items
+ * with the icon above the label, side padding of the paper strip 16, 12 under 375 dp, 8 under
+ * 340 dp (360 dp leaves 324 dp inside the bar; the French labels need 312).
+ */
+export const TAB_BAR_HEIGHT = 60;
+export const TAB_ITEM_HEIGHT = 48;
+
+export function tabBarSidePadding(windowWidth: number): number {
+  if (windowWidth < 340) return 8;
+  if (windowWidth < 375) return 12;
+  return 16;
+}
+
+/**
+ * How far the tab labels follow the system text size (§3.2): not at all under 380 dp, up to
+ * 115 % from 380 dp. Icons do not scale and the bar stays 60 high, so the chat button and the
+ * end-of-list reserves do not move. iOS users get the large content viewer on each item.
+ */
+export function tabLabelMaxScale(windowWidth: number): number {
+  return windowWidth < 380 ? 1 : 1.15;
+}
+
+/**
  * Whether the on-screen keyboard is up. iOS says so before it slides in (`will…`), Android only
  * once it is there (`did…`); listening to both covers each platform without a check.
  *
@@ -82,10 +112,11 @@ function useKeyboardShown(): boolean {
 }
 
 /**
- * 2a floating tab bar: positive pill, 48px items, active item white with icon + 12/600 label
- * (flex 2.8 vs 1, room for 'Main-d'œuvre'). The Menu item toggles the Menu sheet instead of navigating and stays active
- * while the sheet is open or a hidden (Menu-reached) screen is showing. In dark mode the pill is
- * the deep sage tint with ink marks and an ink active tab (`TAB_BAR`, L0-13).
+ * The green floating tab bar (C5 = A, L32): every item shows its icon and, under it, its label
+ * (workers: four items, no Menu). Each item takes its label's width plus an equal share of the
+ * free space, so the bar no longer jumps when the tab changes. The active item sits on a light
+ * pill. The Menu item toggles the Menu sheet instead of navigating and stays lit while the sheet
+ * is open or a hidden (Menu-reached) screen is showing. Colours: `TAB_BAR` (§1.2).
  *
  * While the keyboard is up the pill is hidden (invisible, untouchable, out of the screen-reader
  * order): on iOS the sage bar showed through the keyboard and tinted it. Its space is kept, so
@@ -97,6 +128,8 @@ export function FloatingTabBar({ state, navigation }: TabBarProps) {
   const colors =
     TAB_BAR[useColorScheme().colorScheme === "dark" ? "dark" : "light"];
   const insets = useSafeAreaInsets();
+  const { width: windowWidth } = useWindowDimensions();
+  const labelMaxScale = tabLabelMaxScale(windowWidth);
   const { sheet, toggleSheet, closeSheet, setTabBarHeight } = useShell();
   const { workerMode } = useWorkerMode();
   const pathname = usePathname();
@@ -159,12 +192,19 @@ export function FloatingTabBar({ state, navigation }: TabBarProps) {
         ]),
   ];
 
+  // The dark bar carries a 1 px edge: the padding gives that pixel back so items stay 48 high.
+  const edge = colors.edge;
+  const barPadding = edge ? 5 : 6;
+
   return (
     <View
       testID="floating-tab-bar"
       onLayout={(event) => setTabBarHeight(event.nativeEvent.layout.height)}
-      className="bg-paper px-4 pt-2"
-      style={{ paddingBottom: Math.max(10, Math.min(insets.bottom, 30)) }}
+      className="bg-paper pt-2"
+      style={{
+        paddingHorizontal: tabBarSidePadding(windowWidth),
+        paddingBottom: Math.max(10, Math.min(insets.bottom, 30)),
+      }}
     >
       <View
         testID="floating-tab-bar-pill"
@@ -173,43 +213,75 @@ export function FloatingTabBar({ state, navigation }: TabBarProps) {
         importantForAccessibility={
           keyboardShown ? "no-hide-descendants" : "auto"
         }
-        className="flex-row rounded-full p-1.5"
         style={{
+          flexDirection: "row",
+          height: TAB_BAR_HEIGHT,
+          padding: barPadding,
+          borderRadius: TAB_BAR_HEIGHT / 2,
           backgroundColor: colors.bar,
-          boxShadow: "0 14px 30px -12px rgba(90,122,74,0.6)",
+          ...(edge ? { borderWidth: 1, borderColor: edge } : null),
+          ...(colors.shadow ? { boxShadow: colors.shadow } : null),
           opacity: keyboardShown ? 0 : 1,
         }}
       >
-        {items.map((item) => (
-          <Pressable
-            key={item.key}
-            testID={`tab-${item.key}`}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: item.active }}
-            accessibilityLabel={t(labelOf(item.key))}
-            onPress={item.onPress}
-            className="h-12 min-w-0 flex-row items-center justify-center gap-1.5 rounded-full px-1.5"
-            style={{
-              flex: item.active ? 2.8 : 1,
-              backgroundColor: item.active ? colors.activePill : undefined,
-            }}
-          >
-            <Icon
-              name={iconOf(item.key)}
-              size={22}
-              color={item.active ? colors.activeMark : colors.mark}
-            />
-            {item.active ? (
+        {items.map((item) => {
+          const label = t(labelOf(item.key));
+          const mark = item.active ? colors.activeMark : colors.mark;
+          return (
+            <Pressable
+              key={item.key}
+              testID={`tab-${item.key}`}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: item.active }}
+              accessibilityLabel={label}
+              // iOS: a long press shows the label large, since the label does not grow past
+              // 115 % with the system text size (§3.2).
+              accessibilityShowsLargeContentViewer
+              accessibilityLargeContentTitle={label}
+              onPress={item.onPress}
+              style={({ pressed }) => ({
+                // Width follows the label; the free space is shared equally. Shrinking only
+                // happens if the labels ever outgrow the bar, where the label then steps its
+                // size down (adjustsFontSizeToFit) instead of being cut.
+                flexGrow: 1,
+                flexShrink: 1,
+                flexBasis: "auto",
+                minWidth: TAB_ITEM_HEIGHT,
+                height: TAB_ITEM_HEIGHT,
+                borderRadius: TAB_ITEM_HEIGHT / 2,
+                paddingHorizontal: 4,
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 2,
+                backgroundColor: item.active
+                  ? colors.activePill
+                  : pressed
+                    ? colors.pressed
+                    : undefined,
+              })}
+            >
+              <Icon name={iconOf(item.key)} size={22} color={mark} />
               <Text
-                className="font-sans-semibold text-xs"
-                style={{ color: colors.activeMark }}
+                testID={`tab-${item.key}-label`}
                 numberOfLines={1}
+                maxFontSizeMultiplier={labelMaxScale}
+                adjustsFontSizeToFit
+                minimumFontScale={0.85}
+                // Explicit 12 / 16: the `text-xs` class is 10.5 on a phone (rem = 14 there).
+                style={{
+                  fontFamily: item.active
+                    ? "Inter_600SemiBold"
+                    : "Inter_500Medium",
+                  fontSize: 12,
+                  lineHeight: 16,
+                  color: mark,
+                }}
               >
-                {t(labelOf(item.key))}
+                {label}
               </Text>
-            ) : null}
-          </Pressable>
-        ))}
+            </Pressable>
+          );
+        })}
       </View>
     </View>
   );

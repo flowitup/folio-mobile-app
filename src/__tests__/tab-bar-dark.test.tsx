@@ -8,8 +8,9 @@ import { TAB_BAR } from "@/theme/tokens";
 import { SAFE_AREA_METRICS, tabBarProps } from "./helpers/release-qa-fixtures";
 
 /**
- * L0-13 (interim): in dark mode the pill takes the deep sage tint with ink marks and an ink
- * active tab (11.70:1); the sage label on the white tab read 2.43:1. Light mode is unchanged.
+ * L0-13, then S3-MOB-2 (design spec §1.2): the bar, the active pill and the active label take
+ * their colours from TAB_BAR in each scheme — dark is #2f3d27 with #dfe9d6 marks and a
+ * #1f2e17 label on the active pill (the sage label on a white tab read 2.43:1).
  */
 let mockScheme: "light" | "dark" = "light";
 jest.mock("nativewind", () => ({
