@@ -18,6 +18,7 @@ import {
   MonthSectionHeader,
   PendingRefundBanner,
   PurseCard,
+  PurseCardRow,
 } from "@/features/invoices/expense-cards";
 import { InvoiceExportSheet } from "@/features/invoices/invoice-export-sheet";
 import type { InvoiceType } from "@/features/invoices/invoice-types";
@@ -297,7 +298,7 @@ function ExpensesTabContent() {
                   </Text>
                 )}
                 {canViewBudget ? (
-                  <View className="mt-4 flex-row gap-2.5">
+                  <PurseCardRow>
                     <PurseCard
                       testID="expenses-purse-company"
                       label={
@@ -320,7 +321,7 @@ function ExpensesTabContent() {
                       }
                       tone="personal"
                     />
-                  </View>
+                  </PurseCardRow>
                 ) : null}
                 {canViewBudget && summary.unassigned.count > 0 ? (
                   // Spend paid with a method flagged neither company nor personal sits in

@@ -1,5 +1,6 @@
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, Text, View, useWindowDimensions } from "react-native";
 
 import { shortMonthLabel } from "@/components/ui/month-picker";
 import { Card } from "@/components/ui/primitives";
@@ -15,8 +16,31 @@ import { highlightRowTint, invoiceTotals } from "@/lib/invoices/invoice-totals";
 import { useTokens } from "@/theme/tokens";
 
 /**
- * 1b purse card on the ink hero: outlined r14, muted label + "71 %", 16px mono remaining,
- * 5px bar (company on-ink, personal accent).
+ * Below this window width the two purse cards stack in one column: side by side at 360 dp
+ * each card is about 130 px wide, which cut the purse name to "X…" and the amount.
+ */
+export const PURSE_CARDS_STACK_BELOW = 375;
+
+function usePurseCardsStacked(): boolean {
+  return useWindowDimensions().width < PURSE_CARDS_STACK_BELOW;
+}
+
+/** The hero row of the company and personal purse cards (one column on narrow phones). */
+export function PurseCardRow({ children }: { children: ReactNode }) {
+  const stacked = usePurseCardsStacked();
+  return (
+    <View
+      testID="expenses-purses"
+      className={stacked ? "mt-4 gap-2.5" : "mt-4 flex-row gap-2.5"}
+    >
+      {children}
+    </View>
+  );
+}
+
+/**
+ * 1b purse card on the ink hero: outlined r14, muted label + "71 %", 16px mono remaining
+ * with its status word on the line below, 5px bar (company on-ink, personal accent).
  */
 export function PurseCard({
   label,
@@ -41,15 +65,25 @@ export function PurseCard({
   const left = Math.round((released - spent) * 100) / 100;
   // Spent with nothing released: say what was spent, not "−X left".
   const unfunded = released <= 0 && spent > 0;
+  const over = !unfunded && left < 0;
+  // An overspent purse carries a real minus sign (U+2212): the status word was the only
+  // negative cue, and it was the part a narrow card cut off.
+  const figure = unfunded
+    ? formatMoney(spent)
+    : over
+      ? `−${formatMoney(-left)}`
+      : formatMoney(left);
+  const stacked = usePurseCardsStacked();
   return (
     <View
-      className="flex-1 rounded-[14px] border border-ink-block-line p-3"
+      className={`rounded-[14px] border border-ink-block-line p-3 ${stacked ? "" : "flex-1"}`}
       testID={testID}
     >
       <View className="flex-row justify-between gap-2">
         <Text
+          testID={`${testID}-label`}
           className="min-w-0 flex-1 font-sans text-[11px] leading-[14px] text-ink-block-muted"
-          numberOfLines={1}
+          numberOfLines={2}
         >
           {label}
         </Text>
@@ -61,20 +95,22 @@ export function PurseCard({
         </Text>
       </View>
       <Text
-        className={`mt-1.5 font-mono text-base leading-5 ${!unfunded && left < 0 ? "text-negative" : "text-on-ink-block"}`}
+        className={`mt-1.5 font-mono text-base leading-5 ${over ? "text-negative" : "text-on-ink-block"}`}
         numberOfLines={1}
         adjustsFontSizeToFit
         testID={`${testID}-figure`}
       >
-        {formatMoney(unfunded ? spent : Math.abs(left))}
-        <Text className="font-sans text-[11px] text-ink-block-muted">
-          {" "}
-          {unfunded
-            ? t("invoices.summary.spentLower")
-            : left < 0
-              ? t("invoices.summary.overLower")
-              : t("invoices.summary.left")}
-        </Text>
+        {figure}
+      </Text>
+      <Text
+        testID={`${testID}-status`}
+        className="font-sans text-[11px] leading-[14px] text-ink-block-muted"
+      >
+        {unfunded
+          ? t("invoices.summary.spentLower")
+          : over
+            ? t("invoices.summary.overLower")
+            : t("invoices.summary.left")}
       </Text>
       <View className="mt-2 h-[5px] overflow-hidden rounded-[3px] bg-ink-block-tile">
         <View
