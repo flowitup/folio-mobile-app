@@ -7,6 +7,7 @@ import {
   View,
 } from "react-native";
 import type { PressableProps, StyleProp, ViewStyle } from "react-native";
+import type { Ref } from "react";
 
 import { useTokens } from "@/theme/tokens";
 import type { Tokens } from "@/theme/tokens";
@@ -20,6 +21,8 @@ type Props = Omit<PressableProps, "children" | "style"> & {
   size?: Size;
   loading?: boolean;
   style?: StyleProp<ViewStyle>;
+  /** The pressable itself, e.g. to move the screen-reader focus onto it (B11 dialogs). */
+  ref?: Ref<View>;
 };
 
 /**
@@ -93,6 +96,7 @@ const RIPPLE = {
  * the call sites). Android also uses the simple line breaker for it.
  */
 export function Button({
+  ref,
   label,
   variant = "primary",
   size = "md",
@@ -110,6 +114,7 @@ export function Button({
   const { testID } = rest;
   return (
     <Pressable
+      ref={ref}
       accessibilityRole="button"
       accessibilityState={{ disabled: inactive, busy: loading }}
       disabled={inactive}
