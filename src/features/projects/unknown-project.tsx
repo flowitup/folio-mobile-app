@@ -41,7 +41,8 @@ export function useUnknownProject(projectId: string | undefined): boolean {
 
   return (
     Boolean(projectId) &&
-    recheck?.id === projectId &&
+    recheck !== null &&
+    recheck.id === projectId &&
     recheck.done &&
     !known &&
     !projects.isError
