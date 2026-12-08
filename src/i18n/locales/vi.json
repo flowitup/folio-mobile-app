@@ -2262,5 +2262,14 @@
     "prevMonth": "Tháng trước",
     "nextMonth": "Tháng sau",
     "choose": "Chọn"
+  },
+  "bankRefundClient": {
+    "label": "Ngân hàng đã hoàn cho khách",
+    "help": "Khi đánh dấu, khoản này được trừ vào “Chưa giải ngân”.",
+    "tickedBy": "Đã đánh dấu bởi {{name}} · {{date}}",
+    "tickedOn": "Đã đánh dấu · {{date}}",
+    "tickedToast": "Đã đánh dấu: ngân hàng đã hoàn cho khách.",
+    "untickedToast": "Đã bỏ đánh dấu.",
+    "saveError": "Chưa lưu được."
   }
 }

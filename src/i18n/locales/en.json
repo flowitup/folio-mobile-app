@@ -2262,5 +2262,14 @@
     "prevMonth": "Previous month",
     "nextMonth": "Next month",
     "choose": "Choose"
+  },
+  "bankRefundClient": {
+    "label": "Bank refunded the client",
+    "help": "Once ticked, this amount is taken off the bank credit left.",
+    "tickedBy": "Ticked by {{name}} · {{date}}",
+    "tickedOn": "Ticked · {{date}}",
+    "tickedToast": "Ticked: the bank refunded the client.",
+    "untickedToast": "Tick removed.",
+    "saveError": "Not saved."
   }
 }

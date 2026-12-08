@@ -16,6 +16,10 @@ import {
   InvoiceDetailActions,
   RefundPromptBanner,
 } from "@/features/invoices/detail/invoice-detail-actions";
+import {
+  BankRefundedClientRow,
+  showsBankRefundedClient,
+} from "@/features/invoices/detail/bank-refunded-client-row";
 import { InvoiceAttachmentsCard } from "@/features/invoices/detail/invoice-detail-attachments";
 import {
   InvoiceDetailHeader,
@@ -65,6 +69,14 @@ export default function InvoiceDetailScreen() {
   const canManage = projectCan(
     project.data,
     "project:manage_invoices",
+    user?.permissions,
+  );
+  // A client payment's tick "Ngân hàng đã hoàn cho khách" (po.md §14.3): the users who may
+  // record a "Giải ngân" today, edit right AND the budget. Seeing the budget alone shows its
+  // state, read-only; without the budget the bank figure and these rows are hidden anyway.
+  const canViewBudget = projectCan(
+    project.data,
+    "project:view_budget",
     user?.permissions,
   );
   // The refund workflow writes through the company-scoped billing endpoint, which only an
@@ -219,6 +231,13 @@ export default function InvoiceDetailScreen() {
                 refundedBy: "company",
               })
             }
+          />
+        ) : null}
+        {canViewBudget && showsBankRefundedClient(data) ? (
+          <BankRefundedClientRow
+            projectId={id}
+            invoice={data}
+            canTick={canManage}
           />
         ) : null}
         <InvoiceLinesCard items={data.items} />

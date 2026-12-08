@@ -2262,5 +2262,14 @@
     "prevMonth": "Mois précédent",
     "nextMonth": "Mois suivant",
     "choose": "Choisir"
+  },
+  "bankRefundClient": {
+    "label": "La banque a remboursé le client",
+    "help": "Une fois coché, ce montant est déduit du crédit bancaire restant.",
+    "tickedBy": "Coché par {{name}} · {{date}}",
+    "tickedOn": "Coché · {{date}}",
+    "tickedToast": "Coché : la banque a remboursé le client.",
+    "untickedToast": "Coche retirée.",
+    "saveError": "Non enregistré."
   }
 }

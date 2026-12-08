@@ -250,6 +250,48 @@ export function useSetRefundableStatus(projectId: string) {
   });
 }
 
+// The tick route is newer than the generated schema (S3-BE-6): typed by hand until
+// `npm run api:types` runs against a server that has it.
+type UntypedInit = {
+  params?: { path?: Record<string, string> };
+  body?: unknown;
+};
+type UntypedResult = {
+  data?: unknown;
+  error?: unknown;
+  response: { status: number; statusText: string };
+};
+const untypedApi = api as unknown as {
+  PATCH: (path: string, init: UntypedInit) => Promise<UntypedResult>;
+};
+const BANK_REFUNDED_CLIENT_PATH =
+  "/api/v1/projects/{project_id}/invoices/{invoice_id}/bank-refunded-client";
+
+/**
+ * Tick or untick "Ngân hàng đã hoàn cho khách" on a client payment (S3-BE-6, po.md §14). No
+ * optimistic update: the switch keeps the server's state until the answer, then the invoice and
+ * the list meta refetch (every other query too), so the home hero moves without a reload. The
+ * row says its own error and offline state, so a failure raises no toast here.
+ */
+export function useSetBankRefundedClient(projectId: string, invoiceId: string) {
+  return useApiMutation<{ refunded: boolean }, Invoice>({
+    mutationFn: async ({ refunded }) =>
+      unwrapAs<Invoice>(
+        await untypedApi.PATCH(BANK_REFUNDED_CLIENT_PATH, {
+          params: { path: { project_id: projectId, invoice_id: invoiceId } },
+          body: { refunded },
+        }),
+      ),
+    invalidates: [
+      invoiceKeys.detail(projectId, invoiceId),
+      invoiceKeys.all(projectId),
+    ],
+    // Offline, fail at once with the network message instead of waiting for a signal.
+    networkMode: "always",
+    onError: () => true,
+  });
+}
+
 // ---- attachments -----------------------------------------------------------
 
 export function useInvoiceAttachments(
