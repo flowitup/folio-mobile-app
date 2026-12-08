@@ -35,6 +35,12 @@ jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
   }),
 }));
 
+let mockSheetOpen = false;
+jest.mock("@/components/ui/sheet", () => ({
+  ...jest.requireActual("@/components/ui/sheet"),
+  useAnySheetOpen: () => mockSheetOpen,
+}));
+
 const AX_XL = 2.643;
 
 function classesOf(testID: string): string[] {
@@ -76,6 +82,7 @@ async function renderHero() {
 
 afterEach(() => {
   mockFontScale = 1;
+  mockSheetOpen = false;
 });
 
 describe("FontScaleRelayout (a size change while the app is open)", () => {
@@ -111,6 +118,31 @@ describe("FontScaleRelayout (a size change while the app is open)", () => {
     mockFontScale = 1;
     await view.rerender(tree());
     expect(onMount).toHaveBeenCalledTimes(3);
+  });
+
+  it("keeps an open sheet (and what was typed in it) until the last sheet closes (TL should-fix 1)", async () => {
+    const onMount = jest.fn();
+    const tree = () => (
+      <FontScaleRelayout>
+        <Probe onMount={onMount} />
+      </FontScaleRelayout>
+    );
+    const view = await render(tree());
+    expect(onMount).toHaveBeenCalledTimes(1);
+
+    // Lương's pay sheet is open with an amount typed; the size changes: nothing mounts again.
+    mockSheetOpen = true;
+    mockFontScale = AX_XL;
+    await view.rerender(tree());
+    await view.rerender(tree());
+    expect(onMount).toHaveBeenCalledTimes(1);
+
+    // The sheet closes: the screen takes the new size, once.
+    mockSheetOpen = false;
+    await view.rerender(tree());
+    expect(onMount).toHaveBeenCalledTimes(2);
+    await view.rerender(tree());
+    expect(onMount).toHaveBeenCalledTimes(2);
   });
 });
 
