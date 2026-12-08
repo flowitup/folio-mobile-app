@@ -10,7 +10,8 @@
  *
  * jest-expo never saw it: css-interop registers its wrappers only outside NODE_ENV=test
  * (runtime/wrap-jsx.js). This file registers them as the phone does, then reads the style each
- * host view really receives, on the native platform jest-expo runs (iOS).
+ * host view really receives, on a native platform: iOS with the default preset (jest-expo), and
+ * Android with `npx jest --preset jest-expo/android <this file>`.
  */
 import "react-native-css-interop/dist/runtime/components";
 
@@ -35,6 +36,18 @@ jest.mock("nativewind", () => ({
 jest.mock("expo-router", () => ({
   usePathname: () => "/",
 }));
+// The sheets import auth-context, which imports expo-notifications: under jest-expo/android
+// that import throws (the Expo Go push warning), so the push registration is stubbed, as in
+// auth-phone-change-tokens.test.tsx. The suite then runs on both native presets.
+jest.mock("@/features/push/push-device-registration", () => ({
+  registerPushDevice: jest.fn(async () => null),
+  unregisterPushDevice: jest.fn(async () => undefined),
+  releasePushRegistrationLocally: jest.fn(async () => undefined),
+  forgetPushToken: jest.fn(async () => undefined),
+  clearHandledPushResponse: jest.fn(),
+}));
+// Same for the date picker's Android native module (pay-month-sheet imports it).
+jest.mock("@react-native-community/datetimepicker", () => "DateTimePicker");
 let mockWorkerMode = false;
 jest.mock("@/features/labor/use-worker-mode", () => ({
   useWorkerMode: () => ({ workerMode: mockWorkerMode, pending: false }),
