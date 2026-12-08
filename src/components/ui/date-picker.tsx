@@ -1,6 +1,7 @@
 import DateTimePicker from "@react-native-community/datetimepicker";
 import type { DateTimePickerEvent } from "@react-native-community/datetimepicker";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Modal, Platform, Pressable, Text, View } from "react-native";
 
 import { Button } from "@/components/ui/button";
@@ -26,7 +27,10 @@ type Props = {
   maximumDate?: string;
 };
 
-/** Date field. iOS opens an inline spinner in a modal, Android the native dialog. */
+/**
+ * Date field. iOS opens an inline spinner in a modal, Android the native dialog. A screen reader
+ * hears the field's label with its value ("Ngày, 08/12/2026"), not the bare date.
+ */
 export function DatePicker({
   label,
   value,
@@ -38,7 +42,9 @@ export function DatePicker({
   minimumDate,
   maximumDate,
 }: Props) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
+  const spokenValue = value ? formatDate(value) : placeholder;
   const bounds = {
     minimumDate: parseIsoDate(minimumDate) ?? undefined,
     maximumDate: parseIsoDate(maximumDate) ?? undefined,
@@ -65,6 +71,9 @@ export function DatePicker({
         <Pressable
           testID={testID}
           accessibilityRole="button"
+          accessibilityLabel={
+            label ? [label, spokenValue].filter(Boolean).join(", ") : undefined
+          }
           onPress={() => {
             setDraft(parseIsoDate(value) ?? new Date());
             setOpen(true);
@@ -83,6 +92,13 @@ export function DatePicker({
         </Pressable>
         {clearable && value ? (
           <Pressable
+            testID={testID ? `${testID}-clear` : undefined}
+            accessibilityRole="button"
+            accessibilityLabel={
+              label
+                ? `${t("common.clearDate")}, ${label}`
+                : t("common.clearDate")
+            }
             onPress={() => onChange(null)}
             hitSlop={8}
             className="ml-2 px-2"
