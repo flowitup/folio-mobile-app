@@ -2248,5 +2248,19 @@
     "bankRefund": "Chờ ngân hàng hoàn",
     "bankRefundItems_one": "{{count}} khoản",
     "bankRefundItems_other": "{{count}} khoản"
+  },
+  "shellSheets": {
+    "media": "Ảnh & tài liệu",
+    "refunds": "Hoàn tiền",
+    "refundsSub": "Công ty hoàn · ngân hàng hoàn",
+    "projectSettings": "Cài đặt công trình",
+    "appSettings": "Cài đặt ứng dụng",
+    "signOutTitle": "Đăng xuất?",
+    "signOutBody": "Bạn sẽ cần đăng nhập lại để dùng app.",
+    "projectNotFound": "Không tìm thấy công trình",
+    "noProjectMatch": "Không có công trình nào khớp với “{{q}}”.",
+    "prevMonth": "Tháng trước",
+    "nextMonth": "Tháng sau",
+    "choose": "Chọn"
   }
 }

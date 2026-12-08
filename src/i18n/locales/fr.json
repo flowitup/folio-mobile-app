@@ -2248,5 +2248,19 @@
     "bankRefund": "Remboursable · banque",
     "bankRefundItems_one": "{{count}} dépense",
     "bankRefundItems_other": "{{count}} dépenses"
+  },
+  "shellSheets": {
+    "media": "Photos & documents",
+    "refunds": "Remboursements",
+    "refundsSub": "Remboursé par l'entreprise · par la banque",
+    "projectSettings": "Paramètres du chantier",
+    "appSettings": "Paramètres de l'app",
+    "signOutTitle": "Se déconnecter ?",
+    "signOutBody": "Vous devrez vous reconnecter pour utiliser l'app.",
+    "projectNotFound": "Chantier introuvable",
+    "noProjectMatch": "Aucun chantier ne correspond à « {{q}} ».",
+    "prevMonth": "Mois précédent",
+    "nextMonth": "Mois suivant",
+    "choose": "Choisir"
   }
 }

@@ -2248,5 +2248,19 @@
     "bankRefund": "Refundable · bank",
     "bankRefundItems_one": "{{count}} item",
     "bankRefundItems_other": "{{count}} items"
+  },
+  "shellSheets": {
+    "media": "Photos & documents",
+    "refunds": "Refunds",
+    "refundsSub": "Company refund · bank refund",
+    "projectSettings": "Project settings",
+    "appSettings": "App settings",
+    "signOutTitle": "Sign out?",
+    "signOutBody": "You will need to sign in again to use the app.",
+    "projectNotFound": "Project not found",
+    "noProjectMatch": "No project matches “{{q}}”.",
+    "prevMonth": "Previous month",
+    "nextMonth": "Next month",
+    "choose": "Choose"
   }
 }
