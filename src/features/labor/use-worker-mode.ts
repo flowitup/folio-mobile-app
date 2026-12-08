@@ -1,6 +1,11 @@
 import { useAuth } from "@/auth/auth-context";
+import { isCompanyAdminOrManager } from "@/auth/permissions";
 import { useWorkers } from "@/features/labor/labor-api";
-import { useSelectedProject } from "@/features/projects/selected-project";
+import type { Project } from "@/features/projects/projects-api";
+import {
+  useOptionalSelectedProject,
+  useSelectedProject,
+} from "@/features/projects/selected-project";
 import {
   isRestrictedMember,
   isWorkerMode,
@@ -22,13 +27,55 @@ import {
  * one who moves, once, when the roster comes back without their row.
  */
 export function useWorkerMode(): { workerMode: boolean; pending: boolean } {
-  const { user } = useAuth();
   const { project, projectId } = useSelectedProject();
+  return useWorkerModeOn(project, projectId);
+}
+
+function useWorkerModeOn(
+  project: Project | undefined,
+  projectId: string,
+): { workerMode: boolean; pending: boolean } {
+  const { user } = useAuth();
   const candidate = needsWorkerLink(project, user);
   const workers = useWorkers(projectId, candidate);
   return {
     workerMode: isWorkerMode(project, user, workers.data),
     pending: candidate && workers.isPending,
+  };
+}
+
+/**
+ * Whether Cài đặt hides the company's two lists, "Phương thức thanh toán" and "Vai trò nhân công"
+ * (B8 = A: "ẩn hai danh sách của công ty"; Part B line 17 is closed by it, SM ruling D2): true for
+ * a worker, i.e. worker mode on the selected site, who is not an admin or manager of that site's
+ * company. Client only: both routes still answer and no right changes; whoever may edit one of the
+ * lists (a company admin or manager, platform ops) is never hidden from it. Like worker mode, a
+ * roster still loading keeps the rows hidden, so a worker never sees them flash. Outside the shell
+ * (no selected project) nothing is hidden.
+ */
+export function useHidesCompanyLists(): boolean {
+  return useCompanyListsGate().hidden;
+}
+
+/**
+ * `useHidesCompanyLists` for the two screens themselves, which a worker can still open by
+ * address (a typed URL on the web build, a deep link): `pending` is true while the answer can
+ * still change (the site list or this user's roster is loading), so a screen waits instead of
+ * showing a worker the list for a moment, or sending an unlinked member away too early.
+ */
+export function useCompanyListsGate(): { hidden: boolean; pending: boolean } {
+  const { user } = useAuth();
+  const selected = useOptionalSelectedProject();
+  const project = selected?.project;
+  const { workerMode, pending } = useWorkerModeOn(
+    project,
+    selected?.projectId ?? "",
+  );
+  const hidden =
+    workerMode && !isCompanyAdminOrManager(user, project?.company_id);
+  return {
+    hidden,
+    pending: Boolean(selected?.isPending) || (hidden && pending),
   };
 }
 

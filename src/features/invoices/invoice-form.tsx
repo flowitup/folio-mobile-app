@@ -1,17 +1,25 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, ScrollView, Switch, Text, View } from "react-native";
+import {
+  Platform,
+  Pressable,
+  ScrollView,
+  Switch,
+  Text,
+  View,
+} from "react-native";
 
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
-import { Input } from "@/components/ui/input";
+import { Input, useFocusChain } from "@/components/ui/input";
 import { MonthPicker } from "@/components/ui/month-picker";
 import { Card } from "@/components/ui/primitives";
 import { Select } from "@/components/ui/select";
-import { currentMonth, localeTag, toIsoDate } from "@/lib/format/date";
+import { currentMonth, toIsoDate } from "@/lib/format/date";
 import { MAX_BUSINESS_DATE, MIN_BUSINESS_DATE } from "@/lib/format/date-bounds";
 import {
   formatMoney,
+  formatNumber,
   formatNumberInput,
   parseMoneyInput,
   parseMoneyInputDetailed,
@@ -31,7 +39,9 @@ import type {
   SettledVia,
 } from "./invoice-types";
 import { useProjectCan } from "@/features/projects/use-project-can";
+import { useTokens } from "@/theme/tokens";
 
+import { SwitchLook } from "./detail/bank-switch-row";
 import { useInvoices, usePaymentMethods, useWorkers } from "./invoices-api";
 import { partyLabelKeys } from "./party-labels";
 import { workerRoleLabel } from "@/lib/labor/labor-role-label";
@@ -160,10 +170,16 @@ export function InvoiceForm({
   const [isCashAdvance, setIsCashAdvance] = useState(
     initial?.is_cash_advance ?? false,
   );
+  // "Không phải tiền NH" (po.md §14.8): a manual "Giải ngân" only, not ticked on a new row.
+  const [notBankMoney, setNotBankMoney] = useState(
+    initial?.not_bank_money ?? false,
+  );
   const [error, setError] = useState<string | null>(null);
   // Errors next to their field, and where each field sits, to scroll to the first one.
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const scrollRef = useRef<ScrollView>(null);
+  // Return key order of the text fields: recipient, address, then each line, then the notes.
+  const chain = useFocusChain();
   // Plain mutable map (layout positions are not rendered, so they need no state updates).
   const [fieldY] = useState<Record<string, number>>(() => ({}));
   const trackY =
@@ -195,6 +211,7 @@ export function InvoiceForm({
     highlight,
     lines,
     isCashAdvance,
+    notBankMoney,
   ]);
   const [openedWith] = useState(snapshot);
   const dirty = snapshot !== openedWith;
@@ -308,7 +325,7 @@ export function InvoiceForm({
         errors[at("quantity")] = t("invoices.form.quantityPositive");
       else if (quantity > MAX_LINE_QUANTITY)
         errors[at("quantity")] = t("invoices.form.lineTooLarge", {
-          quantity: MAX_LINE_QUANTITY.toLocaleString(localeTag()),
+          quantity: formatNumber(MAX_LINE_QUANTITY, 0),
           price: formatMoney(MAX_LINE_UNIT_PRICE),
         });
       const priceError =
@@ -322,7 +339,7 @@ export function InvoiceForm({
             : priceError;
       else if (Math.abs(numericLines[index].unit_price) > MAX_LINE_UNIT_PRICE)
         errors[at("unit_price")] = t("invoices.form.lineTooLarge", {
-          quantity: MAX_LINE_QUANTITY.toLocaleString(localeTag()),
+          quantity: formatNumber(MAX_LINE_QUANTITY, 0),
           price: formatMoney(MAX_LINE_UNIT_PRICE),
         });
       // "0150" reads as 150: out of range, said next to the field.
@@ -376,7 +393,13 @@ export function InvoiceForm({
       payment_method_id: paymentMethodId,
       highlight_color: highlight,
       // Only a release can be a cash advance (the API refuses the flag elsewhere).
-      ...(type === "released_funds" ? { is_cash_advance: isCashAdvance } : {}),
+      ...(type === "released_funds"
+        ? {
+            is_cash_advance: isCashAdvance,
+            // A cash advance cannot carry the flag: it goes as false (the API refuses true).
+            not_bank_money: !isCashAdvance && notBankMoney,
+          }
+        : {}),
       ...(type === "return"
         ? {
             refunds_invoice_id: refundsInvoiceId,
@@ -413,6 +436,8 @@ export function InvoiceForm({
       className="flex-1 bg-paper"
       contentContainerClassName="p-4 pb-12"
       keyboardShouldPersistTaps="handled"
+      // iOS: room for the keyboard, so the last fields and the submit button scroll above it.
+      automaticallyAdjustKeyboardInsets
     >
       <Select<InvoiceType>
         testID="invoice-type"
@@ -422,22 +447,22 @@ export function InvoiceForm({
         onChange={setType}
       />
       {type === "released_funds" ? (
-        <View className="mb-4 flex-row items-center gap-3">
-          <View className="flex-1">
-            <Text className="text-sm font-medium text-ink">
-              {t("invoices.form.cashAdvance")}
-            </Text>
-            <Text className="mt-0.5 text-xs text-muted-foreground">
-              {t("invoices.form.cashAdvanceHint")}
-            </Text>
-          </View>
-          <Switch
-            testID="invoice-cash-advance"
-            accessibilityLabel={t("invoices.form.cashAdvance")}
-            value={isCashAdvance}
-            onValueChange={setIsCashAdvance}
-          />
-        </View>
+        <FormSwitchRow
+          testID="invoice-cash-advance"
+          label={t("invoices.form.cashAdvance")}
+          hint={t("invoices.form.cashAdvanceHint")}
+          value={isCashAdvance}
+          onValueChange={setIsCashAdvance}
+        />
+      ) : null}
+      {type === "released_funds" && !isCashAdvance ? (
+        <FormSwitchRow
+          testID="invoice-not-bank-money"
+          label={t("notBankMoney.label")}
+          hint={t("notBankMoney.help")}
+          value={notBankMoney}
+          onValueChange={setNotBankMoney}
+        />
       ) : null}
       <View onLayout={trackY("issueDate")}>
         <DatePicker
@@ -538,6 +563,8 @@ export function InvoiceForm({
       <View onLayout={trackY("recipient")}>
         <Input
           testID="invoice-recipient"
+          ref={chain.field("recipient")}
+          onNext={() => chain.focus("address")}
           label={t(labels.name)}
           value={recipientName}
           onChangeText={(value) => {
@@ -551,6 +578,8 @@ export function InvoiceForm({
       </View>
       <Input
         testID="invoice-recipient-address"
+        ref={chain.field("address")}
+        onNext={() => chain.focus("0.description")}
         label={t(labels.address)}
         value={recipientAddress}
         onChangeText={setRecipientAddress}
@@ -635,6 +664,8 @@ export function InvoiceForm({
           <Card className="mb-3">
             <Input
               testID={`invoice-item-${index}-description`}
+              ref={chain.field(`${index}.description`)}
+              onNext={() => chain.focus(`${index}.quantity`)}
               label={t("invoices.form.description")}
               value={line.description}
               onChangeText={(v) => updateLine(index, { description: v })}
@@ -644,6 +675,8 @@ export function InvoiceForm({
               <View className="flex-1">
                 <Input
                   testID={`invoice-item-${index}-quantity`}
+                  ref={chain.field(`${index}.quantity`)}
+                  onNext={() => chain.focus(`${index}.price`)}
                   label={t("invoices.form.quantity")}
                   value={line.quantity}
                   keyboardType="decimal-pad"
@@ -654,6 +687,8 @@ export function InvoiceForm({
               <View className="flex-1">
                 <Input
                   testID={`invoice-item-${index}-price`}
+                  ref={chain.field(`${index}.price`)}
+                  onNext={() => chain.focus(`${index}.vat`)}
                   label={t("invoices.form.unitPrice")}
                   value={line.unit_price}
                   // A return nets spend back down, so its lines carry a NEGATIVE unit price
@@ -671,6 +706,14 @@ export function InvoiceForm({
               <View className="w-20">
                 <Input
                   testID={`invoice-item-${index}-vat`}
+                  ref={chain.field(`${index}.vat`)}
+                  onNext={() =>
+                    chain.focus(
+                      index + 1 < lines.length
+                        ? `${index + 1}.description`
+                        : "notes",
+                    )
+                  }
                   label={t("invoices.form.vatRate")}
                   value={line.vat_rate}
                   keyboardType="decimal-pad"
@@ -739,6 +782,7 @@ export function InvoiceForm({
 
       <Input
         testID="invoice-notes"
+        ref={chain.field("notes")}
         label={t("invoices.form.notes")}
         value={notes}
         onChangeText={setNotes}
@@ -785,5 +829,59 @@ export function InvoiceForm({
         onPress={submit}
       />
     </ScrollView>
+  );
+}
+
+/**
+ * One yes/no row of the form ("Tiền mặt công ty ứng trước", "Không phải tiền NH"). As on the
+ * invoice's detail (`BankSwitchRow`), the whole row is the control, at least 48 pt high, and
+ * the switch only shows the state: a bare switch is 31 pt high (TL should-fix, 14:50Z). The
+ * web build draws the switch, so the row holds no second focusable control.
+ */
+function FormSwitchRow({
+  testID,
+  label,
+  hint,
+  value,
+  onValueChange,
+}: {
+  testID: string;
+  label: string;
+  hint: string;
+  value: boolean;
+  onValueChange: (next: boolean) => void;
+}) {
+  const tokens = useTokens();
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole="switch"
+      accessibilityLabel={label}
+      accessibilityHint={hint}
+      aria-checked={value}
+      onPress={() => onValueChange(!value)}
+      className="mb-4 min-h-[48px] flex-row items-center gap-3 active:opacity-70"
+    >
+      <View className="flex-1">
+        <Text className="text-sm font-medium text-ink">{label}</Text>
+        <Text className="mt-0.5 text-xs text-muted-foreground">{hint}</Text>
+      </View>
+      <View
+        pointerEvents="none"
+        aria-hidden
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+      >
+        {Platform.OS === "web" ? (
+          <SwitchLook testID={`${testID}-switch`} on={value} dimmed={false} />
+        ) : (
+          <Switch
+            testID={`${testID}-switch`}
+            value={value}
+            trackColor={{ true: tokens.accent, false: tokens.lineStrong }}
+          />
+        )}
+      </View>
+    </Pressable>
   );
 }

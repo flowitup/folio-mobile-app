@@ -19,6 +19,7 @@
     "edit": "Edit",
     "back": "Back",
     "remove": "Remove",
+    "clearDate": "Clear the date",
     "email": "Email",
     "change": "Change",
     "requestFailed": "The request could not be processed. Please try again.",
@@ -96,6 +97,12 @@
     "body": "This version of Folio is no longer supported. Update to the latest version to keep using the app.",
     "action": "Update Folio",
     "hint": "Your version: {{version}}. Already updated? Reopen the app."
+  },
+  "notFound": {
+    "title": "Page not found",
+    "body": "This page doesn't exist, was deleted, or you don't have access to it.",
+    "back": "Back to overview",
+    "project": "Could not open this project."
   },
   "home": {
     "noProjectAdmin": "Create your first project to track its budget, expenses, workers and schedule.",
@@ -415,6 +422,9 @@
       "refundableByCompany": "Refundable · company",
       "refundableByBank": "Refundable · bank",
       "vsMonth": "{{delta}} vs {{month}}",
+      "noSpendInMonth": "No expense in {{month}} yet",
+      "noSpendShort": "no expense yet",
+      "noComparison": "nothing to compare with",
       "byType": "Expenses by type",
       "netOfReturns": "net of returns",
       "paidByCompany": "company",
@@ -599,11 +609,12 @@
       "workers": "Workers",
       "payments": "Payments"
     },
-    "headerSub_one": "{{count}} worker active · {{month}}",
-    "headerSub_other": "{{count}} workers active · {{month}}",
+    "headerSub_one": "Whole company: {{count}} active worker",
+    "headerSub_other": "Whole company: {{count}} active workers",
     "kpi": {
       "cost": "Cost",
-      "unpaid": "Unpaid"
+      "unpaid": "Unpaid",
+      "unpaidMonth": "Unpaid · {{monthName}}"
     },
     "holidays": {
       "publicHoliday": "public holiday",
@@ -678,6 +689,50 @@
       "labor": "This site's workers, attendance and pay are visible to managers and admins. To see your own days, ask a manager to link your account to your worker profile.",
       "expenses": "This site's expenses and payments are visible to managers and admins.",
       "salaries": "This site's salaries are visible to managers and admins. To see your own pay, ask a manager to link your account to your worker profile."
+    },
+    "closure": {
+      "closeButton": "Close {{month}}",
+      "closeTitle": "Close {{month}}?",
+      "closeIntro": "Closing locks nothing: changes still save, but each one shows a warning and is recorded with who made it and when.",
+      "checkPending_one": "{{count}} day waiting for validation",
+      "checkPending_other": "{{count}} days waiting for validation",
+      "checkUnassigned_one": "{{count}} labor payment with no worker or month",
+      "checkUnassigned_other": "{{count}} labor payments with no worker or month",
+      "checkOwed": "Still owed to workers: {{amount}}",
+      "checkAllClear": "No day waiting for validation, no unassigned payment, nothing owed.",
+      "checkWarning": "You can still close, but it is better to sort these out first.",
+      "closeConfirm": "Close month",
+      "closedToast": "{{month}} closed",
+      "closedBadge": "{{month}} closed",
+      "closedBy": "by {{name}}, on {{date}}",
+      "reopen": "Reopen",
+      "reopenTitle": "Reopen {{month}}?",
+      "reopenMessage": "The month will no longer be marked as closed, and the list of changes made after closing will be cleared.",
+      "reopenedToast": "{{month}} reopened",
+      "editedAfterClose_one": "Changed after closing: {{count}} time, last by {{name}} at {{time}}",
+      "editedAfterClose_other": "Changed after closing: {{count}} times, last by {{name}} at {{time}}",
+      "showEdits": "Show details",
+      "hideEdits": "Hide details",
+      "unknownUser": "unknown",
+      "writeTitle": "{{months}} is closed. Save anyway?",
+      "writeMessage": "The change still saves, but it is recorded (who, when) and shown in the month's Summary.",
+      "writeConfirm": "Save anyway",
+      "kinds": {
+        "entry_created": "Day added",
+        "entry_updated": "Day edited",
+        "entry_deleted": "Day deleted",
+        "entry_self_logged": "Day logged by the worker",
+        "entry_self_edited": "Day edited by the worker",
+        "entry_validated": "Day validated",
+        "entry_rejected": "Day refused",
+        "change_approved": "Change request applied",
+        "payment_created": "Payment recorded",
+        "payment_updated": "Payment edited",
+        "payment_deleted": "Payment deleted",
+        "rate_changed": "Daily rate changed",
+        "rate_change_deleted": "Daily rate removed",
+        "other": "Change"
+      }
     }
   },
   "documents": {
@@ -1845,7 +1900,8 @@
       "addInvoice": "Expense",
       "addRelease": "Release funds",
       "payLabor": "Pay labor",
-      "unpaid": "Unpaid",
+      "unpaid": "Unpaid wages",
+      "unpaidPeriod": "All months",
       "payNow": "Pay now",
       "awaitingRefund": "Awaiting refund",
       "refundItems_one": "{{count}} item · company",
@@ -1918,6 +1974,8 @@
   },
   "shell": {
     "switchProject": "Switch project",
+    "account": "Account",
+    "accountOf": "Account: {{name}}",
     "projectsCount": "Projects · {{count}}",
     "newProject": "+ New project",
     "membersCount_one": "{{count}} member",
@@ -2185,5 +2243,84 @@
   "imageViewer": {
     "title": "Picture",
     "loadError": "Could not display this picture."
+  },
+  "homeNeedsAction": {
+    "companyRefund": "Refundable · company",
+    "bankRefund": "Refundable · bank",
+    "bankRefundItems_one": "{{count}} item",
+    "bankRefundItems_other": "{{count}} items"
+  },
+  "shellSheets": {
+    "media": "Photos & documents",
+    "refunds": "Refunds",
+    "refundsSub": "Company refund · bank refund",
+    "projectSettings": "Project settings",
+    "appSettings": "App settings",
+    "signOutTitle": "Sign out?",
+    "signOutBody": "You will need to sign in again to use the app.",
+    "projectNotFound": "Project not found",
+    "noProjectMatch": "No project matches “{{q}}”.",
+    "prevMonth": "Previous month",
+    "nextMonth": "Next month",
+    "choose": "Choose"
+  },
+  "bankRefundClient": {
+    "label": "Bank refunded the client",
+    "help": "Once ticked, this amount is taken off the bank credit left.",
+    "tickedBy": "Ticked by {{name}} · {{date}}",
+    "tickedOn": "Ticked · {{date}}",
+    "tickedToast": "Ticked: the bank refunded the client.",
+    "untickedToast": "Tick removed.",
+    "saveError": "Not saved."
+  },
+  "owedWorkers": {
+    "totalLine_one": "Still owed · {{amount}} · {{count}} worker",
+    "totalLine_other": "Still owed · {{amount}} · {{count}} workers",
+    "monthsUnpaid_one": "{{count}} unpaid month",
+    "monthsUnpaid_other": "{{count}} unpaid months",
+    "settledRow_one": "Paid in full · {{count}} worker",
+    "settledRow_other": "Paid in full · {{count}} workers",
+    "empty": "No worker is still owed on this project.",
+    "loadError": "Could not load the salary list."
+  },
+  "laborLogSheet": {
+    "search_one": "Search {{count}} worker",
+    "search_other": "Search {{count}} workers",
+    "noMatch": "No worker matches “{{q}}”.",
+    "groupRecent_one": "On this site · last 7 days · {{count}} worker",
+    "groupRecent_other": "On this site · last 7 days · {{count}} workers",
+    "groupOthers_one": "Other company workers · {{count}}",
+    "groupOthers_other": "Other company workers · {{count}}",
+    "selected_one": "{{count}} selected",
+    "selected_other": "{{count}} selected",
+    "extraHours_one": "+{{count}} h",
+    "extraHours_other": "+{{count}} h"
+  },
+  "notBankMoney": {
+    "label": "Not bank money",
+    "help": "Once ticked, this amount is not taken off the bank credit left. The purse does not change.",
+    "flaggedBy": "Ticked by {{name}} · {{date}}",
+    "flaggedOn": "Ticked · {{date}}",
+    "flaggedToast": "Ticked: not bank money.",
+    "unflaggedToast": "Tick removed.",
+    "saveError": "Not saved.",
+    "stamp": "Not bank money",
+    "breakdown_one": "Not bank money: {{amount}} · {{count}} item",
+    "breakdown_other": "Not bank money: {{amount}} · {{count}} items"
+  },
+  "payMonth": {
+    "button": "Pay all of {{monthName}}",
+    "nothingOwed": "{{monthName}} is paid in full.",
+    "title": "Pay all of {{monthYear}} · {{site}}",
+    "totalLine_one": "{{count}} worker · {{amount}}",
+    "totalLine_other": "{{count}} workers · {{amount}}",
+    "submit_one": "Pay {{count}} worker · {{amount}}",
+    "submit_other": "Pay {{count}} workers · {{amount}}",
+    "date": "Payment date",
+    "doneToast_one": "Recorded {{count}} wage payment for {{monthName}} · {{amount}}",
+    "doneToast_other": "Recorded {{count}} wage payments for {{monthName}} · {{amount}}",
+    "failed": "Could not pay. No payment was recorded.",
+    "failedUnsure": "Could not pay.",
+    "stale": "The figures just changed. Please check them again."
   }
 }

@@ -5,7 +5,7 @@ const KB = 1024;
 const MB = 1024 * 1024;
 
 /**
- * File size in the UI language: `312 Ko` / `1,4 Mo` (fr), `312 KB` / `1.4 MB` (en). A file
+ * File size in the UI language: `312 Ko` / `1,4 Mo` (fr), `312 KB` / `1,4 MB` (en, C6). A file
  * under half a kilobyte still reads `1 KB`, never `0 KB`.
  */
 export function formatFileSize(bytes: number): string {

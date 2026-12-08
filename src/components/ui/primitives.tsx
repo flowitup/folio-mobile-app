@@ -47,15 +47,17 @@ export function Card({
 }
 
 type BadgeTone = "neutral" | "success" | "warning" | "danger" | "accent";
+// Text on the accent and warning tints is ink. Success and danger use the text tokens
+// (`positiveInk`, `negativeInk`, AA on their tints): `positive` and `negative` are fills.
 const BADGE_TONE: Record<BadgeTone, { box: string; text: string }> = {
   neutral: { box: "bg-paper-2", text: "text-muted" },
-  success: { box: "bg-positive-tint", text: "text-positive" },
-  warning: { box: "bg-warning-tint", text: "text-warning" },
-  danger: { box: "bg-negative-tint", text: "text-negative" },
-  accent: { box: "bg-accent-tint", text: "text-accent-ink" },
+  success: { box: "bg-positive-tint", text: "text-positive-ink" },
+  warning: { box: "bg-warning-tint", text: "text-ink" },
+  danger: { box: "bg-negative-tint", text: "text-negative-ink" },
+  accent: { box: "bg-accent-tint", text: "text-ink" },
 };
 
-/** Tinted pill chip (11.5px/500) — shift chips, payment states, statuses. */
+/** Tinted pill chip (12 / 500, type step 1) — shift chips, payment states, statuses. */
 export function Badge({
   label,
   tone = "neutral",
@@ -71,7 +73,7 @@ export function Badge({
       className={`self-start rounded-full px-2.5 py-1 ${BADGE_TONE[tone].box}`}
     >
       <Text
-        className={`font-sans-medium text-[11.5px] ${BADGE_TONE[tone].text}`}
+        className={`font-sans-medium text-[12px] leading-[16px] ${BADGE_TONE[tone].text}`}
       >
         {label}
       </Text>
@@ -113,10 +115,16 @@ export function ListRow({
       className={`flex-row items-center gap-3 ${grouped ? "border-b border-line px-3.5 py-[13px]" : "mb-2 rounded-xl border border-line bg-card px-3.5 py-3"} ${onPress ? "active:opacity-70" : ""}`}
     >
       {left}
-      <View className="flex-1">
+      {/* Wave 7, item 6: at font 150 % the value took the row and cut the title to "Công t…",
+          "Phương thức thanh toá…". Title and value now share the room by their own widths
+          (basis auto, both shrink): the title wraps to a second line, the value ends in "…". */}
+      <View
+        className="shrink grow"
+        testID={testID ? `${testID}-title-box` : undefined}
+      >
         <Text
           className="font-sans-medium text-[14px] text-ink"
-          numberOfLines={1}
+          numberOfLines={2}
         >
           {title}
         </Text>
@@ -130,7 +138,13 @@ export function ListRow({
         ) : null}
       </View>
       {value ? (
-        <Text className="font-sans text-[13px] text-muted">{value}</Text>
+        <Text
+          testID={testID ? `${testID}-value` : undefined}
+          className="shrink text-right font-sans text-[13px] text-muted"
+          numberOfLines={1}
+        >
+          {value}
+        </Text>
       ) : null}
       {right}
       {chevron ? <RowChevron /> : null}
@@ -181,25 +195,72 @@ export function EmptyState({
   );
 }
 
+/**
+ * A load that failed (design spec §2.6, L12): a 32 tile in the danger tint with an alert icon,
+ * the message as a 16 / 600 ink title, an optional `muted` line, and an outline "Thử lại". It
+ * sits where the content would be; the rest of the page stays usable.
+ */
 export function ErrorState({
   message,
+  detail,
   retryLabel,
   onRetry,
 }: {
   message: string;
+  detail?: string;
   retryLabel: string;
   onRetry: () => void;
 }) {
+  const tokens = useTokens();
   return (
     <View className="items-center px-6 py-12" testID="error-state">
-      <Text className="mb-4 text-center font-sans text-negative">
+      <View
+        testID="error-state-tile"
+        style={{
+          width: 32,
+          height: 32,
+          borderRadius: 8,
+          marginBottom: 12,
+          alignItems: "center",
+          justifyContent: "center",
+          backgroundColor: tokens.negativeTint,
+        }}
+      >
+        <Icon name="alert-circle" size={18} color={tokens.negativeInk} />
+      </View>
+      <Text
+        testID="error-state-message"
+        style={{
+          fontFamily: "Inter_600SemiBold",
+          fontSize: 16,
+          lineHeight: 22,
+          color: tokens.ink,
+          textAlign: "center",
+        }}
+      >
         {message}
       </Text>
+      {detail ? (
+        <Text
+          style={{
+            marginTop: 4,
+            fontFamily: "Inter_400Regular",
+            fontSize: 14,
+            lineHeight: 20,
+            color: tokens.muted,
+            textAlign: "center",
+          }}
+        >
+          {detail}
+        </Text>
+      ) : null}
       <Button
+        testID="error-state-retry"
         label={retryLabel}
         variant="secondary"
-        size="sm"
         onPress={onRetry}
+        // Room around the label even in this centred column (see R2 in `Button`).
+        style={{ marginTop: 16, minWidth: 128 }}
       />
     </View>
   );

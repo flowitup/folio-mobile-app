@@ -3,6 +3,7 @@ import { fireEvent, screen, waitFor } from "@testing-library/react-native";
 import i18n from "@/i18n";
 import ProjectSalariesSection from "../../app/(app)/(tabs)/projects/[id]/salaries";
 import { capitalizeFirst, formatMonth } from "@/lib/format/date";
+import { formatMoney } from "@/lib/format/money";
 import {
   INVOICE_LABOR_TUAN,
   MONTH,
@@ -32,7 +33,9 @@ jest.mock("expo-router", () => ({
     navigate: jest.fn(),
     replace: jest.fn(),
   }),
-  useLocalSearchParams: () => ({ id: "p1" }),
+  // A worker's months (`?worker=`): without it, whoever sees every worker opens on the owed
+  // list first (C4, `salaries-owed-list.test.tsx`).
+  useLocalSearchParams: () => ({ id: "p1", worker: "w-minh" }),
   useFocusEffect: () => undefined,
 }));
 
@@ -262,5 +265,90 @@ describe("Salaries month rows", () => {
     await fireEvent.press(screen.getByTestId("salary-payment-labor-minh"));
 
     expect(mockPush).toHaveBeenCalledWith("/projects/p1/invoices/labor-minh");
+  });
+});
+
+describe("Salaries totals card", () => {
+  beforeEach(() => {
+    mockCurrent = persona("manager");
+  });
+
+  it("says an overpaid month apart instead of netting it against an unpaid one", async () => {
+    // Minh earned 150 this month, unpaid, and was paid 160 for a month in which he earned 100.
+    const [year, month] = MONTH.split("-").map(Number);
+    const before = new Date(year, month - 2, 1);
+    const LAST_MONTH = `${before.getFullYear()}-${String(before.getMonth() + 1).padStart(2, "0")}`;
+    const overpay = {
+      ...INVOICE_LABOR_TUAN,
+      id: "labor-minh-over",
+      invoice_number: "INV-LABOR-MINH-OVER",
+      worker_id: WORKER_MINH.id,
+      service_month: `${LAST_MONTH}-01`,
+      issue_date: `${LAST_MONTH}-28`,
+      total_amount: 160,
+    };
+    const answer = answerGet(() => mockCurrent);
+    mockGet.mockImplementation(
+      async (
+        path: string,
+        options?: { params?: { query?: Record<string, unknown> } },
+      ) => {
+        if (
+          path === INVOICES_PATH &&
+          options?.params?.query?.worker_id === WORKER_MINH.id
+        )
+          return ok({ invoices: [overpay], total: 1 });
+        if (path === "/api/v1/projects/{project_id}/labor-monthly-summary") {
+          const current = (await answer(path, options as never)).data as {
+            rows: unknown[];
+          };
+          return ok({
+            rows: [
+              ...current.rows,
+              {
+                year: before.getFullYear(),
+                month: before.getMonth() + 1,
+                total_days: 1,
+                total_cost: 100,
+                workers: [
+                  {
+                    worker_id: WORKER_MINH.id,
+                    worker_name: "Minh Worker",
+                    days_worked: 1,
+                    total_cost: 100,
+                  },
+                ],
+              },
+            ],
+          });
+        }
+        return answer(path, options as never);
+      },
+    );
+    await renderWithProviders(<ProjectSalariesSection />);
+
+    // Owed this month: 150, not 150 + 100 − 160 = 90.
+    await waitFor(() =>
+      expect(screen.getByTestId("salaries-outstanding")).toHaveTextContent(
+        containing(formatMoney(150)),
+      ),
+    );
+    expect(screen.getByTestId("salaries-overpaid")).toHaveTextContent(
+      containing(formatMoney(60)),
+    );
+    // The card's own "Trả dư" line, next to the overpaid month's badge.
+    expect(
+      screen.getAllByText(i18n.t("salaries.status.overpaid")),
+    ).toHaveLength(2);
+  });
+
+  it("shows no overpaid line while no month is overpaid", async () => {
+    await renderWithProviders(<ProjectSalariesSection />);
+    await waitFor(() =>
+      expect(screen.getByTestId("salaries-outstanding")).toHaveTextContent(
+        containing(formatMoney(150)),
+      ),
+    );
+    expect(screen.queryByTestId("salaries-overpaid")).toBeNull();
   });
 });

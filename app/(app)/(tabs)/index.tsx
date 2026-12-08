@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { useMemo } from "react";
+import { Fragment, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator, View } from "react-native";
 
@@ -14,7 +14,11 @@ import {
   MonthSpendCard,
   TypeTrendsCard,
 } from "@/features/dashboard/overview-cards";
-import { OverviewDueTiles } from "@/features/dashboard/overview-due-tiles";
+import {
+  HOME_FIRST_BLOCK,
+  homeBlockOrder,
+} from "@/features/dashboard/home-order";
+import { NeedsActionCard } from "@/features/dashboard/needs-action-card";
 import { OverviewHero } from "@/features/dashboard/overview-hero";
 import { NoProjectYet } from "@/features/dashboard/no-project-yet";
 import { TodayOnSiteCard } from "@/features/dashboard/today-on-site-card";
@@ -26,14 +30,17 @@ import { useSelectedProject } from "@/features/projects/selected-project";
 import { useProjectCan } from "@/features/projects/use-project-can";
 import { useTasks } from "@/features/tasks/tasks-api";
 import {
+  bankCreditDrawnTotal,
   computeBankReleaseMetrics,
-  computeClientPaid,
+  computeClientPayments,
+  computeNotBankMoney,
 } from "@/lib/dashboard/bank-release-metrics";
 import { countWorkersOnSite } from "@/lib/dashboard/weather";
 import { groupAgendaTasks } from "@/lib/dashboard/overview-agenda";
 import {
   buildMonthlySpendSeries,
   buildTypeMonthlyBuckets,
+  computeBankOutstanding,
   computeBudgetMetrics,
   computeMonthDelta,
   computeMonthToDateDelta,
@@ -46,8 +53,9 @@ import { INK_BLOCK } from "@/theme/tokens";
 import { refreshKeys, usePullToRefresh } from "@/lib/query/use-pull-to-refresh";
 
 /**
- * Tổng quan (design 1b): ink hero — remaining figure, ring gauge, quick actions — then the paper
- * sheet: due tiles, this month's spend by type, this week's agenda, today on site.
+ * Tổng quan (design 1b, L34): the money card (ink hero: remaining figure, ring gauge, quick
+ * actions), "Hôm nay", "Cần xử lý" (wages owed and the two refund figures), the month, the
+ * week's agenda. The first two cards follow HOME_FIRST_BLOCK (B10 = A: money first).
  */
 function OverviewTabContent() {
   const { t } = useTranslation();
@@ -74,6 +82,9 @@ function OverviewTabContent() {
   const canManageLabor = useProjectCan(projectId, "project:manage_labor");
   const canViewPay = useProjectCan(projectId, "project:view_pay");
   const canPayLabor = canManageLabor || canViewPay;
+  // "Chờ ngân hàng hoàn" is new on the phone: it goes to whoever sees the bank pill on the
+  // web's site overview today (labor, pay or expenses right). Owner question 5, team default.
+  const seesBankRefund = canManageLabor || canViewPay || canManageInvoices;
   useRefetchOnFocus(invoices.refetch);
   useRefetchOnFocus(tasks.refetch);
 
@@ -91,12 +102,12 @@ function OverviewTabContent() {
     () => countWorkersOnSite(todayEntries.data, todayIso),
     [todayEntries.data, todayIso],
   );
-  const rows = useMemo(() => invoices.data?.invoices ?? [], [invoices.data]);
-  const fundsReleased = invoices.data?.funds_released_total ?? 0;
+  const list = invoices.data;
+  const rows = useMemo(() => list?.invoices ?? [], [list]);
+  const fundsReleased = list?.funds_released_total ?? 0;
   const budgetValue = project?.budget == null ? null : Number(project.budget);
   const metrics = useMemo(() => {
     const spentTotal = computeSpentTotal(rows);
-    const clientPaid = computeClientPaid(rows);
     const series = buildMonthlySpendSeries(rows, 6, referenceDate);
     return {
       spentTotal,
@@ -107,17 +118,23 @@ function OverviewTabContent() {
         deltaPct: computeMonthToDateDelta(rows, referenceDate).deltaPct,
       },
       pendingCompany: computePendingRefunds(rows),
+      // The bank side overlaps the company side (B-126): two figures, never added.
+      pendingBank: computeBankOutstanding(rows),
       // Labor paid without a worker settles nobody's pay: the unpaid tile says it apart.
       laborUnassigned: rows
         .filter((row) => row.type === "labor" && !row.worker_id)
         .reduce((sum, row) => sum + row.total_amount, 0),
-      // A client's payment on a facture is booked as a release but draws nothing on the bank
-      // credit: only the releases the bank made count against it.
-      clientPaid,
-      bank: computeBankReleaseMetrics(budgetValue, fundsReleased - clientPaid),
+      // Every client payment on a facture, ticked or not: the hero's "Khách đã trả" line.
+      clientPayments: computeClientPayments(list, rows),
+      // Manual "Giải ngân" rows flagged "Không phải tiền NH" (po.md §14.8): apart, not deducted.
+      notBankMoney: computeNotBankMoney(list, rows),
+      // "Chưa giải ngân", rule A (owner, 2026-12-08, po.md §14): the bank credit minus what the
+      // server counts as drawn (manual releases, bank refunds, client payments ticked "Ngân hàng
+      // đã hoàn cho khách"). Read from the API like the web, never summed here.
+      bank: computeBankReleaseMetrics(budgetValue, bankCreditDrawnTotal(list)),
       buckets: buildTypeMonthlyBuckets(rows, 6, referenceDate),
     };
-  }, [rows, budgetValue, fundsReleased, referenceDate]);
+  }, [list, rows, budgetValue, fundsReleased, referenceDate]);
   const agenda = useMemo(
     () => groupAgendaTasks(tasks.data ?? [], referenceDate),
     [tasks.data, referenceDate],
@@ -154,45 +171,77 @@ function OverviewTabContent() {
       },
     });
 
+  // The company refunds page lists only companies the user administers: open it on this
+  // project's company, else stay on the project's expenses.
+  const openRefunds = () => {
+    if (!project) return;
+    if (project.company_id && isCompanyAdmin(user, project.company_id))
+      router.push(
+        `/billing/refundable?company=${encodeURIComponent(project.company_id)}`,
+      );
+    else router.navigate("/(app)/(tabs)/expenses");
+  };
+  const firstBlocks = homeBlockOrder(HOME_FIRST_BLOCK, canSeeSpend);
+  // The money card leaves the ink hero only when "Hôm nay" goes first (the other order).
+  const moneyInSheet =
+    firstBlocks[0] === "today" && firstBlocks.includes("money");
+  const moneyCard =
+    ready && project ? (
+      <OverviewHero
+        budget={metrics.budget}
+        spentTotal={metrics.spentTotal}
+        spentByCredits={
+          invoices.data?.company_spent_total ?? project.spent_by_credits ?? 0
+        }
+        spentPersonal={
+          invoices.data?.personal_spent_total ?? project.spent_personal ?? 0
+        }
+        bankRemaining={
+          canViewBudget && metrics.bank.hasCredit
+            ? metrics.bank.remaining
+            : null
+        }
+        clientPaid={canViewBudget ? metrics.clientPayments.total : 0}
+        // "Khách đã trả" opens the Chi phí list on the releases, where the client payments are.
+        onOpenClientPayments={() => openExpenses({ type: "released_funds" })}
+        notBankMoney={
+          canViewBudget ? metrics.notBankMoney : { total: 0, count: 0 }
+        }
+        onAddInvoice={() => router.push(`/projects/${projectId}/invoices/new`)}
+        onAddRelease={() =>
+          router.push({
+            pathname: `/projects/${projectId}/invoices/new`,
+            params: { type: "released_funds" },
+          })
+        }
+        onPayLabor={payLabor}
+        canViewBudget={canViewBudget}
+        canManageInvoices={canManageInvoices}
+        canPayLabor={canPayLabor}
+        showMoney={canSeeSpend}
+      />
+    ) : null;
+  // On ink above the sheet when the money card comes first (the order shipped).
+  const heroMoney = moneyInSheet ? null : moneyCard;
+  // "Hôm nay" needs only the site: it does not wait for the expense list.
+  const todayCard = project ? (
+    <TodayOnSiteCard
+      address={project.address}
+      // Attendance is scoped to the caller's own worker without labor or pay access, so
+      // a head count would read "no worker on site" on a busy site.
+      workersOnSite={canPayLabor ? workersOnSite : undefined}
+      onLog={canManageLabor ? logToday : undefined}
+    />
+  ) : null;
+
   return (
     <InkSheetScreen
       refreshControl={pullToRefresh}
       bottomPadding={bottomPadding}
       header={<ProjectTopBar tone="ink" />}
       hero={
-        ready && project ? (
-          <OverviewHero
-            budget={metrics.budget}
-            spentTotal={metrics.spentTotal}
-            spentByCredits={
-              invoices.data?.company_spent_total ??
-              project.spent_by_credits ??
-              0
-            }
-            spentPersonal={
-              invoices.data?.personal_spent_total ?? project.spent_personal ?? 0
-            }
-            bankRemaining={
-              canViewBudget && metrics.bank.hasCredit
-                ? metrics.bank.remaining
-                : null
-            }
-            clientPaid={canViewBudget ? metrics.clientPaid : 0}
-            onAddInvoice={() =>
-              router.push(`/projects/${projectId}/invoices/new`)
-            }
-            onAddRelease={() =>
-              router.push({
-                pathname: `/projects/${projectId}/invoices/new`,
-                params: { type: "released_funds" },
-              })
-            }
-            onPayLabor={payLabor}
-            canViewBudget={canViewBudget}
-            canManageInvoices={canManageInvoices}
-            canPayLabor={canPayLabor}
-            showMoney={canSeeSpend}
-          />
+        moneyCard ? (
+          heroMoney
         ) : (
           <View className="h-24 items-center justify-center">
             {isPending || (project && invoices.isPending) ? (
@@ -217,56 +266,73 @@ function OverviewTabContent() {
           onRetry={() => void invoices.refetch()}
         />
       ) : null}
-      {ready && project ? (
+      {project ? (
         <>
+          {firstBlocks.map((block) =>
+            block === "today" ? (
+              <Fragment key="today">{todayCard}</Fragment>
+            ) : moneyInSheet && moneyCard ? (
+              <View
+                key="money"
+                testID="overview-money-card"
+                className="overflow-hidden rounded-[20px] bg-ink-block"
+              >
+                {moneyCard}
+              </View>
+            ) : null,
+          )}
           {canSeeSpend ? (
             <>
-              <OverviewDueTiles
+              <NeedsActionCard
                 laborUnpaid={project.labor_unpaid ?? 0}
                 laborUnassigned={metrics.laborUnassigned}
-                pendingRefundCount={metrics.pendingCompany.count}
-                pendingRefundTotal={metrics.pendingCompany.total}
+                companyRefund={metrics.pendingCompany}
+                bankRefund={seesBankRefund ? metrics.pendingBank : null}
                 onPayLabor={payLabor}
-                onOpenRefunds={() =>
-                  // The company refunds page lists only companies the user administers:
-                  // open it on this project's company, else stay on the project's expenses.
-                  project.company_id && isCompanyAdmin(user, project.company_id)
-                    ? router.push(
-                        `/billing/refundable?company=${encodeURIComponent(project.company_id)}`,
-                      )
-                    : router.navigate("/(app)/(tabs)/expenses")
+                onOpenCompanyRefunds={openRefunds}
+                // No bank-side filter exists on the phone yet: the bank row opens the same
+                // pair of lists as the company row (no new page).
+                onOpenBankRefunds={openRefunds}
+                // "Lương chưa trả" comes with the site; the two refund figures wait for the
+                // expense list: a skeleton per row, or "Không tải được…" with "Thử lại".
+                refundsState={
+                  invoices.data
+                    ? "ready"
+                    : invoices.isError
+                      ? "error"
+                      : "loading"
                 }
+                onRetryRefunds={() => void invoices.refetch()}
               />
-              <MonthSpendCard
-                buckets={metrics.buckets}
-                currentMonthKey={metrics.monthDelta.current.key}
-                totalCurrent={metrics.monthDelta.current.total}
-                totalDeltaPct={metrics.monthDelta.deltaPct}
-                onOpenExpenses={openExpenses}
-              />
-              <TypeTrendsCard
-                buckets={metrics.buckets}
-                onOpenExpenses={openExpenses}
-              />
+              {ready ? (
+                <>
+                  <MonthSpendCard
+                    buckets={metrics.buckets}
+                    currentMonthKey={metrics.monthDelta.current.key}
+                    totalCurrent={metrics.monthDelta.current.total}
+                    totalDeltaPct={metrics.monthDelta.deltaPct}
+                    onOpenExpenses={openExpenses}
+                  />
+                  <TypeTrendsCard
+                    buckets={metrics.buckets}
+                    onOpenExpenses={openExpenses}
+                  />
+                </>
+              ) : null}
             </>
           ) : null}
-          <AgendaCard
-            groups={agenda}
-            onOpenPlanning={() => router.navigate("/(app)/(tabs)/planning")}
-            onOpenTask={(task) =>
-              router.navigate({
-                pathname: "/(app)/(tabs)/planning",
-                params: { task: task.id, project: projectId ?? undefined },
-              })
-            }
-          />
-          <TodayOnSiteCard
-            address={project.address}
-            // Attendance is scoped to the caller's own worker without labor or pay access, so
-            // a head count would read "no worker on site" on a busy site.
-            workersOnSite={canPayLabor ? workersOnSite : undefined}
-            onLog={canManageLabor ? logToday : undefined}
-          />
+          {ready ? (
+            <AgendaCard
+              groups={agenda}
+              onOpenPlanning={() => router.navigate("/(app)/(tabs)/planning")}
+              onOpenTask={(task) =>
+                router.navigate({
+                  pathname: "/(app)/(tabs)/planning",
+                  params: { task: task.id, project: projectId ?? undefined },
+                })
+              }
+            />
+          ) : null}
         </>
       ) : null}
     </InkSheetScreen>

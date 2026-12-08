@@ -1,4 +1,5 @@
 import i18n from "@/i18n";
+import { NO_VALUE } from "@/lib/format/money";
 
 const LOCALE_TAG: Record<string, string> = {
   en: "en-GB",
@@ -6,9 +7,25 @@ const LOCALE_TAG: Record<string, string> = {
   vi: "vi-VN",
 };
 
-/** BCP-47 tag of the active UI language (en-GB / fr-FR / vi-VN). */
+/**
+ * BCP-47 tag of the active UI language (en-GB / fr-FR / vi-VN). Only for words (month and
+ * weekday names, which stay in the UI language) and for the native date picker; digits and
+ * separators of a date never depend on it (C6).
+ */
 export function localeTag(): string {
   return LOCALE_TAG[i18n.language] ?? "en-GB";
+}
+
+function pad2(value: number): string {
+  return String(value).padStart(2, "0");
+}
+
+/**
+ * C6 (owner card 6, case table L1-3): the one date form, in every language: "07/12/2026".
+ * Written by hand, never by `Intl`, like the amounts in money.ts.
+ */
+function dayMonthYear(year: number, month: number, day: number): string {
+  return `${pad2(day)}/${pad2(month)}/${year}`;
 }
 
 /**
@@ -73,15 +90,100 @@ export function parisDayKey(iso: string): string {
   return iso.slice(0, 10);
 }
 
-/** Human date in the active locale, e.g. `3 sept. 2026`. */
+/**
+ * A calendar day (`YYYY-MM-DD`, or the RFC-1123 form of a bare date) as `07/12/2026` (case table
+ * "Date in a table"). Null or unreadable gives "—".
+ */
 export function formatDate(iso: string | null | undefined): string {
   const date = parseIsoDate(iso);
-  if (!date) return "";
-  return new Intl.DateTimeFormat(localeTag(), {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  }).format(date);
+  if (!date) return NO_VALUE;
+  return dayMonthYear(date.getFullYear(), date.getMonth() + 1, date.getDate());
+}
+
+/**
+ * `YYYY-MM-DD` → `07/12`: a date shown under the header of its own month (case table "Date
+ * under a month header"). Outside its month a date needs formatDate (see formatDateInMonth).
+ * Null or unreadable gives "—".
+ */
+export function formatDayMonth(iso: string | null | undefined): string {
+  const match = iso ? /^(\d{4})-(\d{2})-(\d{2})/.exec(iso) : null;
+  return match ? `${match[3]}/${match[2]}` : NO_VALUE;
+}
+
+/**
+ * A date under the header of `month` (`YYYY-MM`): `04/12` inside that month, the full
+ * `28/11/2026` outside it (the row then carries its period tag).
+ */
+export function formatDateInMonth(
+  iso: string | null | undefined,
+  month: string,
+): string {
+  const match = iso ? /^(\d{4})-(\d{2})-(\d{2})/.exec(iso) : null;
+  if (!match) return formatDate(iso);
+  return `${match[1]}-${match[2]}` === month.slice(0, 7)
+    ? formatDayMonth(iso)
+    : formatDate(iso);
+}
+
+/**
+ * Today and near days (case table): the weekday in the UI language, then day/month without
+ * zeros: "Thứ Ba 8/12", "Mardi 8/12", "Tuesday 8/12". `tag` defaults to the UI language.
+ * Null or unreadable gives "—".
+ */
+export function formatNearDay(
+  iso: string | null | undefined,
+  tag: string = localeTag(),
+): string {
+  const match = iso ? /^(\d{4})-(\d{2})-(\d{2})/.exec(iso) : null;
+  if (!match) return NO_VALUE;
+  const [y, m, d] = match.slice(1).map(Number);
+  const weekday = new Intl.DateTimeFormat(tag, { weekday: "long" }).format(
+    new Date(y, m - 1, d),
+  );
+  return `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)} ${d}/${m}`;
+}
+
+/** Calendar fields of an instant: the device's, or (tests only) those of `timeZone`. */
+function instantFields(
+  date: Date,
+  timeZone?: string,
+): { year: number; month: number; day: number; hour: number; minute: number } {
+  if (!timeZone)
+    return {
+      year: date.getFullYear(),
+      month: date.getMonth() + 1,
+      day: date.getDate(),
+      hour: date.getHours(),
+      minute: date.getMinutes(),
+    };
+  // One numeric field per formatter, so no locale order or separator is ever parsed.
+  const field = (options: Intl.DateTimeFormatOptions) =>
+    Number(
+      new Intl.DateTimeFormat("en-US", { timeZone, ...options }).format(date),
+    );
+  return {
+    year: field({ year: "numeric" }),
+    month: field({ month: "numeric" }),
+    day: field({ day: "numeric" }),
+    hour: field({ hour: "numeric", hourCycle: "h23" }),
+    minute: field({ minute: "numeric" }),
+  };
+}
+
+/**
+ * Date of an API timestamp: naive UTC (`2026-10-09T18:04:43.480832`), `…+00:00` or RFC-1123. No
+ * offset means UTC; fractional seconds are cut to milliseconds, which every JS engine parses.
+ */
+function parseInstant(iso: string): Date {
+  const match =
+    /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?)(?:\.(\d+))?(Z|[+-]\d{2}:\d{2})?$/.exec(
+      iso,
+    );
+  return new Date(
+    match
+      ? `${match[1]}${match[2] ? `.${match[2].slice(0, 3).padEnd(3, "0")}` : ""}${match[3] ?? "Z"}`
+      : iso,
+  );
 }
 
 /**
@@ -94,23 +196,26 @@ export function formatInstant(
   timeZone?: string,
 ): string {
   if (!iso || /^\d{4}-\d{2}-\d{2}$/.test(iso)) return formatDate(iso);
-  const match =
-    /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?)(?:\.(\d+))?(Z|[+-]\d{2}:\d{2})?$/.exec(
-      iso,
-    );
-  // No offset means UTC; fractional seconds are cut to milliseconds, which every JS engine parses.
-  const date = new Date(
-    match
-      ? `${match[1]}${match[2] ? `.${match[2].slice(0, 3).padEnd(3, "0")}` : ""}${match[3] ?? "Z"}`
-      : iso,
-  );
+  const date = parseInstant(iso);
   if (Number.isNaN(date.getTime())) return formatDate(iso);
-  return new Intl.DateTimeFormat(localeTag(), {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone,
-  }).format(date);
+  const f = instantFields(date, timeZone);
+  return dayMonthYear(f.year, f.month, f.day);
+}
+
+/**
+ * Day and time of an API timestamp in the device time zone (`timeZone` only for tests), for "who
+ * changed it, when" lines: `20/11/2026 14:32`, as the web's formatDateTime. Same inputs as
+ * formatInstant; a bare `YYYY-MM-DD` stays a calendar day.
+ */
+export function formatInstantDateTime(
+  iso: string | null | undefined,
+  timeZone?: string,
+): string {
+  if (!iso || /^\d{4}-\d{2}-\d{2}$/.test(iso)) return formatDate(iso);
+  const date = parseInstant(iso);
+  if (Number.isNaN(date.getTime())) return formatDate(iso);
+  const f = instantFields(date, timeZone);
+  return `${dayMonthYear(f.year, f.month, f.day)} ${pad2(f.hour)}:${pad2(f.minute)}`;
 }
 
 /**
@@ -131,7 +236,12 @@ export function localDayKey(iso: string): string {
   return Number.isNaN(date.getTime()) ? iso.slice(0, 10) : toIsoDate(date);
 }
 
-/** `YYYY-MM` → `septembre 2026`. */
+/*
+ * Month names are words: they stay in the UI language (po.md §5, exempt from C6), so these
+ * keep `Intl` for the name only.
+ */
+
+/** `YYYY-MM` → `septembre 2026`, `tháng 9 năm 2026`, `September 2026`. */
 export function formatMonth(month: string): string {
   const date = parseIsoDate(`${month}-01`);
   if (!date) return month;
@@ -139,6 +249,32 @@ export function formatMonth(month: string): string {
     month: "long",
     year: "numeric",
   }).format(date);
+}
+
+/** `YYYY-MM` → the month's name alone, for a sentence: `décembre`, `December`, `tháng 12`. */
+export function formatMonthName(month: string): string {
+  const [y, m] = month.split("-").map(Number);
+  return new Intl.DateTimeFormat(localeTag(), { month: "long" }).format(
+    new Date(y, m - 1, 1),
+  );
+}
+
+/** `YYYY-MM` → short month name (`Thg 9`, `sept.`, `Sep`). */
+export function formatMonthShort(month: string): string {
+  const [y, m] = month.split("-").map(Number);
+  return new Intl.DateTimeFormat(localeTag(), { month: "short" }).format(
+    new Date(y, m - 1, 1),
+  );
+}
+
+/** `YYYY-MM` → short month and year, first letter capitalised: `Sept 2026`, `Thg 9 2026`. */
+export function formatMonthShortYear(month: string): string {
+  const [y, m] = month.split("-").map(Number);
+  const label = new Intl.DateTimeFormat(localeTag(), {
+    month: "short",
+    year: "numeric",
+  }).format(new Date(y, m - 1, 1));
+  return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
 /**

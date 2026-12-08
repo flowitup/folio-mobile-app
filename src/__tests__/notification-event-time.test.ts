@@ -1,6 +1,6 @@
 import { eventTime } from "@/lib/notifications/event-time";
 
-/** Bell entries show the time today and yesterday, a short date before that. */
+/** Bell entries show the time today and yesterday, the full date (C6, dd/MM/yyyy) before that. */
 describe("eventTime", () => {
   const now = new Date(2026, 9, 15, 18, 30);
   const iso = (d: Date) => d.toISOString();
@@ -19,12 +19,11 @@ describe("eventTime", () => {
     });
   });
 
-  it("gives a short date without the current year before that", () => {
+  it("gives the full date before that, as the web's bell rows (C6)", () => {
     const older = eventTime(iso(new Date(2026, 9, 2, 8, 0)), now);
-    expect(older.day).toBe("date");
-    expect(older.day === "date" && older.date).not.toMatch(/2026/);
+    expect(older).toEqual({ day: "date", date: "02/10/2026" });
     const lastYear = eventTime(iso(new Date(2025, 9, 2, 8, 0)), now);
-    expect(lastYear.day === "date" && lastYear.date).toMatch(/2025/);
+    expect(lastYear).toEqual({ day: "date", date: "02/10/2025" });
   });
 
   it("reads naive UTC timestamps from the API", () => {

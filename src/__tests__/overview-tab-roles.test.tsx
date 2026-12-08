@@ -1,4 +1,9 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import {
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react-native";
 
 import i18n from "@/i18n";
 import OverviewTab from "../../app/(app)/(tabs)/index";
@@ -47,6 +52,20 @@ jest.mock("@/features/dashboard/weather-api", () => ({
   useSiteWeather: () => ({ data: null, isPending: false, isError: false }),
 }));
 
+// The home order is one constant (L34, B10); the tests flip it to render both orders.
+let mockFirstBlock: "money" | "today" = "money";
+jest.mock("@/features/dashboard/home-order", () => {
+  const actual = jest.requireActual("@/features/dashboard/home-order");
+  // A real getter (an object spread would copy the value once, at import): each render reads
+  // the order the test set. `__esModule` keeps the import live.
+  const mocked = { __esModule: true, homeBlockOrder: actual.homeBlockOrder };
+  Object.defineProperty(mocked, "HOME_FIRST_BLOCK", {
+    enumerable: true,
+    get: () => mockFirstBlock,
+  });
+  return mocked;
+});
+
 jest.mock("@/components/shell/shell-context", () => {
   const fixtures = jest.requireActual("./helpers/release-qa-fixtures");
   return {
@@ -73,8 +92,27 @@ jest.mock("@/api/client", () => ({
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockFirstBlock = "money";
   mockGet.mockImplementation(answerGet(() => mockPersona));
 });
+
+/** Where a testID first appears in the rendered tree, top to bottom (-1: absent). */
+function treeIndex(testID: string): number {
+  const order: string[] = [];
+  const walk = (node: unknown): void => {
+    if (Array.isArray(node)) return node.forEach(walk);
+    if (!node || typeof node !== "object") return;
+    const element = node as {
+      props?: { testID?: unknown };
+      children?: unknown;
+    };
+    if (typeof element.props?.testID === "string")
+      order.push(element.props.testID);
+    walk(element.children);
+  };
+  walk(screen.toJSON());
+  return order.indexOf(testID);
+}
 
 /** The materials expense waits for its company refund, so the tile offers "View". */
 function withPendingRefund() {
@@ -102,7 +140,7 @@ describe("overview tab · manager", () => {
     mockPersona = persona("manager");
   });
 
-  it("renders the ink hero, the due tiles, the agenda and today on site", async () => {
+  it('renders the ink hero, "Cần xử lý", the agenda and today on site', async () => {
     await renderWithProviders(<OverviewTab />);
 
     expect(await screen.findByTestId("overview-headline")).toBeTruthy();
@@ -114,7 +152,7 @@ describe("overview tab · manager", () => {
     // rather than passing on an empty response.
     expect(screen.queryByTestId("overview-ring-pct")).toBeNull();
     expect(screen.queryByTestId("overview-figure-bank")).toBeNull();
-    expect(await screen.findByTestId("overview-due-tiles")).toBeTruthy();
+    expect(await screen.findByTestId("overview-needs-action")).toBeTruthy();
     expect(
       screen.getByTestId("overview-labor-unpaid-amount"),
     ).toHaveTextContent(containing(formatMoney(230)));
@@ -242,7 +280,7 @@ describe("overview tab · manager", () => {
   it("sends a manager (not a company admin) to the expenses tab for pending refunds", async () => {
     withPendingRefund();
     await renderWithProviders(<OverviewTab />);
-    await screen.findByTestId("overview-due-tiles");
+    await screen.findByTestId("overview-needs-action");
 
     await fireEvent.press(screen.getByTestId("overview-pending-refunds"));
     expect(mockRouter.navigate).toHaveBeenCalledWith("/(app)/(tabs)/expenses");
@@ -257,7 +295,7 @@ describe("overview tab · nothing due", () => {
 
   it("offers no 'pay now' or 'view' over 0,00 €", async () => {
     await renderWithProviders(<OverviewTab />);
-    await screen.findByTestId("overview-due-tiles");
+    await screen.findByTestId("overview-needs-action");
     expect(screen.getByTestId("overview-figure-pending")).toHaveTextContent(
       containing(formatMoney(0)),
     );
@@ -287,7 +325,16 @@ describe("overview tab · admin", () => {
     });
   });
 
-  it("does not count a client's facture payment against the bank credit", async () => {
+  /**
+   * The invoice list as the server answers it, changed by `patch` (S3-BE-6 contract: the
+   * bank_credit_* meta beside funds_released_total). The fixtures' release of 20 000 is manual.
+   */
+  function withInvoiceList(
+    patch: (data: {
+      invoices: Invoice[];
+      funds_released_total: number;
+    }) => object,
+  ) {
     const answer = answerGet(() => mockPersona);
     mockGet.mockImplementation(async (path: string, options?: unknown) => {
       const result = await answer(path, options as never);
@@ -296,43 +343,132 @@ describe("overview tab · admin", () => {
         invoices: Invoice[];
         funds_released_total: number;
       };
-      return {
-        ...result,
-        data: {
-          ...data,
-          invoices: [
-            ...data.invoices,
-            {
-              ...INVOICE_MATERIALS,
-              id: "rel-client",
-              type: "released_funds",
-              total_amount: 8169,
-              source_billing_document_id: "bd-1",
-              is_auto_generated: true,
-            },
-          ],
-          funds_released_total: data.funds_released_total + 8169,
-        },
-      };
+      return { ...result, data: { ...data, ...patch(data) } };
     });
+  }
+  const clientPayment = (ticked: boolean): Invoice => ({
+    ...INVOICE_MATERIALS,
+    id: "rel-client",
+    type: "released_funds",
+    total_amount: 8169,
+    source_billing_document_id: "bd-1",
+    is_auto_generated: true,
+    paid_by_personal: false,
+    bank_credit_kind: "client_payment",
+    bank_credit_drawn: ticked,
+    bank_refunded_client_at: ticked ? "2026-12-08T12:30:05+00:00" : null,
+    bank_refunded_client_by: ticked ? "u-admin" : null,
+    bank_refunded_client_by_name: ticked ? "Admin" : null,
+  });
+  /** Rule A meta for the fixtures plus one client payment of 8 169 (po.md §14). */
+  const ruleA = (ticked: boolean) =>
+    withInvoiceList((data) => ({
+      invoices: [...data.invoices, clientPayment(ticked)],
+      funds_released_total: data.funds_released_total + 8169,
+      bank_credit_drawn_total: 20000 + (ticked ? 8169 : 0),
+      bank_credit_drawn_count: ticked ? 2 : 1,
+      bank_credit_manual_total: 20000,
+      bank_credit_manual_count: 1,
+      bank_credit_bank_refund_total: 0,
+      bank_credit_bank_refund_count: 0,
+      bank_credit_client_payments_total: 8169,
+      bank_credit_client_payments_count: 1,
+      bank_credit_client_payments_refunded_total: ticked ? 8169 : 0,
+      bank_credit_client_payments_refunded_count: ticked ? 1 : 0,
+    }));
+
+  it("rule A: an unticked client payment leaves the bank figure alone and is still said apart", async () => {
+    ruleA(false);
     await renderWithProviders(<OverviewTab />);
     await screen.findByTestId("overview-headline");
 
-    // Still 60 000 − 20 000 drawn from the bank: the client's 8 169 is no draw.
+    // Owner, 2026-12-08 (po.md §14): credit − bank_credit_drawn_total, 60 000 − 20 000. The
+    // client's 8 169 is not drawn until "Ngân hàng đã hoàn cho khách" is ticked.
     await waitFor(() =>
       expect(screen.getByTestId("overview-figure-bank")).toHaveTextContent(
         containing(formatMoney(40000)),
       ),
+    );
+    // W4: the hero names the figure "Chưa giải ngân" (po.md §13).
+    expect(screen.getByTestId("overview-figure-bank")).toHaveTextContent(
+      containing(`Chưa giải ngân ${formatMoney(40000)}`),
     );
     expect(screen.getByTestId("overview-figure-client-paid")).toHaveTextContent(
       containing(formatMoney(8169)),
     );
   });
 
+  it("rule A: a ticked client payment is drawn, to the cent", async () => {
+    ruleA(true);
+    await renderWithProviders(<OverviewTab />);
+    await screen.findByTestId("overview-headline");
+
+    await waitFor(() =>
+      expect(screen.getByTestId("overview-figure-bank")).toHaveTextContent(
+        containing(formatMoney(31831)),
+      ),
+    );
+    // "Khách đã trả" keeps every client payment, ticked or not.
+    expect(screen.getByTestId("overview-figure-client-paid")).toHaveTextContent(
+      containing(formatMoney(8169)),
+    );
+  });
+
+  it("keeps an older backend's own rule when it sends no bank_credit fields", async () => {
+    withInvoiceList((data) => ({
+      invoices: [
+        ...data.invoices,
+        {
+          ...INVOICE_MATERIALS,
+          id: "rel-client",
+          type: "released_funds",
+          total_amount: 8169,
+          source_billing_document_id: "bd-1",
+          is_auto_generated: true,
+        },
+      ],
+      funds_released_total: data.funds_released_total + 8169,
+    }));
+    await renderWithProviders(<OverviewTab />);
+    await screen.findByTestId("overview-headline");
+
+    await waitFor(() =>
+      expect(screen.getByTestId("overview-figure-bank")).toHaveTextContent(
+        containing(formatMoney(31831)),
+      ),
+    );
+  });
+
+  it('reads "Vượt quá" with the amount over when the draws pass the credit (G8)', async () => {
+    withInvoiceList(() => ({ bank_credit_drawn_total: 62000 }));
+    await renderWithProviders(<OverviewTab />);
+    await screen.findByTestId("overview-headline");
+
+    await waitFor(() =>
+      expect(screen.getByTestId("overview-figure-bank")).toHaveTextContent(
+        containing(
+          `${i18n.t("dashboard.bankRelease.overDrawn")} ${formatMoney(2000)}`,
+        ),
+      ),
+    );
+  });
+
+  it('opens the Chi phí list on the releases from "Khách đã trả"', async () => {
+    ruleA(false);
+    await renderWithProviders(<OverviewTab />);
+    await screen.findByTestId("overview-client-paid-link");
+
+    await fireEvent.press(screen.getByTestId("overview-client-paid-link"));
+    expect(mockRouter.navigate).toHaveBeenCalledWith({
+      pathname: "/(app)/(tabs)/expenses",
+      params: expect.objectContaining({ type: "released_funds" }),
+    });
+  });
+
   it("opens the refund list of the project's company for pending refunds", async () => {
     withPendingRefund();
     await renderWithProviders(<OverviewTab />);
-    await screen.findByTestId("overview-due-tiles");
+    await screen.findByTestId("overview-needs-action");
 
     await fireEvent.press(screen.getByTestId("overview-pending-refunds"));
     expect(mockRouter.push).toHaveBeenCalledWith(
@@ -355,7 +491,7 @@ describe("overview tab · member (worker mode)", () => {
     expect(await screen.findByTestId("worker-attendance-title")).toBeTruthy();
     expect(await screen.findByTestId("worker-log-card")).toBeTruthy();
     expect(screen.queryByTestId("overview-headline")).toBeNull();
-    expect(screen.queryByTestId("overview-due-tiles")).toBeNull();
+    expect(screen.queryByTestId("overview-needs-action")).toBeNull();
     expect(screen.queryByTestId("overview-add-invoice")).toBeNull();
   });
 
@@ -385,5 +521,170 @@ describe("overview tab · member (worker mode)", () => {
     // The roster still lists colleagues, without any pay figure (D3).
     expect(await screen.findByText("Tuan Worker")).toBeTruthy();
     expect(screen.queryByTestId("roster-pay-w-tuan")).toBeNull();
+  });
+});
+
+describe("overview tab · home order (L34, B10)", () => {
+  beforeEach(() => {
+    mockPersona = persona("admin");
+  });
+
+  it("ships the money card first, then 'Hôm nay', then 'Cần xử lý'", async () => {
+    await renderWithProviders(<OverviewTab />);
+    await screen.findByTestId("overview-needs-action");
+
+    // The money card stays the ink hero: not wrapped as a card in the sheet.
+    expect(screen.queryByTestId("overview-money-card")).toBeNull();
+    const money = treeIndex("overview-headline");
+    const today = treeIndex("overview-today-on-site");
+    const needs = treeIndex("overview-needs-action");
+    expect(money).toBeGreaterThanOrEqual(0);
+    expect(money).toBeLessThan(today);
+    expect(today).toBeLessThan(needs);
+  });
+
+  it("puts 'Hôm nay' first behind the switch, with the same blocks below", async () => {
+    mockFirstBlock = "today";
+    await renderWithProviders(<OverviewTab />);
+    await screen.findByTestId("overview-needs-action");
+
+    expect(screen.getByTestId("overview-money-card")).toBeTruthy();
+    const today = treeIndex("overview-today-on-site");
+    const money = treeIndex("overview-headline");
+    const needs = treeIndex("overview-needs-action");
+    expect(today).toBeGreaterThanOrEqual(0);
+    expect(today).toBeLessThan(money);
+    expect(money).toBeLessThan(needs);
+    // Same figures in both orders; the ring's share is written like every percent (C6):
+    // 720 € of 60 000 € is "1 %", with a no-break space.
+    expect(screen.getByTestId("overview-ring-pct").props.children).toBe(
+      "1\u00a0%",
+    );
+  });
+});
+
+describe("overview tab · the two 'chờ hoàn' rows (L36)", () => {
+  it("gives a manager both rows, each with its own figure, never added", async () => {
+    mockPersona = persona("manager");
+    withPendingRefund();
+    await renderWithProviders(<OverviewTab />);
+    await screen.findByTestId("overview-needs-action");
+
+    // The materials expense waits on both sides (B-126): it is in both figures, once each.
+    expect(screen.getByTestId("overview-figure-pending")).toHaveTextContent(
+      containing(formatMoney(INVOICE_MATERIALS.total_amount)),
+    );
+    expect(
+      screen.getByTestId("overview-figure-bank-pending"),
+    ).toHaveTextContent(
+      containing(formatMoney(INVOICE_MATERIALS.total_amount)),
+    );
+    expect(
+      screen.queryByText(
+        containing(formatMoney(2 * INVOICE_MATERIALS.total_amount)),
+      ),
+    ).toBeNull();
+  });
+
+  it("opens the same pair of lists from the bank row as from the company row", async () => {
+    mockPersona = persona("admin");
+    withPendingRefund();
+    await renderWithProviders(<OverviewTab />);
+    await screen.findByTestId("overview-needs-action");
+
+    await fireEvent.press(screen.getByTestId("overview-bank-refunds"));
+    expect(mockRouter.push).toHaveBeenCalledWith(
+      `/billing/refundable?company=${COMPANY_ID}`,
+    );
+  });
+
+  it("keeps the bank row at 0,00 € with nothing to open", async () => {
+    mockPersona = persona("admin");
+    await renderWithProviders(<OverviewTab />);
+    await screen.findByTestId("overview-needs-action");
+
+    // The bank row's figure appears once the expense list is in, which can land after the card.
+    expect(
+      await screen.findByTestId("overview-figure-bank-pending"),
+    ).toHaveTextContent(containing(formatMoney(0)));
+    expect(screen.queryByTestId("overview-bank-refunds")).toBeNull();
+  });
+});
+
+describe('overview tab · "Cần xử lý" while the expense list loads or fails (po.md §6)', () => {
+  beforeEach(() => {
+    mockPersona = persona("manager");
+  });
+
+  /** The invoice list answers with `answer`; every other path as usual. */
+  function invoicesAnswer(answer: () => Promise<unknown>) {
+    const fallback = answerGet(() => mockPersona);
+    mockGet.mockImplementation(async (path: string, options?: unknown) =>
+      path === "/api/v1/projects/{project_id}/invoices"
+        ? answer()
+        : fallback(path, options as never),
+    );
+  }
+
+  it("shows the wages row and a skeleton per refund row, never 0,00 €", async () => {
+    invoicesAnswer(() => new Promise(() => undefined));
+    await renderWithProviders(<OverviewTab />);
+
+    const card = await screen.findByTestId("overview-needs-action");
+    // "Lương chưa trả" comes with the site (labor_unpaid), not with the list.
+    expect(
+      screen.getByTestId("overview-labor-unpaid-amount"),
+    ).toHaveTextContent(formatMoney(230));
+    expect(screen.getByTestId("overview-company-refund-loading")).toBeTruthy();
+    expect(screen.getByTestId("overview-bank-refund-loading")).toBeTruthy();
+    expect(screen.queryByTestId("overview-figure-pending")).toBeNull();
+    expect(screen.queryByTestId("overview-figure-bank-pending")).toBeNull();
+    // No figure stands in the refund rows while they load ("230,00 €" is the wages row).
+    for (const row of [
+      "overview-company-refund-row",
+      "overview-bank-refund-row",
+    ])
+      expect(within(card).getByTestId(row)).not.toHaveTextContent(/€/);
+    // "Hôm nay" does not wait for the list either; the month cards do.
+    expect(screen.getByTestId("overview-today-on-site")).toBeTruthy();
+    expect(screen.queryByTestId("overview-spend-by-type")).toBeNull();
+  });
+
+  it('says "Không tải được…" with "Thử lại" per refund row on an error', async () => {
+    invoicesAnswer(async () => ({
+      error: { error: "Internal Server Error", message: "boom" },
+      response: { status: 500, statusText: "Internal Server Error" },
+    }));
+    await renderWithProviders(<OverviewTab />);
+
+    expect(
+      await screen.findByTestId("overview-company-refund-error"),
+    ).toHaveTextContent(containing(i18n.t("common.loadError")));
+    expect(screen.getByTestId("overview-bank-refund-error")).toBeTruthy();
+    for (const row of [
+      "overview-company-refund-row",
+      "overview-bank-refund-row",
+    ])
+      expect(screen.getByTestId(row)).not.toHaveTextContent(/€/);
+
+    const before = callsTo(
+      mockGet,
+      "/api/v1/projects/{project_id}/invoices",
+    ).length;
+    invoicesAnswer(async () => ({
+      data: { invoices: [], total: 0 },
+      response: { status: 200, statusText: "OK" },
+    }));
+    await fireEvent.press(
+      screen.getByTestId("overview-company-refund-error-retry"),
+    );
+    await waitFor(() =>
+      expect(
+        callsTo(mockGet, "/api/v1/projects/{project_id}/invoices").length,
+      ).toBeGreaterThan(before),
+    );
+    expect(
+      await screen.findByTestId("overview-figure-pending"),
+    ).toHaveTextContent(formatMoney(0));
   });
 });

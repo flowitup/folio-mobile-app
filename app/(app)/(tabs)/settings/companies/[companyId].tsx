@@ -45,6 +45,7 @@ import {
 import { formatDate } from "@/lib/format/date";
 import { joinCodeShareMessage } from "@/lib/companies/join-code-share";
 import { refreshKeys, usePullToRefresh } from "@/lib/query/use-pull-to-refresh";
+import { backOr } from "@/lib/navigation/back-or";
 
 type Tab = "edit" | "code" | "users" | "payments" | "delete";
 const TABS: Tab[] = ["edit", "code", "users", "payments", "delete"];
@@ -261,7 +262,7 @@ export default function CompanyManageScreen() {
                     className="flex-1 pr-2 text-base text-primary"
                     numberOfLines={1}
                   >
-                    {memberDisplayName(member)}
+                    {memberDisplayName(member, t)}
                   </Text>
                   <Badge
                     label={t(`companies.x.${member.role}`)}
@@ -269,7 +270,9 @@ export default function CompanyManageScreen() {
                   />
                 </View>
                 <Text className="text-xs text-muted-foreground">
-                  {memberSecondaryLabel(member)} ·{" "}
+                  {memberSecondaryLabel(member)
+                    ? `${memberSecondaryLabel(member)} · `
+                    : ""}
                   {t("companies.admin.manage.attached.attachedAt")}{" "}
                   {formatDate(member.attached_at)}
                   {member.is_primary
@@ -363,7 +366,7 @@ export default function CompanyManageScreen() {
       <ConfirmDialog
         visible={booting !== null}
         title={t("companies.admin.manage.attached.bootConfirm", {
-          name: booting ? memberDisplayName(booting) : "",
+          name: booting ? memberDisplayName(booting, t) : "",
         })}
         confirmLabel={t("companies.admin.manage.attached.boot")}
         cancelLabel={t("common.cancel")}
@@ -393,7 +396,7 @@ export default function CompanyManageScreen() {
             {
               onSuccess: () => {
                 setDeleting(false);
-                router.back();
+                backOr(router, "/settings/companies");
               },
               onError: () => setDeleting(false),
             },

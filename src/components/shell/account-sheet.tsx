@@ -8,6 +8,7 @@ import { userDisplayName } from "@/lib/auth/user-display-name";
 import { useShell } from "@/components/shell/shell-context";
 import { ShellSheet } from "@/components/shell/shell-sheet";
 import { DeleteAccountAction } from "@/components/account/delete-account-action";
+import { SignOutConfirmDialog } from "@/components/auth/sign-out-confirm-dialog";
 import { Avatar } from "@/components/ui/avatar";
 import { Icon } from "@/components/ui/icon";
 import i18n, { SUPPORTED_LOCALES, setLocale } from "@/i18n";
@@ -21,7 +22,15 @@ function currentLocale(): SupportedLocale {
     : "en";
 }
 
-/** Avatar sheet: who is signed in, Cài đặt → settings hub, sign-in phone → verified change, Ngôn ngữ (inline picker), Đăng xuất. */
+/**
+ * Avatar sheet: who is signed in, "Cài đặt ứng dụng" → settings hub, sign-in phone → verified
+ * change, Ngôn ngữ (inline picker), Đăng xuất.
+ *
+ * B11 (po.md §12): "Đăng xuất" asks first ("Đăng xuất?" · "Bạn sẽ cần đăng nhập lại để dùng
+ * app." · "Hủy" / "Đăng xuất"), with the focus on "Hủy". Cancelling leaves the sheet open and
+ * signs nothing out. The dialog is the app's own (not `Alert.alert`, which does nothing on the
+ * web build the judges use).
+ */
 export function AccountSheet() {
   const { t } = useTranslation();
   const tokens = useTokens();
@@ -29,6 +38,7 @@ export function AccountSheet() {
   const { user, signOut } = useAuth();
   const { sheet, closeSheet } = useShell();
   const [pickingLanguage, setPickingLanguage] = useState(false);
+  const [confirmingSignOut, setConfirmingSignOut] = useState(false);
   const open = sheet === "account";
   const locale = currentLocale();
 
@@ -64,12 +74,12 @@ export function AccountSheet() {
             closeSheet();
             router.push("/settings");
           }}
-          className="flex-row items-center justify-between border-b border-line px-3.5 py-[13px] active:opacity-70"
+          className="min-h-[48px] flex-row items-center justify-between gap-3 border-b border-line px-3.5 py-[13px] active:opacity-70"
         >
-          <Text className="font-sans text-[14px] text-ink">
-            {t("settings.title")}
+          <Text className="shrink font-sans text-[14px] text-ink">
+            {t("shellSheets.appSettings")}
           </Text>
-          <Text className="font-sans text-xs text-muted">
+          <Text className="shrink text-right font-sans text-xs text-muted">
             {t("shell.settingsSub")}
           </Text>
         </Pressable>
@@ -131,11 +141,8 @@ export function AccountSheet() {
       <Pressable
         testID="account-sign-out"
         accessibilityRole="button"
-        onPress={() => {
-          closeSheet();
-          void signOut();
-        }}
-        className="mt-3 px-3.5 py-3 active:opacity-70"
+        onPress={() => setConfirmingSignOut(true)}
+        className="mt-3 min-h-[48px] justify-center px-3.5 py-3 active:opacity-70"
       >
         <Text className="font-sans-medium text-[14px] text-negative">
           {t("home.signOut")}
@@ -146,6 +153,17 @@ export function AccountSheet() {
         textClassName="font-sans text-[13px] text-muted"
         onDeleted={closeSheet}
       />
+      {/* Mounted only while asked: no idle modal under the sheet. */}
+      {confirmingSignOut ? (
+        <SignOutConfirmDialog
+          onCancel={() => setConfirmingSignOut(false)}
+          onConfirm={() => {
+            setConfirmingSignOut(false);
+            closeSheet();
+            void signOut();
+          }}
+        />
+      ) : null}
     </ShellSheet>
   );
 }

@@ -16,6 +16,10 @@ import {
   InvoiceDetailActions,
   RefundPromptBanner,
 } from "@/features/invoices/detail/invoice-detail-actions";
+import {
+  BankRefundedClientRow,
+  showsBankRefundedClient,
+} from "@/features/invoices/detail/bank-refunded-client-row";
 import { InvoiceAttachmentsCard } from "@/features/invoices/detail/invoice-detail-attachments";
 import {
   InvoiceDetailHeader,
@@ -23,6 +27,10 @@ import {
 } from "@/features/invoices/detail/invoice-detail-hero";
 import { InvoiceInfoCard } from "@/features/invoices/detail/invoice-detail-info-card";
 import { InvoiceLinesCard } from "@/features/invoices/detail/invoice-detail-lines-card";
+import {
+  NotBankMoneyRow,
+  showsNotBankMoney,
+} from "@/features/invoices/detail/not-bank-money-row";
 import { InvoiceHighlightRow } from "@/features/invoices/detail/invoice-highlight-row";
 import { partyLabelKeys } from "@/features/invoices/party-labels";
 import {
@@ -33,6 +41,7 @@ import {
 } from "@/features/invoices/invoices-api";
 import { projectCan, useProject } from "@/features/projects/projects-api";
 import { openPdfViewer } from "@/lib/files/open-file";
+import { backOr } from "@/lib/navigation/back-or";
 import { buildInvoicePrintHtml } from "@/lib/invoices/invoice-print-html";
 import { projectDisplayName } from "@/lib/projects/project-display-name";
 import { ApiError } from "@/lib/query/api-error";
@@ -64,6 +73,14 @@ export default function InvoiceDetailScreen() {
   const canManage = projectCan(
     project.data,
     "project:manage_invoices",
+    user?.permissions,
+  );
+  // A client payment's tick "Ngân hàng đã hoàn cho khách" (po.md §14.3): the users who may
+  // record a "Giải ngân" today, edit right AND the budget. Seeing the budget alone shows its
+  // state, read-only; without the budget the bank figure and these rows are hidden anyway.
+  const canViewBudget = projectCan(
+    project.data,
+    "project:view_budget",
     user?.permissions,
   );
   // The refund workflow writes through the company-scoped billing endpoint, which only an
@@ -220,6 +237,18 @@ export default function InvoiceDetailScreen() {
             }
           />
         ) : null}
+        {canViewBudget && showsBankRefundedClient(data) ? (
+          <BankRefundedClientRow
+            projectId={id}
+            invoice={data}
+            canTick={canManage}
+          />
+        ) : null}
+        {/* "Không phải tiền NH" (po.md §14.8): set by whoever may edit this release today (the
+            edit right and the budget); a budget reader sees its state, read only. */}
+        {canViewBudget && showsNotBankMoney(data) ? (
+          <NotBankMoneyRow projectId={id} invoice={data} canSet={canEdit} />
+        ) : null}
         <InvoiceLinesCard items={data.items} />
         <InvoiceInfoCard invoice={data} />
         <InvoiceAttachmentsCard
@@ -253,7 +282,8 @@ export default function InvoiceDetailScreen() {
           remove.mutate(
             { invoiceId },
             {
-              onSuccess: () => router.back(),
+              // Opened by a deep link or a push, there is no history to go back to.
+              onSuccess: () => backOr(router, "/(app)/(tabs)/expenses"),
               onSettled: () => setConfirmDelete(false),
             },
           )

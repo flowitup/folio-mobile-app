@@ -4,8 +4,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useAuth } from "@/auth/auth-context";
 import { userDisplayName } from "@/lib/auth/user-display-name";
+import { projectInitial } from "@/components/shell/project-switcher-sheet";
 import { useShell } from "@/components/shell/shell-context";
 import { Avatar } from "@/components/ui/avatar";
+import { BUTTON_MIN_HEIGHT } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { useNotifications } from "@/features/notes/notes-api";
 import { bellCount } from "@/lib/notifications/bell-count";
@@ -20,9 +22,28 @@ type Props = {
 };
 
 /**
+ * Each top-bar control is drawn at least the platform's touch minimum (`BUTTON_MIN_HEIGHT.sm`:
+ * 44 pt on iOS, 48 dp on Android and the web build), so its frame is its touch area: TalkBack,
+ * uiautomator and the Accessibility Inspector measure the frame, never a hit slop (wave 7,
+ * item 5: help, bell and avatar were 35 dp, the switcher 35 dp high, on Android). NativeWind
+ * compiles 1rem to 14 pt on the phone, so `h-10` was 35 pt there: the sizes are numbers here.
+ * The three icon boxes touch each other (no gap): their 12-14 pt of padding around a 20 pt
+ * icon already keeps the icons apart, and the site name keeps its width at 360 dp.
+ */
+export const TOP_BAR_TOUCH = BUTTON_MIN_HEIGHT.sm;
+
+const ICON_BOX = {
+  minWidth: TOP_BAR_TOUCH,
+  minHeight: TOP_BAR_TOUCH,
+} as const;
+
+/** The bell's dot keeps its place on the 20 pt icon (top right) whatever the box size. */
+const BELL_DOT_INSET = (TOP_BAR_TOUCH - 20) / 2;
+
+/**
  * Top bar of the four project tabs: project switcher (28px ink square + name + "Đổi công trình ▾"),
- * 40px help mark opening the workflow guide, 40px bell with an accent dot when reminders are
- * pending, 36px initials avatar.
+ * help mark opening the workflow guide, bell with an accent dot when reminders are pending, 36px
+ * initials avatar; each control at least `TOP_BAR_TOUCH` square (see above).
  */
 export function ProjectTopBar({ tone = "paper" }: Props) {
   const { t } = useTranslation();
@@ -35,6 +56,9 @@ export function ProjectTopBar({ tone = "paper" }: Props) {
   const pendingCount = bellCount(notifications.data);
   const ink = tone === "ink";
   useInkStatusBar(ink);
+  // J2-018: the site's tile shows a letter, as in the switcher, not a house number.
+  const tileName = project ? projectDisplayName(project) : "F";
+  const tileInitial = projectInitial(tileName);
 
   return (
     <View
@@ -46,22 +70,20 @@ export function ProjectTopBar({ tone = "paper" }: Props) {
         testID="top-bar-switcher"
         accessibilityRole="button"
         onPress={() => openSheet("switcher")}
-        className="h-10 min-w-0 flex-1 flex-row items-center gap-2.5 active:opacity-70"
+        className="min-w-0 flex-1 flex-row items-center gap-2.5 active:opacity-70"
+        style={{ minHeight: TOP_BAR_TOUCH }}
       >
         {ink ? (
           <Avatar
-            name={project ? projectDisplayName(project) : "F"}
+            name={tileName}
+            initial={tileInitial}
             size={30}
             square
             color={INK_BLOCK.text}
             textColor={INK_BLOCK.bg}
           />
         ) : (
-          <Avatar
-            name={project ? projectDisplayName(project) : "F"}
-            size={28}
-            square
-          />
+          <Avatar name={tileName} initial={tileInitial} size={28} square />
         )}
         <View className="min-w-0 flex-1">
           <Text
@@ -78,7 +100,7 @@ export function ProjectTopBar({ tone = "paper" }: Props) {
           </Text>
           <View className="flex-row items-center gap-1">
             <Text
-              className={`shrink font-sans text-[11px] ${ink ? "text-ink-block-muted" : "text-muted"}`}
+              className={`shrink font-sans text-[12px] ${ink ? "text-ink-block-muted" : "text-muted"}`}
               numberOfLines={1}
             >
               {t("shell.switchProject")}
@@ -91,54 +113,74 @@ export function ProjectTopBar({ tone = "paper" }: Props) {
           </View>
         </View>
       </Pressable>
-      <Pressable
-        testID="top-bar-help"
-        accessibilityRole="button"
-        accessibilityLabel={t("help.open")}
-        onPress={() => openSheet("help")}
-        className="h-10 w-10 items-center justify-center active:opacity-70"
-      >
-        <Icon
-          name="help-circle"
-          size={20}
-          color={ink ? INK_BLOCK.text : tokens.ink}
-        />
-      </Pressable>
-      <Pressable
-        testID="top-bar-bell"
-        accessibilityRole="button"
-        accessibilityLabel={t("notifications.bellLabel", {
-          count: pendingCount,
-        })}
-        onPress={() => openSheet("notifications")}
-        className="h-10 w-10 items-center justify-center active:opacity-70"
-      >
-        <Icon name="bell" size={20} color={ink ? INK_BLOCK.text : tokens.ink} />
-        {pendingCount > 0 ? (
-          <View
-            testID="top-bar-bell-dot"
-            className={`absolute right-2.5 top-[9px] rounded-full border-2 ${ink ? "border-ink-block bg-ink-block-accent" : "border-paper bg-accent"}`}
-            style={{ width: 10, height: 10 }}
+      <View testID="project-top-bar-actions" className="flex-row items-center">
+        <Pressable
+          testID="top-bar-help"
+          accessibilityRole="button"
+          accessibilityLabel={t("help.open")}
+          onPress={() => openSheet("help")}
+          className="items-center justify-center active:opacity-70"
+          style={ICON_BOX}
+        >
+          <Icon
+            name="help-circle"
+            size={20}
+            color={ink ? INK_BLOCK.text : tokens.ink}
           />
-        ) : null}
-      </Pressable>
-      <Pressable
-        testID="top-bar-account"
-        accessibilityRole="button"
-        onPress={() => openSheet("account")}
-        className="active:opacity-70"
-      >
-        {ink ? (
-          <Avatar
-            name={userDisplayName(user)}
-            size={36}
-            color={INK_BLOCK.tile}
-            textColor={INK_BLOCK.text}
+        </Pressable>
+        <Pressable
+          testID="top-bar-bell"
+          accessibilityRole="button"
+          accessibilityLabel={t("notifications.bellLabel", {
+            count: pendingCount,
+          })}
+          onPress={() => openSheet("notifications")}
+          className="items-center justify-center active:opacity-70"
+          style={ICON_BOX}
+        >
+          <Icon
+            name="bell"
+            size={20}
+            color={ink ? INK_BLOCK.text : tokens.ink}
           />
-        ) : (
-          <Avatar name={userDisplayName(user)} size={36} />
-        )}
-      </Pressable>
+          {pendingCount > 0 ? (
+            <View
+              testID="top-bar-bell-dot"
+              className={`absolute rounded-full border-2 ${ink ? "border-ink-block bg-ink-block-accent" : "border-paper bg-accent"}`}
+              style={{
+                width: 10,
+                height: 10,
+                top: BELL_DOT_INSET + 1.5,
+                right: BELL_DOT_INSET + 1.25,
+              }}
+            />
+          ) : null}
+        </Pressable>
+        <Pressable
+          testID="top-bar-account"
+          accessibilityRole="button"
+          // Named after the account it opens (not its initial), with the word "account" first.
+          accessibilityLabel={
+            userDisplayName(user)
+              ? t("shell.accountOf", { name: userDisplayName(user) })
+              : t("shell.account")
+          }
+          onPress={() => openSheet("account")}
+          className="items-center justify-center active:opacity-70"
+          style={ICON_BOX}
+        >
+          {ink ? (
+            <Avatar
+              name={userDisplayName(user)}
+              size={36}
+              color={INK_BLOCK.tile}
+              textColor={INK_BLOCK.text}
+            />
+          ) : (
+            <Avatar name={userDisplayName(user)} size={36} />
+          )}
+        </Pressable>
+      </View>
     </View>
   );
 }

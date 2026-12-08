@@ -13,10 +13,15 @@ import {
   useLaborMonthlySummary,
   useLaborSummary,
 } from "@/features/labor/labor-api";
-import { KpiRow } from "@/features/labor/kpi-row";
+import { KpiRow, WholeWords } from "@/features/labor/kpi-row";
+import { MonthClosurePanel } from "@/features/labor/month-closure";
 import type { Worker } from "@/features/labor/labor-types";
 import { kpiCardWidth } from "@/lib/dashboard/fit-figure";
-import { formatMonth, localeTag, toIsoDate } from "@/lib/format/date";
+import {
+  formatMonth,
+  formatMonthShortYear,
+  toIsoDate,
+} from "@/lib/format/date";
 import { formatMoney, formatNumber } from "@/lib/format/money";
 import { dayCount } from "@/lib/labor/day-count";
 import {
@@ -38,6 +43,8 @@ type Props = {
   projectId: string;
   workers: Worker[];
   payments: LaborPaymentsSummary | undefined;
+  /** project:manage_labor: may close / reopen the month shown ("Chốt tháng"). */
+  canManage?: boolean;
   colorOf: (workerId: string) => string;
   roleOf: (workerId: string) => string | null;
   /** Opens the payments segment, where labor payments without a worker are assigned. */
@@ -46,11 +53,7 @@ type Props = {
 
 /** "Sept 2026" — short month for the ledger cards, capitalised like the web. */
 function shortMonth(year: number, month: number): string {
-  const label = new Intl.DateTimeFormat(localeTag(), {
-    month: "short",
-    year: "numeric",
-  }).format(new Date(year, month - 1, 1));
-  return label.charAt(0).toUpperCase() + label.slice(1);
+  return formatMonthShortYear(`${year}-${String(month).padStart(2, "0")}`);
 }
 
 /** Day counts: whole numbers bare, fractions up to two decimals ("5,5"). */
@@ -136,13 +139,12 @@ function Kpi({
 }) {
   return (
     <Card radius={14} elevated className="flex-1 p-3">
-      {/* Long fr/vi labels wrap instead of shrinking to an unreadable size. */}
-      <Text
+      {/* Long fr/vi labels wrap between whole words, never inside one (J2-033). */}
+      <WholeWords
+        testID={`${testID}-label`}
+        label={label}
         className="font-sans text-[10.5px] uppercase tracking-[0.4px] text-muted"
-        numberOfLines={2}
-      >
-        {label}
-      </Text>
+      />
       <FitFigure
         testID={testID}
         text={value}
@@ -165,6 +167,7 @@ export function LaborOverview({
   projectId,
   workers,
   payments,
+  canManage = false,
   colorOf,
   roleOf,
   onOpenUnassigned,
@@ -360,6 +363,16 @@ export function LaborOverview({
           />
         ) : null}
       </View>
+
+      {scope.kind === "month" && !loading && detail ? (
+        <MonthClosurePanel
+          projectId={projectId}
+          month={scope.month}
+          canManage={canManage}
+          owed={detail.balance}
+          payments={payments}
+        />
+      ) : null}
 
       {loading ? (
         <ActivityIndicator className="my-6" color={tokens.ink} />

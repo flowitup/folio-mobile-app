@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { ActivityIndicator, ScrollView, Text, View } from "react-native";
 
 import { useAuth } from "@/auth/auth-context";
+import { useChatFabReserve } from "@/components/shell/chat-fab";
 import { ProjectTopBar } from "@/components/shell/project-top-bar";
 import { Avatar } from "@/components/ui/avatar";
 import {
@@ -60,6 +61,8 @@ export function WorkerProfileTab() {
     refreshKeys.projects,
     refreshKeys.laborRoles,
   ]);
+  // This tab sits under the chat button: the end of the rate history must scroll clear of it.
+  const bottomPadding = useChatFabReserve();
   useRefetchOnFocus(
     useCallback(() => {
       if (hasWorker) void refetchChanges();
@@ -97,8 +100,8 @@ export function WorkerProfileTab() {
       <ScrollView
         refreshControl={pullToRefresh}
         className="flex-1"
-        contentContainerClassName="px-4 pb-6 pt-3.5"
-        contentContainerStyle={{ gap: 16 }}
+        contentContainerClassName="px-4 pt-3.5"
+        contentContainerStyle={{ gap: 16, paddingBottom: bottomPadding }}
       >
         <View>
           <ScreenTitle testID="worker-profile-title">

@@ -1,16 +1,43 @@
 {
   "components": {
     "schemas": {
+      "AcceptInviteAsMeRequest": {
+        "description": "POST /invitations/accept-as-me request body: the signed-in session proves the account.",
+        "properties": {
+          "token": {
+            "maxLength": 200,
+            "minLength": 10,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": ["token"],
+        "title": "AcceptInviteAsMeRequest",
+        "type": "object"
+      },
+      "AcceptInviteAsMeResponse": {
+        "description": "POST /invitations/accept-as-me \u2014 the project the signed-in user just joined.",
+        "properties": {
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          }
+        },
+        "required": ["project_id"],
+        "title": "AcceptInviteAsMeResponse",
+        "type": "object"
+      },
       "AcceptInviteRequest": {
         "description": "POST /invitations/accept request body.",
         "properties": {
           "code": {
-            "pattern": "^\\s*\\d{6}\\s*$",
+            "pattern": "^\\s*[0-9]{6}\\s*$",
             "title": "Code",
             "type": "string"
           },
           "name": {
-            "maxLength": 100,
+            "maxLength": 80,
             "minLength": 1,
             "title": "Name",
             "type": "string"
@@ -36,6 +63,14 @@
         "description": "POST /invitations/accept \u2014 the accepted account plus its session tokens.\n\nTokens are in the body as well as in cookies, matching every other flow that\nsigns a user in (see ``_login_response`` on the auth blueprint). The web app\nforwards the cookies; the mobile app is bearer-only and reads these fields,\nso omitting them would leave an invitee accepted but not signed in.",
         "properties": {
           "access_token": { "title": "Access Token", "type": "string" },
+          "project_id": {
+            "anyOf": [
+              { "format": "uuid", "type": "string" },
+              { "type": "null" }
+            ],
+            "default": null,
+            "title": "Project Id"
+          },
           "refresh_token": { "title": "Refresh Token", "type": "string" },
           "user": { "$ref": "#/components/schemas/AcceptedUserResponse" }
         },
@@ -82,14 +117,6 @@
         },
         "required": ["message", "company_name"],
         "title": "AccountDeletionBlockedResponse",
-        "type": "object"
-      },
-      "ActionAcceptedResponse": {
-        "properties": {
-          "accepted": { "title": "Accepted", "type": "boolean" }
-        },
-        "required": ["accepted"],
-        "title": "ActionAcceptedResponse",
         "type": "object"
       },
       "AddMemberByPhoneRequest": {
@@ -203,7 +230,10 @@
             "title": "Project Id"
           },
           "recipient_address": {
-            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "anyOf": [
+              { "maxLength": 500, "type": "string" },
+              { "type": "null" }
+            ],
             "default": null,
             "title": "Recipient Address"
           },
@@ -222,7 +252,10 @@
             "type": "string"
           },
           "recipient_siret": {
-            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "anyOf": [
+              { "maxLength": 32, "type": "string" },
+              { "type": "null" }
+            ],
             "default": null,
             "title": "Recipient Siret"
           }
@@ -306,6 +339,11 @@
             "default": null,
             "title": "Email"
           },
+          "is_active": {
+            "anyOf": [{ "type": "boolean" }, { "type": "null" }],
+            "default": null,
+            "title": "Is Active"
+          },
           "is_primary": { "title": "Is Primary", "type": "boolean" },
           "phone": {
             "anyOf": [{ "type": "string" }, { "type": "null" }],
@@ -364,6 +402,28 @@
         "title": "AuthConfigResponse",
         "type": "object"
       },
+      "BankRefundedClientSchema": {
+        "additionalProperties": false,
+        "description": "``refunded``: true ticks, false unticks. A JSON boolean, nothing else.",
+        "properties": {
+          "refunded": { "title": "Refunded", "type": "boolean" }
+        },
+        "required": ["refunded"],
+        "title": "BankRefundedClientSchema",
+        "type": "object"
+      },
+      "BlockedUsersResponse": {
+        "properties": {
+          "items": {
+            "items": { "$ref": "#/components/schemas/MemberResponse" },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": ["items"],
+        "title": "BlockedUsersResponse",
+        "type": "object"
+      },
       "BulkAddRequest": {
         "description": "POST /admin/users/<user_id>/memberships request body.",
         "properties": {
@@ -405,7 +465,12 @@
             "title": "Project Name"
           },
           "status": {
-            "enum": ["added", "already_member", "project_not_found"],
+            "enum": [
+              "added",
+              "already_member",
+              "project_not_found",
+              "not_in_company"
+            ],
             "title": "Status",
             "type": "string"
           }
@@ -418,7 +483,10 @@
         "description": "One row inside a bulk-log request body.",
         "properties": {
           "amount_override": {
-            "anyOf": [{ "minimum": 0, "type": "number" }, { "type": "null" }],
+            "anyOf": [
+              { "maximum": 99999999.99, "minimum": 0, "type": "number" },
+              { "type": "null" }
+            ],
             "default": null,
             "title": "Amount Override"
           },
@@ -533,6 +601,63 @@
         "title": "CloneRequest",
         "type": "object"
       },
+      "CloseLaborMonthSchema": {
+        "properties": {
+          "month": {
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+            "title": "Month",
+            "type": "string"
+          }
+        },
+        "required": ["month"],
+        "title": "CloseLaborMonthSchema",
+        "type": "object"
+      },
+      "ClosureEditResponse": {
+        "properties": {
+          "edited_at": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "Edited At"
+          },
+          "entry_date": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "Entry Date"
+          },
+          "entry_id": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "Entry Id"
+          },
+          "kind": { "title": "Kind", "type": "string" },
+          "user_id": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "User Id"
+          },
+          "user_name": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "User Name"
+          },
+          "worker_id": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "Worker Id"
+          },
+          "worker_name": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "Worker Name"
+          }
+        },
+        "required": [
+          "kind",
+          "edited_at",
+          "user_id",
+          "user_name",
+          "entry_id",
+          "worker_id",
+          "worker_name",
+          "entry_date"
+        ],
+        "title": "ClosureEditResponse",
+        "type": "object"
+      },
       "CompanySummary": {
         "additionalProperties": false,
         "description": "Minimal company reference nested in other responses (id + display name only).",
@@ -565,7 +690,10 @@
             "title": "Payment Due Date"
           },
           "payment_terms": {
-            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "anyOf": [
+              { "maxLength": 500, "type": "string" },
+              { "type": "null" }
+            ],
             "default": null,
             "title": "Payment Terms"
           }
@@ -690,7 +818,10 @@
             "type": "string"
           },
           "recipient_siret": {
-            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "anyOf": [
+              { "maxLength": 32, "type": "string" },
+              { "type": "null" }
+            ],
             "default": null,
             "title": "Recipient Siret"
           },
@@ -734,7 +865,10 @@
             "type": "string"
           },
           "bic": {
-            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "anyOf": [
+              { "maxLength": 64, "type": "string" },
+              { "type": "null" }
+            ],
             "default": null,
             "title": "Bic"
           },
@@ -747,7 +881,10 @@
             "title": "Default Payment Terms"
           },
           "iban": {
-            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "anyOf": [
+              { "maxLength": 64, "type": "string" },
+              { "type": "null" }
+            ],
             "default": null,
             "title": "Iban"
           },
@@ -756,6 +893,14 @@
             "minLength": 1,
             "title": "Legal Name",
             "type": "string"
+          },
+          "locale": {
+            "anyOf": [
+              { "maxLength": 35, "type": "string" },
+              { "type": "null" }
+            ],
+            "default": null,
+            "title": "Locale"
           },
           "logo_url": {
             "anyOf": [
@@ -859,7 +1004,12 @@
             "default": null,
             "title": "Project Id"
           },
-          "quantity": { "minimum": 0, "title": "Quantity", "type": "integer" },
+          "quantity": {
+            "maximum": 2147483647,
+            "minimum": 0,
+            "title": "Quantity",
+            "type": "integer"
+          },
           "reference": {
             "anyOf": [
               { "maxLength": 120, "type": "string" },
@@ -891,6 +1041,12 @@
         "description": "POST /invitations request body.",
         "properties": {
           "email": { "format": "email", "title": "Email", "type": "string" },
+          "locale": {
+            "default": "en",
+            "enum": ["en", "fr", "vi"],
+            "title": "Locale",
+            "type": "string"
+          },
           "project_id": {
             "format": "uuid",
             "title": "Project Id",
@@ -921,7 +1077,7 @@
             "title": "Invitation Id"
           },
           "kind": {
-            "enum": ["invitation_sent", "direct_added"],
+            "enum": ["invitation_sent", "direct_added", "already_member"],
             "title": "Kind",
             "type": "string"
           },
@@ -972,12 +1128,21 @@
           },
           "items": {
             "items": { "$ref": "#/components/schemas/InvoiceItemSchema" },
+            "maxItems": 500,
             "minItems": 1,
             "title": "Items",
             "type": "array"
           },
+          "not_bank_money": {
+            "anyOf": [{ "type": "boolean" }, { "type": "null" }],
+            "default": false,
+            "title": "Not Bank Money"
+          },
           "notes": {
-            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "anyOf": [
+              { "maxLength": 20000, "type": "string" },
+              { "type": "null" }
+            ],
             "default": null,
             "title": "Notes"
           },
@@ -990,7 +1155,10 @@
             "title": "Payment Method Id"
           },
           "recipient_address": {
-            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "anyOf": [
+              { "maxLength": 2000, "type": "string" },
+              { "type": "null" }
+            ],
             "default": null,
             "title": "Recipient Address"
           },
@@ -1061,6 +1229,16 @@
         "additionalProperties": false,
         "description": "Request body for POST /companies/<id>/payment-methods.",
         "properties": {
+          "is_company_payment": {
+            "default": false,
+            "title": "Is Company Payment",
+            "type": "boolean"
+          },
+          "is_personal_payment": {
+            "default": false,
+            "title": "Is Personal Payment",
+            "type": "boolean"
+          },
           "label": {
             "maxLength": 120,
             "minLength": 1,
@@ -1083,7 +1261,7 @@
           },
           "budget": {
             "anyOf": [
-              { "minimum": 0, "type": "number" },
+              { "maximum": 9999999999.99, "minimum": 0.0, "type": "number" },
               {
                 "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
                 "type": "string"
@@ -1133,7 +1311,10 @@
             "title": "Assignee Id"
           },
           "description": {
-            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "anyOf": [
+              { "maxLength": 5000, "type": "string" },
+              { "type": "null" }
+            ],
             "default": null,
             "title": "Description"
           },
@@ -1146,7 +1327,8 @@
             "title": "Due Date"
           },
           "labels": {
-            "items": { "type": "string" },
+            "items": { "maxLength": 50, "minLength": 1, "type": "string" },
+            "maxItems": 20,
             "title": "Labels",
             "type": "array"
           },
@@ -1184,7 +1366,7 @@
           },
           "default_vat_rate": {
             "anyOf": [
-              { "maximum": 100, "minimum": 0, "type": "number" },
+              { "maximum": 100.0, "minimum": 0.0, "type": "number" },
               {
                 "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
                 "type": "string"
@@ -1196,6 +1378,7 @@
           },
           "items": {
             "items": { "$ref": "#/components/schemas/ItemSchema" },
+            "maxItems": 200,
             "title": "Items",
             "type": "array"
           },
@@ -1211,12 +1394,18 @@
             "type": "string"
           },
           "notes": {
-            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "anyOf": [
+              { "maxLength": 2000, "type": "string" },
+              { "type": "null" }
+            ],
             "default": null,
             "title": "Notes"
           },
           "terms": {
-            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "anyOf": [
+              { "maxLength": 2000, "type": "string" },
+              { "type": "null" }
+            ],
             "default": null,
             "title": "Terms"
           }
@@ -1258,7 +1447,11 @@
         "properties": {
           "daily_rate": {
             "anyOf": [
-              { "exclusiveMinimum": 0, "type": "number" },
+              {
+                "exclusiveMinimum": 0,
+                "maximum": 99999999.99,
+                "type": "number"
+              },
               { "type": "null" }
             ],
             "default": null,
@@ -1312,6 +1505,16 @@
         "description": "One person who has a document in this project.",
         "properties": {
           "display_name": { "title": "Display Name", "type": "string" },
+          "is_deleted": {
+            "default": false,
+            "title": "Is Deleted",
+            "type": "boolean"
+          },
+          "phone": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "default": null,
+            "title": "Phone"
+          },
           "user_id": { "format": "uuid", "title": "User Id", "type": "string" }
         },
         "required": ["user_id", "display_name"],
@@ -1436,7 +1639,10 @@
             "type": "string"
           },
           "recipient_siret": {
-            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "anyOf": [
+              { "maxLength": 32, "type": "string" },
+              { "type": "null" }
+            ],
             "default": null,
             "title": "Recipient Siret"
           },
@@ -1503,7 +1709,7 @@
         "type": "object"
       },
       "InvoiceItemSchema": {
-        "description": "A single line item on an invoice.\n\nunit_price carries no ge=0 bound \u2014 sign validation is type-dependent and\nenforced in the use-case (mixed-sign allowed for materials_services + return).\nquantity must be > 0; vat_rate is 0\u2013100.",
+        "description": "A single line item on an invoice.\n\nunit_price carries no ge=0 bound \u2014 sign validation is type-dependent and\nenforced in the use-case (mixed-sign allowed for materials_services + return).\nquantity must be > 0; vat_rate is 0\u2013100. Both are capped like billing lines,\nand inf/NaN are refused.\n\nPrecision matches what the web and mobile forms can show and re-save: quantity and\nunit_price at most 4 decimals, vat_rate at most 2 (a stored 33.333 % blocked every\nlater web edit). The line's TTC amount is capped too: quantity and price were capped\nseparately, so their product could reach ~10^16 and lose cents in float maths.",
         "properties": {
           "description": {
             "maxLength": 500,
@@ -1513,12 +1719,18 @@
           },
           "quantity": {
             "exclusiveMinimum": 0,
+            "maximum": 9999999.0,
             "title": "Quantity",
             "type": "number"
           },
-          "unit_price": { "title": "Unit Price", "type": "number" },
+          "unit_price": {
+            "maximum": 999999999.0,
+            "minimum": -999999999.0,
+            "title": "Unit Price",
+            "type": "number"
+          },
           "vat_rate": {
-            "default": 0,
+            "default": 0.0,
             "maximum": 100,
             "minimum": 0,
             "title": "Vat Rate",
@@ -1549,7 +1761,11 @@
           },
           "quantity": {
             "anyOf": [
-              { "exclusiveMinimum": 0, "maximum": 9999999, "type": "number" },
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 9999999.0,
+                "type": "number"
+              },
               {
                 "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
                 "type": "string"
@@ -1559,7 +1775,7 @@
           },
           "unit_price": {
             "anyOf": [
-              { "maximum": 999999999, "minimum": 0, "type": "number" },
+              { "maximum": 999999999.0, "minimum": 0.0, "type": "number" },
               {
                 "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
                 "type": "string"
@@ -1569,7 +1785,7 @@
           },
           "vat_rate": {
             "anyOf": [
-              { "maximum": 100, "minimum": 0, "type": "number" },
+              { "maximum": 100.0, "minimum": 0.0, "type": "number" },
               {
                 "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
                 "type": "string"
@@ -1607,11 +1823,78 @@
         "title": "JoinCompanyRequest",
         "type": "object"
       },
+      "LaborMonthClosureListResponse": {
+        "properties": {
+          "closures": {
+            "items": {
+              "$ref": "#/components/schemas/LaborMonthClosureResponse"
+            },
+            "title": "Closures",
+            "type": "array"
+          }
+        },
+        "required": ["closures"],
+        "title": "LaborMonthClosureListResponse",
+        "type": "object"
+      },
+      "LaborMonthClosureResponse": {
+        "properties": {
+          "closed_at": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "Closed At"
+          },
+          "closed_by_name": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "Closed By Name"
+          },
+          "closed_by_user_id": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "Closed By User Id"
+          },
+          "edited_after_close": {
+            "title": "Edited After Close",
+            "type": "integer"
+          },
+          "edits": {
+            "items": { "$ref": "#/components/schemas/ClosureEditResponse" },
+            "title": "Edits",
+            "type": "array"
+          },
+          "last_edited_at": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "Last Edited At"
+          },
+          "last_edited_by_name": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "Last Edited By Name"
+          },
+          "last_edited_by_user_id": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "Last Edited By User Id"
+          },
+          "month": { "title": "Month", "type": "string" },
+          "project_id": { "title": "Project Id", "type": "string" }
+        },
+        "required": [
+          "project_id",
+          "month",
+          "closed_at",
+          "closed_by_user_id",
+          "closed_by_name",
+          "edited_after_close",
+          "last_edited_at",
+          "last_edited_by_user_id",
+          "last_edited_by_name",
+          "edits"
+        ],
+        "title": "LaborMonthClosureResponse",
+        "type": "object"
+      },
       "LaborPaymentsMonthSchema": {
         "description": "One (service_month) bucket of the labor-payments summary response.\n\nyear/month are both null for the no-service_month bucket, always last.",
         "properties": {
           "company_paid": {
-            "default": 0,
+            "default": 0.0,
             "title": "Company Paid",
             "type": "number"
           },
@@ -1621,7 +1904,7 @@
             "title": "Month"
           },
           "personal_paid": {
-            "default": 0,
+            "default": 0.0,
             "title": "Personal Paid",
             "type": "number"
           },
@@ -1699,10 +1982,23 @@
       "LogAttendanceRequest": {
         "description": "Request body for logging attendance.\n\nValid combos:\n- shift_type set (supplement_hours may be 0 or >0)\n- shift_type None AND supplement_hours > 0  (supplement-only row)\n\nInvalid combos (422):\n- shift_type None AND supplement_hours == 0  (empty row)\n- shift_type None AND amount_override set    (override without shift)",
         "properties": {
+          "acknowledge_conflicts": {
+            "default": false,
+            "title": "Acknowledge Conflicts",
+            "type": "boolean"
+          },
           "amount_override": {
-            "anyOf": [{ "minimum": 0, "type": "number" }, { "type": "null" }],
+            "anyOf": [
+              { "maximum": 99999999.99, "minimum": 0, "type": "number" },
+              { "type": "null" }
+            ],
             "default": null,
             "title": "Amount Override"
+          },
+          "check_conflicts": {
+            "default": false,
+            "title": "Check Conflicts",
+            "type": "boolean"
           },
           "date": { "title": "Date", "type": "string" },
           "note": {
@@ -1739,7 +2035,7 @@
         "properties": {
           "access_token": { "title": "Access Token", "type": "string" },
           "expires_in": {
-            "default": 1800,
+            "default": 604800,
             "title": "Expires In",
             "type": "integer"
           },
@@ -1824,7 +2120,15 @@
             "default": null,
             "title": "Last Read At"
           },
-          "name": { "title": "Name", "type": "string" }
+          "name": { "title": "Name", "type": "string" },
+          "state": {
+            "anyOf": [
+              { "enum": ["deleted", "unnamed"], "type": "string" },
+              { "type": "null" }
+            ],
+            "default": null,
+            "title": "State"
+          }
         },
         "required": ["id", "name"],
         "title": "MemberResponse",
@@ -1891,6 +2195,14 @@
             "title": "Sender Id"
           },
           "sender_name": { "title": "Sender Name", "type": "string" },
+          "sender_state": {
+            "anyOf": [
+              { "enum": ["deleted", "unnamed"], "type": "string" },
+              { "type": "null" }
+            ],
+            "default": null,
+            "title": "Sender State"
+          },
           "sender_type": {
             "enum": ["user", "assistant", "system"],
             "title": "Sender Type",
@@ -1913,6 +2225,7 @@
         "type": "object"
       },
       "MoveTaskSchema": {
+        "additionalProperties": false,
         "description": "Atomic drag-drop endpoint payload.\n\nThe neighbours describe the gap the card is dropped into, in the lane named\nby `status` \u2014 the same lane the card already sits in when it is only\nreordered. Sending neither appends the card to the end of that lane.",
         "properties": {
           "after_id": {
@@ -2053,6 +2366,14 @@
       "OtpRequestBody": {
         "description": "POST /auth/otp/request \u2014 ask for a 6-digit code by SMS.",
         "properties": {
+          "locale": {
+            "anyOf": [
+              { "maxLength": 16, "type": "string" },
+              { "type": "null" }
+            ],
+            "default": null,
+            "title": "Locale"
+          },
           "phone": {
             "maxLength": 32,
             "minLength": 6,
@@ -2077,7 +2398,7 @@
         "description": "POST /auth/otp/verify \u2014 exchange phone + code for tokens.",
         "properties": {
           "code": {
-            "pattern": "^\\s*\\d{6}\\s*$",
+            "pattern": "^\\s*[0-9]{6}\\s*$",
             "title": "Code",
             "type": "string"
           },
@@ -2090,6 +2411,57 @@
         },
         "required": ["phone", "code"],
         "title": "OtpVerifyBody",
+        "type": "object"
+      },
+      "OwedMonthResponse": {
+        "properties": {
+          "earned": { "title": "Earned", "type": "string" },
+          "month": { "title": "Month", "type": "string" },
+          "paid": { "title": "Paid", "type": "string" },
+          "remaining": { "title": "Remaining", "type": "string" }
+        },
+        "required": ["month", "earned", "paid", "remaining"],
+        "title": "OwedMonthResponse",
+        "type": "object"
+      },
+      "OwedWorkerResponse": {
+        "properties": {
+          "is_active": { "title": "Is Active", "type": "boolean" },
+          "months": {
+            "items": { "$ref": "#/components/schemas/OwedMonthResponse" },
+            "title": "Months",
+            "type": "array"
+          },
+          "name": { "title": "Name", "type": "string" },
+          "overpaid": { "title": "Overpaid", "type": "string" },
+          "owed": { "title": "Owed", "type": "string" },
+          "unassigned_paid": { "title": "Unassigned Paid", "type": "string" },
+          "worker_id": { "title": "Worker Id", "type": "string" }
+        },
+        "required": [
+          "worker_id",
+          "name",
+          "is_active",
+          "owed",
+          "overpaid",
+          "unassigned_paid",
+          "months"
+        ],
+        "title": "OwedWorkerResponse",
+        "type": "object"
+      },
+      "OwedWorkersResponse": {
+        "properties": {
+          "as_of": { "title": "As Of", "type": "string" },
+          "total_owed": { "title": "Total Owed", "type": "string" },
+          "workers": {
+            "items": { "$ref": "#/components/schemas/OwedWorkerResponse" },
+            "title": "Workers",
+            "type": "array"
+          }
+        },
+        "required": ["as_of", "workers", "total_owed"],
+        "title": "OwedWorkersResponse",
         "type": "object"
       },
       "OwnAttendanceEntryResponse": {
@@ -2156,11 +2528,121 @@
         "title": "OwnAttendanceEntryResponse",
         "type": "object"
       },
+      "PayMonthLineSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "anyOf": [
+              { "exclusiveMinimum": 0.0, "type": "number" },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,10}|(?=[\\d.]{1,13}0*$)\\d{0,10}\\.\\d{0,2}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Amount"
+          },
+          "description": {
+            "anyOf": [
+              { "maxLength": 500, "type": "string" },
+              { "type": "null" }
+            ],
+            "default": null,
+            "title": "Description"
+          },
+          "worker_id": {
+            "format": "uuid",
+            "title": "Worker Id",
+            "type": "string"
+          }
+        },
+        "required": ["worker_id", "amount"],
+        "title": "PayMonthLineSchema",
+        "type": "object"
+      },
+      "PayMonthResponse": {
+        "properties": {
+          "batch_id": { "title": "Batch Id", "type": "string" },
+          "closed_months": {
+            "anyOf": [
+              { "items": { "type": "string" }, "type": "array" },
+              { "type": "null" }
+            ],
+            "default": null,
+            "title": "Closed Months"
+          },
+          "count": { "title": "Count", "type": "integer" },
+          "invoices": {
+            "items": { "additionalProperties": true, "type": "object" },
+            "title": "Invoices",
+            "type": "array"
+          },
+          "month_closed": {
+            "anyOf": [{ "type": "boolean" }, { "type": "null" }],
+            "default": null,
+            "title": "Month Closed"
+          },
+          "replayed": {
+            "anyOf": [{ "type": "boolean" }, { "type": "null" }],
+            "default": null,
+            "title": "Replayed"
+          },
+          "service_month": { "title": "Service Month", "type": "string" },
+          "total": { "title": "Total", "type": "string" }
+        },
+        "required": ["batch_id", "service_month", "count", "total", "invoices"],
+        "title": "PayMonthResponse",
+        "type": "object"
+      },
+      "PayMonthSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "expected": {
+            "items": { "$ref": "#/components/schemas/PayMonthLineSchema" },
+            "maxItems": 200,
+            "title": "Expected",
+            "type": "array"
+          },
+          "idempotency_key": {
+            "description": "Made by the client when the confirmation opens.",
+            "format": "uuid",
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "issue_date": {
+            "description": "One payment date for every row.",
+            "format": "date",
+            "title": "Issue Date",
+            "type": "string"
+          },
+          "payment_method_id": {
+            "anyOf": [
+              { "format": "uuid", "type": "string" },
+              { "type": "null" }
+            ],
+            "default": null,
+            "title": "Payment Method Id"
+          },
+          "service_month": {
+            "description": "The month paid: \"YYYY-MM-01\" (or \"YYYY-MM\").",
+            "format": "date",
+            "title": "Service Month",
+            "type": "string"
+          }
+        },
+        "required": [
+          "service_month",
+          "issue_date",
+          "idempotency_key",
+          "expected"
+        ],
+        "title": "PayMonthSchema",
+        "type": "object"
+      },
       "PhoneChangeConfirmBody": {
         "description": "POST /auth/me/phone/confirm \u2014 the new number and the code texted to it.",
         "properties": {
           "code": {
-            "pattern": "^\\s*\\d{6}\\s*$",
+            "pattern": "^\\s*[0-9]{6}\\s*$",
             "title": "Code",
             "type": "string"
           },
@@ -2222,6 +2704,14 @@
       "PhoneChangeRequestBody": {
         "description": "POST /auth/me/phone/request-code \u2014 text a code to the new number the caller wants to use.",
         "properties": {
+          "locale": {
+            "anyOf": [
+              { "maxLength": 16, "type": "string" },
+              { "type": "null" }
+            ],
+            "default": null,
+            "title": "Locale"
+          },
           "phone": {
             "maxLength": 32,
             "minLength": 6,
@@ -2307,6 +2797,17 @@
             "title": "Spent Personal",
             "type": "number"
           },
+          "spent_unassigned": {
+            "default": 0,
+            "title": "Spent Unassigned",
+            "type": "number"
+          },
+          "unassigned_by_type": {
+            "additionalProperties": { "type": "number" },
+            "default": {},
+            "title": "Unassigned By Type",
+            "type": "object"
+          },
           "user_count": { "title": "User Count", "type": "integer" }
         },
         "required": [
@@ -2324,7 +2825,12 @@
         "properties": {
           "created_at": { "title": "Created At", "type": "string" },
           "emoji": { "title": "Emoji", "type": "string" },
-          "user_id": { "title": "User Id", "type": "string" }
+          "user_id": { "title": "User Id", "type": "string" },
+          "user_name": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "default": null,
+            "title": "User Name"
+          }
         },
         "required": ["user_id", "emoji", "created_at"],
         "title": "ReactionResponse",
@@ -2343,13 +2849,18 @@
         "type": "object"
       },
       "RefreshResponse": {
-        "description": "Refresh token response.",
+        "description": "Refresh token response.\n\n``refresh_token`` is a rotated refresh token (absent for a persistent session, whose token\nnever expires): storing it in place of the old one lets an active session slide instead of\nending when the first refresh token expires. The old one stays valid until its own expiry,\nso a client that ignores this field keeps working as before.",
         "properties": {
           "access_token": { "title": "Access Token", "type": "string" },
           "expires_in": {
-            "default": 1800,
+            "default": 604800,
             "title": "Expires In",
             "type": "integer"
+          },
+          "refresh_token": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "default": null,
+            "title": "Refresh Token"
           },
           "token_type": {
             "default": "Bearer",
@@ -2369,6 +2880,7 @@
               { "enum": ["vi", "fr", "en"], "type": "string" },
               { "type": "null" }
             ],
+            "default": null,
             "title": "Locale"
           },
           "platform": {
@@ -2410,9 +2922,68 @@
         "title": "RemoveMemberGrantRequest",
         "type": "object"
       },
+      "ReportListResponse": {
+        "properties": {
+          "items": {
+            "items": { "$ref": "#/components/schemas/ReportResponse" },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": ["items"],
+        "title": "ReportListResponse",
+        "type": "object"
+      },
+      "ReportMessageBody": {
+        "properties": {
+          "reason": {
+            "anyOf": [
+              { "maxLength": 500, "type": "string" },
+              { "type": "null" }
+            ],
+            "default": null,
+            "title": "Reason"
+          }
+        },
+        "title": "ReportMessageBody",
+        "type": "object"
+      },
+      "ReportResponse": {
+        "properties": {
+          "channel_name": { "title": "Channel Name", "type": "string" },
+          "created_at": { "title": "Created At", "type": "string" },
+          "id": { "title": "Id", "type": "string" },
+          "message": { "$ref": "#/components/schemas/MessageResponse" },
+          "reason": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "Reason"
+          },
+          "reporter_id": { "title": "Reporter Id", "type": "string" },
+          "reporter_name": { "title": "Reporter Name", "type": "string" }
+        },
+        "required": [
+          "id",
+          "message",
+          "channel_name",
+          "reporter_id",
+          "reporter_name",
+          "reason",
+          "created_at"
+        ],
+        "title": "ReportResponse",
+        "type": "object"
+      },
       "RequestInviteCodeRequest": {
         "description": "POST /invitations/accept/request-code request body.\n\nPublic: the invitation token (not a session) is the authorisation for texting a\ncode to the phone the invitee is claiming.",
         "properties": {
+          "locale": {
+            "anyOf": [
+              { "maxLength": 16, "type": "string" },
+              { "type": "null" }
+            ],
+            "default": null,
+            "title": "Locale"
+          },
           "phone": {
             "maxLength": 32,
             "minLength": 6,
@@ -2428,6 +2999,20 @@
         },
         "required": ["token", "phone"],
         "title": "RequestInviteCodeRequest",
+        "type": "object"
+      },
+      "ResolveReportBody": {
+        "additionalProperties": false,
+        "description": "``dismiss`` keeps the message; ``delete_message`` removes it for everyone.",
+        "properties": {
+          "action": {
+            "enum": ["dismiss", "delete_message"],
+            "title": "Action",
+            "type": "string"
+          }
+        },
+        "required": ["action"],
+        "title": "ResolveReportBody",
         "type": "object"
       },
       "RosterResponse": {
@@ -2580,7 +3165,7 @@
       },
       "SendMessageBody": {
         "additionalProperties": false,
-        "description": "JSON body of POST /chat/channels/<key>/messages (text-only messages).\n\nMessages with an image or a voice note use multipart/form-data instead: ``body`` text\npart + ``file`` (+ optional ``lang`` form field).",
+        "description": "JSON body of POST /chat/channels/<key>/messages (text-only messages).\n\nMessages with an image or a voice note use multipart/form-data instead: ``body`` text\npart + ``file`` (+ optional ``lang``/``reply_to_id`` form fields).",
         "properties": {
           "body": {
             "maxLength": 4000,
@@ -2595,6 +3180,14 @@
             ],
             "default": null,
             "title": "Lang"
+          },
+          "reply_to_id": {
+            "anyOf": [
+              { "format": "uuid", "type": "string" },
+              { "type": "null" }
+            ],
+            "default": null,
+            "title": "Reply To Id"
           }
         },
         "required": ["body"],
@@ -2647,6 +3240,25 @@
         "title": "SetMemberGrantRequest",
         "type": "object"
       },
+      "SetPaymentNoteSchema": {
+        "description": "Request body for PUT /labor-payment-notes. A blank note clears the row.",
+        "properties": {
+          "month": {
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+            "title": "Month",
+            "type": "string"
+          },
+          "note": { "maxLength": 2000, "title": "Note", "type": "string" },
+          "worker_id": {
+            "format": "uuid",
+            "title": "Worker Id",
+            "type": "string"
+          }
+        },
+        "required": ["worker_id", "month", "note"],
+        "title": "SetPaymentNoteSchema",
+        "type": "object"
+      },
       "SetPrimaryCompanyRequest": {
         "additionalProperties": false,
         "description": "Request body for PUT /users/me/primary-company.",
@@ -2679,6 +3291,14 @@
       "SignupRequestBody": {
         "description": "POST /auth/signup/request \u2014 text a sign-up code to a phone without an account.",
         "properties": {
+          "locale": {
+            "anyOf": [
+              { "maxLength": 16, "type": "string" },
+              { "type": "null" }
+            ],
+            "default": null,
+            "title": "Locale"
+          },
           "phone": {
             "maxLength": 32,
             "minLength": 6,
@@ -2694,7 +3314,7 @@
         "description": "POST /auth/signup/verify \u2014 create the account and sign in.",
         "properties": {
           "code": {
-            "pattern": "^\\s*\\d{6}\\s*$",
+            "pattern": "^\\s*[0-9]{6}\\s*$",
             "title": "Code",
             "type": "string"
           },
@@ -2713,6 +3333,21 @@
         },
         "required": ["phone", "code", "display_name"],
         "title": "SignupVerifyBody",
+        "type": "object"
+      },
+      "StalePreviewResponse": {
+        "properties": {
+          "error": { "title": "Error", "type": "string" },
+          "message": { "title": "Message", "type": "string" },
+          "total_owed": { "title": "Total Owed", "type": "string" },
+          "workers": {
+            "items": { "$ref": "#/components/schemas/OwedWorkerResponse" },
+            "title": "Workers",
+            "type": "array"
+          }
+        },
+        "required": ["error", "message", "workers", "total_owed"],
+        "title": "StalePreviewResponse",
         "type": "object"
       },
       "UnregisterPushDeviceRequest": {
@@ -2747,7 +3382,10 @@
         "description": "Request body for updating attendance.\n\nAll fields are optional to allow partial updates.\nWhen shift_type is explicitly cleared (None) while amount_override is set,\nthe validator rejects the combination.",
         "properties": {
           "amount_override": {
-            "anyOf": [{ "minimum": 0, "type": "number" }, { "type": "null" }],
+            "anyOf": [
+              { "maximum": 99999999.99, "minimum": 0, "type": "number" },
+              { "type": "null" }
+            ],
             "default": null,
             "title": "Amount Override"
           },
@@ -2860,7 +3498,10 @@
             "title": "Recipient Name"
           },
           "recipient_siret": {
-            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "anyOf": [
+              { "maxLength": 32, "type": "string" },
+              { "type": "null" }
+            ],
             "default": null,
             "title": "Recipient Siret"
           },
@@ -2905,9 +3546,20 @@
             "title": "Address"
           },
           "bic": {
-            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "anyOf": [
+              { "maxLength": 64, "type": "string" },
+              { "type": "null" }
+            ],
             "default": null,
             "title": "Bic"
+          },
+          "default_payment_method_id": {
+            "anyOf": [
+              { "format": "uuid", "type": "string" },
+              { "type": "null" }
+            ],
+            "default": null,
+            "title": "Default Payment Method Id"
           },
           "default_payment_terms": {
             "anyOf": [
@@ -2917,10 +3569,29 @@
             "default": null,
             "title": "Default Payment Terms"
           },
+          "hidden_sections": {
+            "anyOf": [
+              { "items": { "type": "string" }, "type": "array" },
+              { "type": "null" }
+            ],
+            "default": null,
+            "title": "Hidden Sections"
+          },
           "iban": {
-            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "anyOf": [
+              { "maxLength": 64, "type": "string" },
+              { "type": "null" }
+            ],
             "default": null,
             "title": "Iban"
+          },
+          "legal_mentions": {
+            "anyOf": [
+              { "additionalProperties": true, "type": "object" },
+              { "type": "null" }
+            ],
+            "default": null,
+            "title": "Legal Mentions"
           },
           "legal_name": {
             "anyOf": [
@@ -3035,7 +3706,10 @@
             "title": "Project Id"
           },
           "quantity": {
-            "anyOf": [{ "minimum": 0, "type": "integer" }, { "type": "null" }],
+            "anyOf": [
+              { "maximum": 2147483647, "minimum": 0, "type": "integer" },
+              { "type": "null" }
+            ],
             "default": null,
             "title": "Quantity"
           },
@@ -3098,6 +3772,7 @@
             "anyOf": [
               {
                 "items": { "$ref": "#/components/schemas/InvoiceItemSchema" },
+                "maxItems": 500,
                 "type": "array"
               },
               { "type": "null" }
@@ -3105,8 +3780,16 @@
             "default": null,
             "title": "Items"
           },
+          "not_bank_money": {
+            "anyOf": [{ "type": "boolean" }, { "type": "null" }],
+            "default": null,
+            "title": "Not Bank Money"
+          },
           "notes": {
-            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "anyOf": [
+              { "maxLength": 20000, "type": "string" },
+              { "type": "null" }
+            ],
             "default": null,
             "title": "Notes"
           },
@@ -3119,7 +3802,10 @@
             "title": "Payment Method Id"
           },
           "recipient_address": {
-            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "anyOf": [
+              { "maxLength": 2000, "type": "string" },
+              { "type": "null" }
+            ],
             "default": null,
             "title": "Recipient Address"
           },
@@ -3205,7 +3891,7 @@
         "properties": {
           "display_name": {
             "anyOf": [
-              { "maxLength": 255, "type": "string" },
+              { "maxLength": 80, "type": "string" },
               { "type": "null" }
             ],
             "default": null,
@@ -3230,7 +3916,7 @@
           "default_daily_rate": {
             "anyOf": [
               {
-                "exclusiveMinimum": 0,
+                "exclusiveMinimum": 0.0,
                 "maximum": 99999999.99,
                 "type": "number"
               },
@@ -3337,7 +4023,7 @@
           },
           "budget": {
             "anyOf": [
-              { "minimum": 0, "type": "number" },
+              { "maximum": 9999999999.99, "minimum": 0.0, "type": "number" },
               {
                 "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
                 "type": "string"
@@ -3396,7 +4082,8 @@
         "type": "object"
       },
       "UpdateTaskSchema": {
-        "description": "All fields optional \u2014 partial update.",
+        "additionalProperties": false,
+        "description": "All fields optional \u2014 partial update.\n\nUnknown fields are refused (a misspelled ``assigne_id`` or a camelCase\n``dueDate`` used to answer 200 while changing nothing), and so is ``status``,\nwhich only the move endpoint changes.",
         "properties": {
           "assignee_id": {
             "anyOf": [
@@ -3407,7 +4094,10 @@
             "title": "Assignee Id"
           },
           "description": {
-            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "anyOf": [
+              { "maxLength": 5000, "type": "string" },
+              { "type": "null" }
+            ],
             "default": null,
             "title": "Description"
           },
@@ -3421,7 +4111,11 @@
           },
           "labels": {
             "anyOf": [
-              { "items": { "type": "string" }, "type": "array" },
+              {
+                "items": { "maxLength": 50, "minLength": 1, "type": "string" },
+                "maxItems": 20,
+                "type": "array"
+              },
               { "type": "null" }
             ],
             "default": null,
@@ -3453,7 +4147,7 @@
         "properties": {
           "default_vat_rate": {
             "anyOf": [
-              { "maximum": 100, "minimum": 0, "type": "number" },
+              { "maximum": 100.0, "minimum": 0.0, "type": "number" },
               {
                 "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
                 "type": "string"
@@ -3467,6 +4161,7 @@
             "anyOf": [
               {
                 "items": { "$ref": "#/components/schemas/ItemSchema" },
+                "maxItems": 200,
                 "type": "array"
               },
               { "type": "null" }
@@ -3483,12 +4178,18 @@
             "title": "Name"
           },
           "notes": {
-            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "anyOf": [
+              { "maxLength": 2000, "type": "string" },
+              { "type": "null" }
+            ],
             "default": null,
             "title": "Notes"
           },
           "terms": {
-            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "anyOf": [
+              { "maxLength": 2000, "type": "string" },
+              { "type": "null" }
+            ],
             "default": null,
             "title": "Terms"
           }
@@ -3523,6 +4224,11 @@
       "UpdateWorkerRequest": {
         "description": "Request body for updating a worker.\n\n``daily_rate`` is intentionally excluded: the base rate is immutable after\nworker creation. Use POST /workers/<id>/rate-changes to record pay-rate\nchanges with an effective date so history is preserved.",
         "properties": {
+          "is_active": {
+            "anyOf": [{ "const": true, "type": "boolean" }, { "type": "null" }],
+            "default": null,
+            "title": "Is Active"
+          },
           "name": {
             "anyOf": [
               { "maxLength": 255, "minLength": 1, "type": "string" },
@@ -3562,6 +4268,12 @@
       "UserCompanySummary": {
         "description": "One company the user is attached to \u2014 company role, not global RBAC.",
         "properties": {
+          "hidden_sections": {
+            "default": [],
+            "items": { "type": "string" },
+            "title": "Hidden Sections",
+            "type": "array"
+          },
           "id": { "format": "uuid", "title": "Id", "type": "string" },
           "is_primary": { "title": "Is Primary", "type": "boolean" },
           "legal_name": { "title": "Legal Name", "type": "string" },
@@ -3661,7 +4373,7 @@
         "properties": {
           "created_at": { "title": "Created At", "type": "string" },
           "current_daily_rate": {
-            "default": 0,
+            "default": 0.0,
             "title": "Current Daily Rate",
             "type": "number"
           },
@@ -3703,6 +4415,11 @@
             "anyOf": [{ "type": "string" }, { "type": "null" }],
             "default": null,
             "title": "Role Name"
+          },
+          "role_slug": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "default": null,
+            "title": "Role Slug"
           },
           "user_id": {
             "anyOf": [{ "type": "string" }, { "type": "null" }],
@@ -3827,6 +4544,14 @@
         "security": [{ "bearerAuth": [] }],
         "summary": "Revoke one of the caller's API keys",
         "tags": ["api-keys"]
+      }
+    },
+    "/api/v1/app-version": {
+      "get": {
+        "responses": { "200": { "description": "Success" } },
+        "security": [{ "bearerAuth": [] }],
+        "summary": "Minimum mobile app version still allowed to run",
+        "tags": ["app"]
       }
     },
     "/api/v1/attachments/{attachment_id}": {
@@ -4211,6 +4936,19 @@
       }
     },
     "/api/v1/bibliotheque/products/{product_id}/image": {
+      "delete": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "product_id",
+            "required": true,
+            "schema": { "format": "uuid", "type": "string" }
+          }
+        ],
+        "responses": { "200": { "description": "Success" } },
+        "security": [{ "bearerAuth": [] }],
+        "tags": ["bibliotheque"]
+      },
       "get": {
         "parameters": [
           {
@@ -4628,6 +5366,55 @@
         "tags": ["billing_documents"]
       }
     },
+    "/api/v1/chat/blocks": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BlockedUsersResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [{ "bearerAuth": [] }],
+        "summary": "People the caller has blocked in chat",
+        "tags": ["chat"]
+      }
+    },
+    "/api/v1/chat/blocks/{user_id}": {
+      "delete": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": { "format": "uuid", "type": "string" }
+          }
+        ],
+        "responses": { "200": { "description": "Success" } },
+        "security": [{ "bearerAuth": [] }],
+        "summary": "Unblock a person in chat",
+        "tags": ["chat"]
+      },
+      "put": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": { "format": "uuid", "type": "string" }
+          }
+        ],
+        "responses": { "200": { "description": "Success" } },
+        "security": [{ "bearerAuth": [] }],
+        "summary": "Block a person in chat (hides their messages and pushes)",
+        "tags": ["chat"]
+      }
+    },
     "/api/v1/chat/channels": {
       "get": {
         "responses": {
@@ -4775,7 +5562,7 @@
                 "schema": { "$ref": "#/components/schemas/ReactionsResponse" }
               }
             },
-            "description": "Success"
+            "description": "OK"
           }
         },
         "security": [{ "bearerAuth": [] }],
@@ -4806,11 +5593,88 @@
                 "schema": { "$ref": "#/components/schemas/ReactionsResponse" }
               }
             },
-            "description": "Success"
+            "description": "OK"
           }
         },
         "security": [{ "bearerAuth": [] }],
         "summary": "Leave (or change) the caller's emoji on a message",
+        "tags": ["chat"]
+      }
+    },
+    "/api/v1/chat/messages/{message_id}/report": {
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "message_id",
+            "required": true,
+            "schema": { "format": "uuid", "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/ReportMessageBody" }
+            }
+          },
+          "required": true
+        },
+        "responses": { "200": { "description": "Success" } },
+        "security": [{ "bearerAuth": [] }],
+        "summary": "Report a message (channel members only)",
+        "tags": ["chat"]
+      }
+    },
+    "/api/v1/chat/reports": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "company_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Company Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ReportListResponse" }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [{ "bearerAuth": [] }],
+        "summary": "Open reports on the company's chat messages (company admins only)",
+        "tags": ["chat"]
+      }
+    },
+    "/api/v1/chat/reports/{report_id}/resolve": {
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "report_id",
+            "required": true,
+            "schema": { "format": "uuid", "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/ResolveReportBody" }
+            }
+          },
+          "required": true
+        },
+        "responses": { "200": { "description": "Success" } },
+        "security": [{ "bearerAuth": [] }],
+        "summary": "Close a report: dismiss it, or delete the reported message (company admins only)",
         "tags": ["chat"]
       }
     },
@@ -5671,6 +6535,35 @@
         "tags": ["invitations"]
       }
     },
+    "/api/v1/invitations/accept-as-me": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptInviteAsMeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcceptInviteAsMeResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [{ "bearerAuth": [] }],
+        "summary": "Accept an invitation with the signed-in account the invitation was sent to",
+        "tags": ["invitations"]
+      }
+    },
     "/api/v1/invitations/accept/request-code": {
       "post": {
         "requestBody": {
@@ -5759,7 +6652,7 @@
       "get": {
         "responses": { "200": { "description": "Success" } },
         "security": [{ "bearerAuth": [] }],
-        "summary": "List labor roles (scoped to the caller's company) with the suggested color palette",
+        "summary": "List a company's labor roles (?company_id= or ?project_id=, else the caller's default company) and the color palette",
         "tags": ["labor"]
       },
       "post": {
@@ -5795,7 +6688,7 @@
             "in": "path",
             "name": "role_id",
             "required": true,
-            "schema": { "type": "string" }
+            "schema": { "format": "uuid", "type": "string" }
           }
         ],
         "responses": { "200": { "description": "Success" } },
@@ -5809,7 +6702,7 @@
             "in": "path",
             "name": "role_id",
             "required": true,
-            "schema": { "type": "string" }
+            "schema": { "format": "uuid", "type": "string" }
           }
         ],
         "requestBody": {
@@ -5844,7 +6737,12 @@
             "in": "query",
             "name": "locale",
             "required": false,
-            "schema": { "enum": ["vi", "fr", "en"], "type": "string" }
+            "schema": {
+              "default": "vi",
+              "enum": ["vi", "fr", "en"],
+              "title": "Locale",
+              "type": "string"
+            }
           }
         ],
         "responses": { "200": { "description": "Success" } },
@@ -5854,7 +6752,7 @@
     },
     "/api/v1/notifications/events/read": {
       "post": {
-        "responses": { "204": { "description": "No Content" } },
+        "responses": { "200": { "description": "Success" } },
         "security": [{ "bearerAuth": [] }],
         "tags": ["notifications"]
       }
@@ -6349,7 +7247,7 @@
             "in": "path",
             "name": "article_id",
             "required": true,
-            "schema": { "type": "string" }
+            "schema": { "format": "uuid", "type": "string" }
           }
         ],
         "responses": { "200": { "description": "Success" } },
@@ -6368,7 +7266,7 @@
             "in": "path",
             "name": "article_id",
             "required": true,
-            "schema": { "type": "string" }
+            "schema": { "format": "uuid", "type": "string" }
           }
         ],
         "responses": { "200": { "description": "Success" } },
@@ -6389,7 +7287,7 @@
             "in": "path",
             "name": "article_id",
             "required": true,
-            "schema": { "type": "string" }
+            "schema": { "format": "uuid", "type": "string" }
           }
         ],
         "responses": { "200": { "description": "Success" } },
@@ -6408,7 +7306,7 @@
             "in": "path",
             "name": "article_id",
             "required": true,
-            "schema": { "type": "string" }
+            "schema": { "format": "uuid", "type": "string" }
           }
         ],
         "responses": { "200": { "description": "Success" } },
@@ -6427,7 +7325,7 @@
             "in": "path",
             "name": "article_id",
             "required": true,
-            "schema": { "type": "string" }
+            "schema": { "format": "uuid", "type": "string" }
           }
         ],
         "responses": { "200": { "description": "Success" } },
@@ -6448,7 +7346,7 @@
             "in": "path",
             "name": "article_id",
             "required": true,
-            "schema": { "type": "string" }
+            "schema": { "format": "uuid", "type": "string" }
           }
         ],
         "responses": { "200": { "description": "Success" } },
@@ -6469,7 +7367,7 @@
             "in": "path",
             "name": "article_id",
             "required": true,
-            "schema": { "type": "string" }
+            "schema": { "format": "uuid", "type": "string" }
           }
         ],
         "responses": { "200": { "description": "Success" } },
@@ -6490,7 +7388,68 @@
             "in": "path",
             "name": "article_id",
             "required": true,
+            "schema": { "format": "uuid", "type": "string" }
+          }
+        ],
+        "responses": { "200": { "description": "Success" } },
+        "security": [{ "bearerAuth": [] }],
+        "tags": ["chiffrage"]
+      }
+    },
+    "/api/v1/projects/{project_id}/chiffrage/phases/{phase_id}": {
+      "delete": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
             "schema": { "type": "string" }
+          },
+          {
+            "in": "path",
+            "name": "phase_id",
+            "required": true,
+            "schema": { "format": "uuid", "type": "string" }
+          }
+        ],
+        "responses": { "200": { "description": "Success" } },
+        "security": [{ "bearerAuth": [] }],
+        "tags": ["chiffrage"]
+      },
+      "patch": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": { "type": "string" }
+          },
+          {
+            "in": "path",
+            "name": "phase_id",
+            "required": true,
+            "schema": { "format": "uuid", "type": "string" }
+          }
+        ],
+        "responses": { "200": { "description": "Success" } },
+        "security": [{ "bearerAuth": [] }],
+        "tags": ["chiffrage"]
+      }
+    },
+    "/api/v1/projects/{project_id}/chiffrage/phases/{phase_id}/reorder": {
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": { "type": "string" }
+          },
+          {
+            "in": "path",
+            "name": "phase_id",
+            "required": true,
+            "schema": { "format": "uuid", "type": "string" }
           }
         ],
         "responses": { "200": { "description": "Success" } },
@@ -6526,7 +7485,7 @@
             "in": "path",
             "name": "poste_id",
             "required": true,
-            "schema": { "type": "string" }
+            "schema": { "format": "uuid", "type": "string" }
           }
         ],
         "responses": { "200": { "description": "Success" } },
@@ -6545,7 +7504,7 @@
             "in": "path",
             "name": "poste_id",
             "required": true,
-            "schema": { "type": "string" }
+            "schema": { "format": "uuid", "type": "string" }
           }
         ],
         "responses": { "200": { "description": "Success" } },
@@ -6566,7 +7525,47 @@
             "in": "path",
             "name": "poste_id",
             "required": true,
+            "schema": { "format": "uuid", "type": "string" }
+          }
+        ],
+        "responses": { "200": { "description": "Success" } },
+        "security": [{ "bearerAuth": [] }],
+        "tags": ["chiffrage"]
+      }
+    },
+    "/api/v1/projects/{project_id}/chiffrage/postes/{poste_id}/phases": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
             "schema": { "type": "string" }
+          },
+          {
+            "in": "path",
+            "name": "poste_id",
+            "required": true,
+            "schema": { "format": "uuid", "type": "string" }
+          }
+        ],
+        "responses": { "200": { "description": "Success" } },
+        "security": [{ "bearerAuth": [] }],
+        "tags": ["chiffrage"]
+      },
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": { "type": "string" }
+          },
+          {
+            "in": "path",
+            "name": "poste_id",
+            "required": true,
+            "schema": { "format": "uuid", "type": "string" }
           }
         ],
         "responses": { "200": { "description": "Success" } },
@@ -6587,7 +7586,7 @@
             "in": "path",
             "name": "poste_id",
             "required": true,
-            "schema": { "type": "string" }
+            "schema": { "format": "uuid", "type": "string" }
           }
         ],
         "responses": { "200": { "description": "Success" } },
@@ -6608,7 +7607,7 @@
             "in": "path",
             "name": "poste_id",
             "required": true,
-            "schema": { "type": "string" }
+            "schema": { "format": "uuid", "type": "string" }
           }
         ],
         "responses": { "200": { "description": "Success" } },
@@ -6629,7 +7628,7 @@
             "in": "path",
             "name": "quote_id",
             "required": true,
-            "schema": { "type": "string" }
+            "schema": { "format": "uuid", "type": "string" }
           }
         ],
         "responses": { "200": { "description": "Success" } },
@@ -6648,7 +7647,7 @@
             "in": "path",
             "name": "quote_id",
             "required": true,
-            "schema": { "type": "string" }
+            "schema": { "format": "uuid", "type": "string" }
           }
         ],
         "responses": { "200": { "description": "Success" } },
@@ -6669,7 +7668,7 @@
             "in": "path",
             "name": "quote_id",
             "required": true,
-            "schema": { "type": "string" }
+            "schema": { "format": "uuid", "type": "string" }
           }
         ],
         "responses": { "200": { "description": "Success" } },
@@ -6688,7 +7687,7 @@
             "in": "path",
             "name": "quote_id",
             "required": true,
-            "schema": { "type": "string" }
+            "schema": { "format": "uuid", "type": "string" }
           }
         ],
         "responses": { "200": { "description": "Success" } },
@@ -6737,7 +7736,7 @@
             "in": "path",
             "name": "room_id",
             "required": true,
-            "schema": { "type": "string" }
+            "schema": { "format": "uuid", "type": "string" }
           }
         ],
         "responses": { "200": { "description": "Success" } },
@@ -6756,7 +7755,7 @@
             "in": "path",
             "name": "room_id",
             "required": true,
-            "schema": { "type": "string" }
+            "schema": { "format": "uuid", "type": "string" }
           }
         ],
         "responses": { "200": { "description": "Success" } },
@@ -6777,7 +7776,7 @@
             "in": "path",
             "name": "room_id",
             "required": true,
-            "schema": { "type": "string" }
+            "schema": { "format": "uuid", "type": "string" }
           }
         ],
         "responses": { "200": { "description": "Success" } },
@@ -6813,7 +7812,7 @@
             "in": "path",
             "name": "store_id",
             "required": true,
-            "schema": { "type": "string" }
+            "schema": { "format": "uuid", "type": "string" }
           }
         ],
         "responses": { "200": { "description": "Success" } },
@@ -6832,7 +7831,7 @@
             "in": "path",
             "name": "store_id",
             "required": true,
-            "schema": { "type": "string" }
+            "schema": { "format": "uuid", "type": "string" }
           }
         ],
         "responses": { "200": { "description": "Success" } },
@@ -6881,7 +7880,7 @@
             "in": "path",
             "name": "unit_id",
             "required": true,
-            "schema": { "type": "string" }
+            "schema": { "format": "uuid", "type": "string" }
           }
         ],
         "responses": { "200": { "description": "Success" } },
@@ -7314,6 +8313,17 @@
               "default": null,
               "title": "Type"
             }
+          },
+          {
+            "in": "query",
+            "name": "locale",
+            "required": false,
+            "schema": {
+              "default": "en",
+              "enum": ["en", "fr", "vi"],
+              "title": "Locale",
+              "type": "string"
+            }
           }
         ],
         "responses": { "200": { "description": "Success" } },
@@ -7431,6 +8441,38 @@
         "responses": { "200": { "description": "Success" } },
         "security": [{ "bearerAuth": [] }],
         "summary": "Upload an attachment to an invoice",
+        "tags": ["invoices"]
+      }
+    },
+    "/api/v1/projects/{project_id}/invoices/{invoice_id}/bank-refunded-client": {
+      "patch": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": { "type": "string" }
+          },
+          {
+            "in": "path",
+            "name": "invoice_id",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BankRefundedClientSchema"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": { "200": { "description": "Success" } },
+        "security": [{ "bearerAuth": [] }],
+        "summary": "Tick or untick 'Ng\u00e2n h\u00e0ng \u0111\u00e3 ho\u00e0n cho kh\u00e1ch' on a client payment",
         "tags": ["invoices"]
       }
     },
@@ -7936,11 +8978,105 @@
               "title": "Format",
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "locale",
+            "required": false,
+            "schema": {
+              "default": "en",
+              "description": "Label language of the file; English when omitted",
+              "enum": ["en", "fr", "vi"],
+              "title": "Locale",
+              "type": "string"
+            }
           }
         ],
         "responses": { "200": { "description": "Success" } },
         "security": [{ "bearerAuth": [] }],
         "summary": "Stream xlsx or pdf export for a project's labor data",
+        "tags": ["labor"]
+      }
+    },
+    "/api/v1/projects/{project_id}/labor-month-closures": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LaborMonthClosureListResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [{ "bearerAuth": [] }],
+        "summary": "List the project's closed labor months, with the edits made after closing",
+        "tags": ["labor"]
+      },
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CloseLaborMonthSchema" }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LaborMonthClosureResponse"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "security": [{ "bearerAuth": [] }],
+        "summary": "Close a labor month (marker only: later edits still save and are recorded)",
+        "tags": ["labor"]
+      }
+    },
+    "/api/v1/projects/{project_id}/labor-month-closures/{month}": {
+      "delete": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": { "type": "string" }
+          },
+          {
+            "in": "path",
+            "name": "month",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": { "200": { "description": "Success" } },
+        "security": [{ "bearerAuth": [] }],
+        "summary": "Reopen a closed labor month (undo the closure)",
         "tags": ["labor"]
       }
     },
@@ -7957,6 +9093,91 @@
         "responses": { "200": { "description": "Success" } },
         "security": [{ "bearerAuth": [] }],
         "summary": "Per-month rollup of labor totals across all workers on a project",
+        "tags": ["labor"]
+      }
+    },
+    "/api/v1/projects/{project_id}/labor-owed-workers": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": { "type": "string" }
+          },
+          {
+            "in": "query",
+            "name": "month",
+            "required": false,
+            "schema": {
+              "anyOf": [{ "type": "string" }, { "type": "null" }],
+              "default": null,
+              "description": "One service month, YYYY-MM (the C2 preview).",
+              "title": "Month"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_settled",
+            "required": false,
+            "schema": {
+              "anyOf": [{ "type": "string" }, { "type": "null" }],
+              "default": null,
+              "description": "1, true or yes: also list the workers who are owed nothing.",
+              "title": "Include Settled"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/OwedWorkersResponse" }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [{ "bearerAuth": [] }],
+        "summary": "Workers still owed on the project, month by month (largest first)",
+        "tags": ["labor"]
+      }
+    },
+    "/api/v1/projects/{project_id}/labor-payment-notes": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": { "200": { "description": "Success" } },
+        "security": [{ "bearerAuth": [] }],
+        "summary": "List labor payment notes for a project, optionally for one month",
+        "tags": ["labor"]
+      },
+      "put": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/SetPaymentNoteSchema" }
+            }
+          },
+          "required": true
+        },
+        "responses": { "200": { "description": "Success" } },
+        "security": [{ "bearerAuth": [] }],
+        "summary": "Upsert (or clear) the note on a worker's labor charges for a month",
         "tags": ["labor"]
       }
     },
@@ -7985,6 +9206,57 @@
         "security": [{ "bearerAuth": [] }],
         "summary": "Aggregate paid labor amounts per service month and worker",
         "tags": ["invoices"]
+      }
+    },
+    "/api/v1/projects/{project_id}/labor-payments/bulk": {
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/PayMonthSchema" }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PayMonthResponse" }
+              }
+            },
+            "description": "OK"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PayMonthResponse" }
+              }
+            },
+            "description": "Created"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StalePreviewResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "security": [{ "bearerAuth": [] }],
+        "summary": "Pay a whole month on the site (\"Tr\u1ea3 c\u1ea3 th\u00e1ng\"): one labor payment per kept worker, all or nothing",
+        "tags": ["labor"]
       }
     },
     "/api/v1/projects/{project_id}/labor-summary": {
@@ -8526,6 +9798,18 @@
               "title": "Format",
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "locale",
+            "required": false,
+            "schema": {
+              "default": "en",
+              "description": "Label language of the file; English when omitted",
+              "enum": ["en", "fr", "vi"],
+              "title": "Locale",
+              "type": "string"
+            }
           }
         ],
         "responses": { "200": { "description": "Success" } },
@@ -8734,21 +10018,6 @@
         "security": [{ "bearerAuth": [] }],
         "summary": "Set the caller's primary company",
         "tags": ["companies"]
-      }
-    },
-    "/api/v1/users/{user_id}": {
-      "get": {
-        "parameters": [
-          {
-            "in": "path",
-            "name": "user_id",
-            "required": true,
-            "schema": { "type": "string" }
-          }
-        ],
-        "responses": { "200": { "description": "Success" } },
-        "security": [{ "bearerAuth": [] }],
-        "tags": ["api_v1"]
       }
     },
     "/health": {

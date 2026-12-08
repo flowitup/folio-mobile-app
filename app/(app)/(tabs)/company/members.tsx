@@ -225,7 +225,7 @@ export default function CompanyMembersScreen() {
       <ConfirmDialog
         visible={booting !== null}
         title={t("companies.admin.manage.attached.bootConfirm", {
-          name: booting ? memberDisplayName(booting) : "",
+          name: booting ? memberDisplayName(booting, t) : "",
         })}
         confirmLabel={t("companies.admin.manage.attached.boot")}
         cancelLabel={t("common.cancel")}

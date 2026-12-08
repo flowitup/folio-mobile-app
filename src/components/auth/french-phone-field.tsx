@@ -29,10 +29,12 @@ export function FrenchPhoneField({
         <Text className="font-sans-semibold text-[15px] text-ink">FR</Text>
         <Text className="font-mono text-[14px] text-muted">+33</Text>
       </View>
-      <View className={`${FIELD} flex-1`}>
+      {/* min-w-0: a browser input keeps its default width in a flex row and ran past the
+          right edge at 360 px (J1-022). */}
+      <View className={`${FIELD} min-w-0 flex-1`}>
         <TextInput
           testID={testID}
-          className="flex-1 font-mono text-[18px] text-ink"
+          className="min-w-0 flex-1 font-mono text-[18px] text-ink"
           autoComplete="tel"
           keyboardType="phone-pad"
           textContentType="telephoneNumber"

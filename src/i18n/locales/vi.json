@@ -19,6 +19,7 @@
     "edit": "Sửa",
     "back": "Quay lại",
     "remove": "Gỡ",
+    "clearDate": "Xóa ngày",
     "email": "Email",
     "change": "Đổi",
     "requestFailed": "Yêu cầu không xử lý được. Vui lòng thử lại.",
@@ -96,6 +97,12 @@
     "body": "Phiên bản Folio này không còn được hỗ trợ. Hãy cập nhật lên bản mới nhất để tiếp tục sử dụng.",
     "action": "Cập nhật Folio",
     "hint": "Phiên bản của bạn: {{version}}. Đã cập nhật rồi? Hãy mở lại ứng dụng."
+  },
+  "notFound": {
+    "title": "Không tìm thấy trang",
+    "body": "Trang này không tồn tại, đã bị xóa hoặc bạn không có quyền truy cập.",
+    "back": "Về Tổng quan",
+    "project": "Không mở được công trình này."
   },
   "home": {
     "noProjectAdmin": "Tạo công trình đầu tiên để theo dõi ngân sách, chi phí, công nhân và lịch làm việc.",
@@ -415,6 +422,9 @@
       "refundableByCompany": "Chờ hoàn · công ty",
       "refundableByBank": "Chờ hoàn · ngân hàng",
       "vsMonth": "{{delta}} so với {{month}}",
+      "noSpendInMonth": "Chưa có khoản chi tháng {{monthNumber}}",
+      "noSpendShort": "chưa có khoản chi",
+      "noComparison": "không có số để so sánh",
       "byType": "Chi phí theo loại",
       "netOfReturns": "đã trừ hoàn trả",
       "paidByCompany": "công ty",
@@ -599,11 +609,12 @@
       "workers": "Nhân công",
       "payments": "Thanh toán"
     },
-    "headerSub_one": "{{count}} thợ đang làm · {{month}}",
-    "headerSub_other": "{{count}} thợ đang làm · {{month}}",
+    "headerSub_one": "Cả công ty: {{count}} thợ đang hoạt động",
+    "headerSub_other": "Cả công ty: {{count}} thợ đang hoạt động",
     "kpi": {
       "cost": "Chi phí",
-      "unpaid": "Chưa trả"
+      "unpaid": "Chưa trả",
+      "unpaidMonth": "Chưa trả · tháng {{month}}"
     },
     "holidays": {
       "publicHoliday": "ngày lễ",
@@ -678,6 +689,50 @@
       "labor": "Công nhân, chấm công và lương của công trình này chỉ quản lý và quản trị viên mới xem được. Để xem ngày công của bạn, hãy nhờ quản lý liên kết tài khoản với hồ sơ công nhân của bạn.",
       "expenses": "Chi phí và thanh toán của công trình này chỉ quản lý và quản trị viên mới xem được.",
       "salaries": "Lương của công trình này chỉ quản lý và quản trị viên mới xem được. Để xem lương của bạn, hãy nhờ quản lý liên kết tài khoản với hồ sơ công nhân của bạn."
+    },
+    "closure": {
+      "closeButton": "Chốt {{month}}",
+      "closeTitle": "Chốt {{month}}?",
+      "closeIntro": "Chốt không khóa dữ liệu: vẫn sửa được, nhưng mỗi lần sửa sẽ hiện cảnh báo và được ghi lại ai sửa, lúc nào.",
+      "checkPending_one": "Ngày công chờ duyệt: {{count}}",
+      "checkPending_other": "Ngày công chờ duyệt: {{count}}",
+      "checkUnassigned_one": "Thanh toán lương chưa gán thợ hoặc tháng: {{count}}",
+      "checkUnassigned_other": "Thanh toán lương chưa gán thợ hoặc tháng: {{count}}",
+      "checkOwed": "Còn nợ thợ: {{amount}}",
+      "checkAllClear": "Không còn ngày chờ duyệt, thanh toán chưa gán hay khoản nợ thợ nào.",
+      "checkWarning": "Vẫn chốt được, nhưng nên xử lý các mục trên trước.",
+      "closeConfirm": "Chốt tháng",
+      "closedToast": "Đã chốt {{month}}",
+      "closedBadge": "Đã chốt {{month}}",
+      "closedBy": "bởi {{name}}, ngày {{date}}",
+      "reopen": "Mở lại",
+      "reopenTitle": "Mở lại {{month}}?",
+      "reopenMessage": "Tháng sẽ không còn được đánh dấu đã chốt, và danh sách sửa sau khi chốt sẽ bị xóa.",
+      "reopenedToast": "Đã mở lại {{month}}",
+      "editedAfterClose_one": "Đã sửa sau khi chốt: {{count}} lần, gần nhất bởi {{name}} lúc {{time}}",
+      "editedAfterClose_other": "Đã sửa sau khi chốt: {{count}} lần, gần nhất bởi {{name}} lúc {{time}}",
+      "showEdits": "Xem chi tiết",
+      "hideEdits": "Ẩn chi tiết",
+      "unknownUser": "không rõ",
+      "writeTitle": "{{months}} đã chốt. Vẫn lưu?",
+      "writeMessage": "Thay đổi vẫn được lưu, nhưng sẽ được ghi lại (ai sửa, lúc nào) và hiện trong phần Tổng hợp của tháng.",
+      "writeConfirm": "Vẫn lưu",
+      "kinds": {
+        "entry_created": "Thêm ngày công",
+        "entry_updated": "Sửa ngày công",
+        "entry_deleted": "Xóa ngày công",
+        "entry_self_logged": "Thợ tự chấm công",
+        "entry_self_edited": "Thợ sửa ngày công",
+        "entry_validated": "Duyệt ngày công",
+        "entry_rejected": "Từ chối ngày công",
+        "change_approved": "Duyệt yêu cầu sửa",
+        "payment_created": "Ghi thanh toán",
+        "payment_updated": "Sửa thanh toán",
+        "payment_deleted": "Xóa thanh toán",
+        "rate_changed": "Đổi lương ngày",
+        "rate_change_deleted": "Xóa mức lương",
+        "other": "Thay đổi"
+      }
     }
   },
   "documents": {
@@ -1800,10 +1855,10 @@
       "title": "Giải ngân tín dụng ngân hàng",
       "overDrawn": "Vượt quá",
       "drawsMeta": "{{count}} lần giải ngân · {first} → {last}",
-      "headlineMeta": "còn lại trên {{credit}} tín dụng · đã giải ngân {{pct}}",
+      "headlineMeta": "chưa giải ngân trên {{credit}} tín dụng ngân hàng · đã giải ngân {{pct}}",
       "segmentHint": "Mỗi đoạn một lần giải ngân · đã rút {{amount}}",
       "creditLabel": "Tín dụng {{amount}}",
-      "leftLabel": "còn {{amount}}",
+      "leftLabel": "chưa giải ngân {{amount}}",
       "largestDraw": "Giải ngân lớn nhất",
       "lastDraw": "Giải ngân gần nhất",
       "noCredit": "Chưa ghi nhận tín dụng ngân hàng",
@@ -1837,7 +1892,7 @@
       "monthTotal": "Tổng {{month}}",
       "thisWeek": "Tuần này · {{count}} việc",
       "budgetCredit": "Ngân sách / tín dụng",
-      "bankRemaining": "Tín dụng NH còn lại",
+      "bankRemaining": "Chưa giải ngân",
       "pendingCompany": "Chờ công ty hoàn ({{count}})",
       "spentOfCredit": "Đã chi {{spent}} trên {{total}} ngân sách",
       "spentOfReleased": "Đã chi {{spent}} trên {{total}} đã giải ngân",
@@ -1845,7 +1900,8 @@
       "addInvoice": "Chi phí",
       "addRelease": "Giải ngân",
       "payLabor": "Trả lương",
-      "unpaid": "Chưa trả",
+      "unpaid": "Lương chưa trả",
+      "unpaidPeriod": "Tất cả các tháng",
       "payNow": "Trả ngay",
       "awaitingRefund": "Chờ hoàn",
       "refundItems_one": "{{count}} khoản · công ty",
@@ -1918,6 +1974,8 @@
   },
   "shell": {
     "switchProject": "Đổi công trình",
+    "account": "Tài khoản",
+    "accountOf": "Tài khoản: {{name}}",
     "projectsCount": "Công trình · {{count}}",
     "newProject": "+ Công trình mới",
     "membersCount_one": "{{count}} thành viên",
@@ -2185,5 +2243,84 @@
   "imageViewer": {
     "title": "Hình ảnh",
     "loadError": "Không thể hiển thị hình ảnh này."
+  },
+  "homeNeedsAction": {
+    "companyRefund": "Chờ công ty hoàn",
+    "bankRefund": "Chờ ngân hàng hoàn",
+    "bankRefundItems_one": "{{count}} khoản",
+    "bankRefundItems_other": "{{count}} khoản"
+  },
+  "shellSheets": {
+    "media": "Ảnh & tài liệu",
+    "refunds": "Hoàn tiền",
+    "refundsSub": "Công ty hoàn · ngân hàng hoàn",
+    "projectSettings": "Cài đặt công trình",
+    "appSettings": "Cài đặt ứng dụng",
+    "signOutTitle": "Đăng xuất?",
+    "signOutBody": "Bạn sẽ cần đăng nhập lại để dùng app.",
+    "projectNotFound": "Không tìm thấy công trình",
+    "noProjectMatch": "Không có công trình nào khớp với “{{q}}”.",
+    "prevMonth": "Tháng trước",
+    "nextMonth": "Tháng sau",
+    "choose": "Chọn"
+  },
+  "bankRefundClient": {
+    "label": "Ngân hàng đã hoàn cho khách",
+    "help": "Khi đánh dấu, khoản này được trừ vào “Chưa giải ngân”.",
+    "tickedBy": "Đã đánh dấu bởi {{name}} · {{date}}",
+    "tickedOn": "Đã đánh dấu · {{date}}",
+    "tickedToast": "Đã đánh dấu: ngân hàng đã hoàn cho khách.",
+    "untickedToast": "Đã bỏ đánh dấu.",
+    "saveError": "Chưa lưu được."
+  },
+  "owedWorkers": {
+    "totalLine_one": "Còn phải trả · {{amount}} · {{count}} thợ",
+    "totalLine_other": "Còn phải trả · {{amount}} · {{count}} thợ",
+    "monthsUnpaid_one": "{{count}} tháng chưa trả",
+    "monthsUnpaid_other": "{{count}} tháng chưa trả",
+    "settledRow_one": "Đã trả đủ · {{count}} thợ",
+    "settledRow_other": "Đã trả đủ · {{count}} thợ",
+    "empty": "Không còn thợ nào chưa trả ở công trình này.",
+    "loadError": "Không tải được danh sách lương."
+  },
+  "laborLogSheet": {
+    "search_one": "Tìm trong {{count}} thợ",
+    "search_other": "Tìm trong {{count}} thợ",
+    "noMatch": "Không có thợ nào khớp với “{{q}}”.",
+    "groupRecent_one": "Ở công trình này · 7 ngày qua · {{count}} thợ",
+    "groupRecent_other": "Ở công trình này · 7 ngày qua · {{count}} thợ",
+    "groupOthers_one": "Thợ khác của công ty · {{count}}",
+    "groupOthers_other": "Thợ khác của công ty · {{count}}",
+    "selected_one": "Đã chọn {{count}}",
+    "selected_other": "Đã chọn {{count}}",
+    "extraHours_one": "+{{count}} h",
+    "extraHours_other": "+{{count}} h"
+  },
+  "notBankMoney": {
+    "label": "Không phải tiền NH",
+    "help": "Khi đánh dấu, khoản này không trừ vào “Chưa giải ngân”. Quỹ không đổi.",
+    "flaggedBy": "Đã đánh dấu bởi {{name}} · {{date}}",
+    "flaggedOn": "Đã đánh dấu · {{date}}",
+    "flaggedToast": "Đã đánh dấu: không phải tiền NH.",
+    "unflaggedToast": "Đã bỏ đánh dấu.",
+    "saveError": "Chưa lưu được.",
+    "stamp": "Không phải tiền NH",
+    "breakdown_one": "Không phải tiền NH: {{amount}} · {{count}} khoản",
+    "breakdown_other": "Không phải tiền NH: {{amount}} · {{count}} khoản"
+  },
+  "payMonth": {
+    "button": "Trả cả tháng {{month}}",
+    "nothingOwed": "Tháng {{month}} đã trả đủ.",
+    "title": "Trả cả tháng {{month}}/{{year}} · {{site}}",
+    "totalLine_one": "{{count}} thợ · {{amount}}",
+    "totalLine_other": "{{count}} thợ · {{amount}}",
+    "submit_one": "Trả {{count}} thợ · {{amount}}",
+    "submit_other": "Trả {{count}} thợ · {{amount}}",
+    "date": "Ngày trả",
+    "doneToast_one": "Đã ghi {{count}} khoản trả lương tháng {{month}} · {{amount}}",
+    "doneToast_other": "Đã ghi {{count}} khoản trả lương tháng {{month}} · {{amount}}",
+    "failed": "Chưa trả được. Không khoản nào được ghi.",
+    "failedUnsure": "Chưa trả được.",
+    "stale": "Số liệu vừa thay đổi. Hãy xem lại."
   }
 }

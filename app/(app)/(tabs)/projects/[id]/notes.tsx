@@ -36,14 +36,62 @@ import { TEXT_LIMITS } from "@/lib/format/text-limits";
 import { searchIncludes } from "@/lib/utils/fold-for-search";
 import { refreshKeys, usePullToRefresh } from "@/lib/query/use-pull-to-refresh";
 
+type NoteDraft = { title: string; description: string; category: NoteCategory };
+
+const EMPTY_DRAFT: NoteDraft = {
+  title: "",
+  description: "",
+  category: "general",
+};
+/** Stands for the "new note" form next to the ids of the notes opened to edit. */
+const NEW_NOTE = "new";
+
+/**
+ * Touch area of the "＋" button (L0-25). On the phone it is drawn 35 pt tall (`h-10`, 1rem = 14
+ * pt) and about 34 pt wide, centred in the 42 pt row of the search field: 4.5 pt above and below
+ * make 44 pt, 7 pt on each side at least 48 pt. Left stops at the search field (`gap-2`, 7 pt).
+ * The row carries the slop that reaches past its own edges (1 pt above and below, 7 pt right,
+ * inside the screen's `p-4`) so it does not cut the button's area. Nothing is drawn differently.
+ */
+const NOTES_CREATE_HIT_SLOP = {
+  top: 4.5,
+  bottom: 4.5,
+  left: 7,
+  right: 7,
+} as const;
+const NOTES_TOOLBAR_HIT_SLOP = { top: 1, bottom: 1, right: 7 } as const;
+
+function noteDraft(note: Note): NoteDraft {
+  return {
+    title: note.title,
+    description: note.description ?? "",
+    category: note.category,
+  };
+}
+
+function sameDraft(a: NoteDraft, b: NoteDraft): boolean {
+  return (
+    a.title === b.title &&
+    a.description === b.description &&
+    a.category === b.category
+  );
+}
+
 /**
  * Project journal: category chips + search, date-grouped cards, open/done toggle,
  * create/edit/delete. Reading is open to every member; writing needs `project:update`, so the
  * create button, the card actions and the form sheet are hidden without it.
+ *
+ * Keyed by the project id: the drafts, the open form and the filters belong to one project, so
+ * another id starts the screen over instead of carrying a draft (or its save) across projects.
  */
 export default function ProjectNotesSection() {
-  const { t } = useTranslation();
   const { id } = useLocalSearchParams<{ id: string }>();
+  return <ProjectNotes key={id} id={id} />;
+}
+
+function ProjectNotes({ id }: { id: string }) {
+  const { t } = useTranslation();
   const canWrite = useProjectCan(id, "project:update");
   const notes = useNotes(id);
   const create = useCreateNote(id);
@@ -61,6 +109,13 @@ export default function ProjectNotesSection() {
   const [draftCategory, setDraftCategory] = useState<NoteCategory>("general");
   const [titleError, setTitleError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<Note | null>(null);
+  // A swipe or a tap outside closes the sheet without saving, so what was typed outlives it:
+  // the "new note" draft for as long as this screen is mounted, a note's unsaved changes
+  // until another note is opened to edit. A saved form starts over at its next open (not at
+  // once, so the sheet does not empty while it slides away).
+  const newDraft = useRef<NoteDraft>(EMPTY_DRAFT);
+  const editDraft = useRef<{ id: string; draft: NoteDraft } | null>(null);
+  const savedForms = useRef(new Set<string>());
 
   const sections = useMemo(() => {
     // Accent- and case-insensitive: "eloise" finds "Éloïse", "quyet dinh" finds "Quyết định".
@@ -78,10 +133,28 @@ export default function ProjectNotesSection() {
   }, [notes.data, category, search]);
 
   function openForm(note: Note | null) {
+    // Keep what the form holds (a note only if it was changed), minus what was saved since.
+    const typed = { title, description, category: draftCategory };
+    if (editing === null) newDraft.current = typed;
+    else
+      editDraft.current = sameDraft(typed, noteDraft(editing))
+        ? null
+        : { id: editing.id, draft: typed };
+    const saved = savedForms.current;
+    savedForms.current = new Set();
+    if (saved.has(NEW_NOTE)) newDraft.current = EMPTY_DRAFT;
+    if (editDraft.current && saved.has(editDraft.current.id))
+      editDraft.current = null;
+    const draft =
+      note === null
+        ? newDraft.current
+        : editDraft.current?.id === note.id
+          ? editDraft.current.draft
+          : noteDraft(note);
     setEditing(note);
-    setTitle(note?.title ?? "");
-    setDescription(note?.description ?? "");
-    setDraftCategory(note?.category ?? "general");
+    setTitle(draft.title);
+    setDescription(draft.description);
+    setDraftCategory(draft.category);
     setTitleError(null);
     sheet.current?.present();
   }
@@ -94,7 +167,13 @@ export default function ProjectNotesSection() {
       description: description.trim() || null,
       category: draftCategory,
     };
-    const done = { onSuccess: () => sheet.current?.dismiss() };
+    const form = editing?.id ?? NEW_NOTE;
+    const done = {
+      onSuccess: () => {
+        savedForms.current.add(form);
+        sheet.current?.dismiss();
+      },
+    };
     if (editing) update.mutate({ noteId: editing.id, ...body }, done);
     else create.mutate(body, done);
   }
@@ -137,7 +216,11 @@ export default function ProjectNotesSection() {
         refreshControl={pullToRefresh}
         contentContainerClassName="p-4 pb-12"
       >
-        <View className="mb-3 flex-row items-center gap-2">
+        <View
+          testID="notes-toolbar"
+          className="mb-3 flex-row items-center gap-2"
+          hitSlop={canWrite ? NOTES_TOOLBAR_HIT_SLOP : undefined}
+        >
           <SearchInput
             testID="notes-search"
             className="flex-1"
@@ -150,6 +233,7 @@ export default function ProjectNotesSection() {
               testID="notes-create"
               label="＋"
               size="sm"
+              hitSlop={NOTES_CREATE_HIT_SLOP}
               onPress={() => openForm(null)}
             />
           ) : null}

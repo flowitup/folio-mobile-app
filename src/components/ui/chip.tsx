@@ -1,4 +1,7 @@
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
+
+import { BUTTON_MIN_HEIGHT } from "@/components/ui/button";
 
 /**
  * 2a filter chips: 34px pills, 1px line-2 when idle, ink fill + on-ink text when active.
@@ -48,7 +51,20 @@ export function ChipRow<T extends string>({
   );
 }
 
-/** 2a segmented control: paper-2 track r12 p3, card thumb r10 with a 1px shadow. */
+/** The track's padding around the segments, and a segment's side padding, in points. */
+const TRACK_PAD = 3;
+const SEGMENT_PAD_X = 4;
+
+/**
+ * 2a segmented control: paper-2 track r12 p3, card thumb r10 with a 1px shadow.
+ * J2-004: every segment is drawn at least the platform's touch minimum (44 pt iOS, 48 dp
+ * Android and the web build), as a minimum and never a fixed height.
+ * J2-032 / J2-033: a label is never cut and never broken inside a word: it stays on one line.
+ * The segments share the track equally while every label fits its share (as drawn); otherwise
+ * each keeps its label's width and the rest of the track is shared out, and when even that does
+ * not fit (font 150 %, a long French word) the row scrolls sideways, the selected segment
+ * brought into view.
+ */
 export function Segmented<T extends string>({
   options,
   value,
@@ -60,34 +76,99 @@ export function Segmented<T extends string>({
   value: T;
   onChange: (value: T) => void;
   testID?: string;
-  /** md = 36px items / r12 track (labor); sm = 32px items / r9 track (billing). */
+  /** md = r12 track (labor); sm = r9 track (billing). Both at least the touch minimum. */
   size?: "md" | "sm";
 }) {
   const track = size === "md" ? "rounded-xl" : "rounded-[9px]";
-  const thumb = size === "md" ? "h-9 rounded-[10px]" : "h-8 rounded-[7px]";
+  const thumb = size === "md" ? "rounded-[10px]" : "rounded-[7px]";
+  const scroll = useRef<ScrollView>(null);
+  const layouts = useRef(new Map<string, { x: number; width: number }>());
+  const offset = useRef(0);
+  const [trackWidth, setTrackWidth] = useState(0);
+  const [labelWidths, setLabelWidths] = useState<Record<string, number>>({});
+  // Each segment's equal share of the track; 0 until the track is laid out.
+  const share =
+    trackWidth > 0
+      ? Math.floor((trackWidth - 2 * TRACK_PAD) / Math.max(1, options.length))
+      : 0;
+  const equal = options.every(
+    (option) => (labelWidths[option.value] ?? 0) + 2 * SEGMENT_PAD_X <= share,
+  );
+
+  const reveal = useCallback(() => {
+    const item = layouts.current.get(value);
+    if (!item || trackWidth <= 0) return;
+    const left = item.x - TRACK_PAD;
+    const right = item.x + item.width + TRACK_PAD;
+    if (left < offset.current)
+      scroll.current?.scrollTo({ x: Math.max(0, left), animated: true });
+    else if (right > offset.current + trackWidth)
+      scroll.current?.scrollTo({ x: right - trackWidth, animated: true });
+  }, [value, trackWidth]);
+  useEffect(() => reveal(), [reveal]);
+
   return (
-    <View className={`flex-row bg-paper-2 p-[3px] ${track}`} testID={testID}>
-      {options.map((option) => {
-        const active = option.value === value;
-        return (
-          <Pressable
-            key={option.value}
-            testID={testID ? `${testID}-${option.value}` : undefined}
-            onPress={() => onChange(option.value)}
-            accessibilityState={{ selected: active }}
-            className={`flex-1 items-center justify-center ${thumb} ${active ? "bg-card" : ""}`}
-            style={
-              active ? { boxShadow: "0 1px 2px rgba(26,26,26,0.08)" } : null
-            }
-          >
-            <Text
-              className={`font-sans-medium text-[13px] ${active ? "text-ink" : "text-muted"}`}
+    <View
+      className={`overflow-hidden bg-paper-2 ${track}`}
+      testID={testID}
+      onLayout={(event) => setTrackWidth(event.nativeEvent.layout.width)}
+    >
+      <ScrollView
+        ref={scroll}
+        horizontal
+        testID={testID ? `${testID}-scroll` : undefined}
+        showsHorizontalScrollIndicator={false}
+        // No bounce or glow while everything fits; a tap selects even with the keyboard up.
+        alwaysBounceHorizontal={false}
+        overScrollMode="never"
+        keyboardShouldPersistTaps="handled"
+        scrollEventThrottle={16}
+        onScroll={(event) => {
+          offset.current = event.nativeEvent.contentOffset.x;
+        }}
+        contentContainerStyle={{ flexGrow: 1, padding: TRACK_PAD }}
+      >
+        {options.map((option) => {
+          const active = option.value === value;
+          return (
+            <Pressable
+              key={option.value}
+              testID={testID ? `${testID}-${option.value}` : undefined}
+              onPress={() => onChange(option.value)}
+              onLayout={(event) => {
+                layouts.current.set(option.value, event.nativeEvent.layout);
+                if (active) reveal();
+              }}
+              accessibilityState={{ selected: active }}
+              className={`items-center justify-center ${thumb} ${active ? "bg-card" : ""}`}
+              style={[
+                {
+                  minHeight: BUTTON_MIN_HEIGHT.sm,
+                  minWidth: equal ? share : 0,
+                  paddingHorizontal: SEGMENT_PAD_X,
+                  flexGrow: 1,
+                },
+                active ? { boxShadow: "0 1px 2px rgba(26,26,26,0.08)" } : null,
+              ]}
             >
-              {option.label}
-            </Text>
-          </Pressable>
-        );
-      })}
+              <Text
+                numberOfLines={1}
+                onLayout={(event) => {
+                  const width = event.nativeEvent.layout.width;
+                  setLabelWidths((current) =>
+                    current[option.value] === width
+                      ? current
+                      : { ...current, [option.value]: width },
+                  );
+                }}
+                className={`font-sans-medium text-[13px] ${active ? "text-ink" : "text-muted"}`}
+              >
+                {option.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
     </View>
   );
 }

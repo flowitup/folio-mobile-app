@@ -45,6 +45,7 @@ import { toIsoDate } from "@/lib/format/date";
 import { MAX_BUSINESS_DATE } from "@/lib/format/date-bounds";
 import { apiErrorMessage } from "@/lib/query/api-error-message";
 import { refreshKeys, usePullToRefresh } from "@/lib/query/use-pull-to-refresh";
+import { backOr } from "@/lib/navigation/back-or";
 
 /** Document detail: status transitions, PDF / XLSX share, duplicate, convert, delete, and the edit form. */
 export default function BillingDocumentScreen() {
@@ -149,6 +150,8 @@ export default function BillingDocumentScreen() {
         refreshControl={pullToRefresh}
         contentContainerClassName="p-4 pb-12"
         keyboardShouldPersistTaps="handled"
+        // iOS: room for the keyboard, so the last fields and the submit button scroll above it.
+        automaticallyAdjustKeyboardInsets
       >
         <Card className="mb-3">
           <View className="flex-row items-center justify-between">
@@ -422,7 +425,7 @@ export default function BillingDocumentScreen() {
             {
               onSuccess: () => {
                 setDeleting(false);
-                router.back();
+                backOr(router, "/billing");
               },
               onError: () => setDeleting(false),
             },

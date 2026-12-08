@@ -373,7 +373,10 @@ export default function AcceptInviteScreen() {
                   disabled={!canCreate}
                   onPress={() => void create()}
                 />
-                <View className="mt-4 flex-row items-center justify-between">
+                <View
+                  testID="invite-code-actions"
+                  className="mt-4 flex-row flex-wrap items-center justify-between gap-x-3 gap-y-1"
+                >
                   <Pressable
                     testID="invite-resend"
                     accessibilityRole="button"

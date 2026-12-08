@@ -105,9 +105,9 @@ describe("overview chart links", () => {
     expect(openTask).toHaveBeenCalledWith(expect.objectContaining({ id: "t1" }));
   });
 
-  it("writes bar values in a few characters", async () => {
-    expect(compactAmount(850)).toBe("850");
-    expect(compactAmount(1200)).toMatch(/^1,2\s?k$/);
-    expect(compactAmount(15000)).toMatch(/^15\s?k$/);
+  it("writes bar values in a few characters, the chart form of the case table", async () => {
+    expect(compactAmount(850)).toBe("850\u00a0€");
+    expect(compactAmount(1200)).toBe("1,2\u00a0k€");
+    expect(compactAmount(15000)).toBe("15,0\u00a0k€");
   });
 });

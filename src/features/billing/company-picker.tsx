@@ -57,7 +57,10 @@ export function CompanyPicker({ kind, value, onChange, error }: Props) {
   if (companies.isPending) return null;
   if (list.length === 0)
     return (
-      <Text testID="company-picker-empty" className="mb-4 text-sm text-warning">
+      <Text
+        testID="company-picker-empty"
+        className="mb-4 text-sm text-warning-ink"
+      >
         {t(
           companies.data?.length
             ? "billing.form.noAdminCompanies"

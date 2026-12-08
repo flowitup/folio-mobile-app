@@ -10,7 +10,8 @@ import type { components } from "@/api/generated/schema";
 // Shapes mirror projects/routes.py (members) and invitations/schemas.py; not in the spec yet.
 export type ProjectMember = {
   user_id: string;
-  email: string;
+  /** Null for a worker of the site reading anyone else's row (D1); the own row keeps it. */
+  email: string | null;
   display_name: string | null;
   /** Current sign-in number; a phone-only account's e-mail keeps the one it signed up with. */
   phone?: string | null;

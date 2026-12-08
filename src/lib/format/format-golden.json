@@ -1,0 +1,126 @@
+{
+  "name": "format-golden",
+  "version": 1,
+  "about": [
+    "C6 = A: one French format in every UI language (vi, fr, en). Rules: design-proposal-v2 section 5, L1-3 case table; po.md section 5; plan.md section 4.4.",
+    "Keep identical bytes in folio-front-end (src/lib/utils/format-golden.json) and folio-mobile-app (src/lib/format/format-golden.json). Tests compare exact characters.",
+    "Characters: U+202F between groups of three digits; ',' before decimals; U+00A0 before '€', '%' and 'k€'; U+2212 for minus; U+2014 when there is nothing to show (null, NaN).",
+    "Rounding: half away from zero on the number as written (1.005 gives 1,01), once, on the stored value. A value that rounds to zero has no sign.",
+    "Every kind except nearDay takes no language: run them under vi, fr and en and expect the same string. nearDay names the weekday in the 'lang' given.",
+    "'in' is a number, a decimal string as the API sends it, or null; dates are 'YYYY-MM-DD'; dateInMonth takes [date, 'YYYY-MM']."
+  ],
+  "cases": {
+    "money": [
+      { "in": 0, "out": "0,00\u00a0€", "why": "zero" },
+      { "in": 0.5, "out": "0,50\u00a0€", "why": "always two decimals" },
+      { "in": 12, "out": "12,00\u00a0€" },
+      { "in": 100, "out": "100,00\u00a0€", "why": "three digits, no group" },
+      { "in": 1000, "out": "1\u202f000,00\u00a0€", "why": "four digits are grouped" },
+      { "in": 1234.5, "out": "1\u202f234,50\u00a0€" },
+      { "in": 1234.56, "out": "1\u202f234,56\u00a0€", "why": "English UI: same form" },
+      { "in": 90775.7, "out": "90\u202f775,70\u00a0€", "why": "case table: amount" },
+      { "in": -3684.6, "out": "\u22123\u202f684,60\u00a0€", "why": "case table: negative, U+2212" },
+      { "in": 1061000, "out": "1\u202f061\u202f000,00\u00a0€" },
+      { "in": 1250000, "out": "1\u202f250\u202f000,00\u00a0€", "why": "one million or more: full figure, never M€" },
+      { "in": null, "out": "\u2014", "why": "nothing to show" },
+      { "in": -0.004, "out": "0,00\u00a0€", "why": "case table: zero that rounds from a negative has no sign" },
+      { "in": 90275.7, "out": "90\u202f275,70\u00a0€", "why": "po.md acceptance, Vitry" },
+      { "in": 90438.32, "out": "90\u202f438,32\u00a0€", "why": "po.md acceptance, Vitry (T-01)" },
+      { "in": 93061.68, "out": "93\u202f061,68\u00a0€", "why": "J3-018: not 93 062 €" },
+      { "in": 4815.6, "out": "4\u202f815,60\u00a0€", "why": "po.md acceptance, Vitry" },
+      { "in": 1584.6, "out": "1\u202f584,60\u00a0€", "why": "po.md acceptance, Vitry" },
+      { "in": 50740.28, "out": "50\u202f740,28\u00a0€", "why": "Android R4: not 50740,28 €" },
+      { "in": 1977.48, "out": "1\u202f977,48\u00a0€", "why": "J3-037" },
+      { "in": 1.005, "out": "1,01\u00a0€", "why": "half away from zero on the number as written" },
+      { "in": 2.675, "out": "2,68\u00a0€" },
+      { "in": -2.675, "out": "\u22122,68\u00a0€" },
+      { "in": 199.995, "out": "200,00\u00a0€" },
+      { "in": 999.995, "out": "1\u202f000,00\u00a0€", "why": "rounding carries into a new group" },
+      { "in": "90775.70", "out": "90\u202f775,70\u00a0€", "why": "decimal string from the API" },
+      { "in": "-0.001", "out": "0,00\u00a0€" }
+    ],
+    "moneySplit": [
+      { "in": 90775.7, "out": ["90\u202f775", ",70\u00a0€"], "why": "hero figure: decimals drawn smaller" },
+      { "in": -3684.6, "out": ["\u22123\u202f684", ",60\u00a0€"] },
+      { "in": 0, "out": ["0", ",00\u00a0€"] },
+      { "in": null, "out": ["\u2014", ""] }
+    ],
+    "moneyCompact": [
+      { "in": 35049, "out": "35,0\u00a0k€", "why": "case table: compact, only inside charts" },
+      { "in": 35000, "out": "35,0\u00a0k€" },
+      { "in": 1250, "out": "1,3\u00a0k€" },
+      { "in": 999.6, "out": "1,0\u00a0k€", "why": "rounds into the thousands" },
+      { "in": 850, "out": "850\u00a0€", "why": "below a thousand: whole euros" },
+      { "in": 0, "out": "0\u00a0€" },
+      { "in": -3684.6, "out": "\u22123,7\u00a0k€" },
+      { "in": 1250000, "out": "1\u202f250,0\u00a0k€", "why": "never M€; J3-019: never 'N €'" },
+      { "in": null, "out": "\u2014" }
+    ],
+    "unitPrice": [
+      { "in": 12.3456, "out": "12,3456\u00a0€", "why": "exempt: unit prices keep up to 6 decimals" },
+      { "in": 15.015, "out": "15,015\u00a0€" },
+      { "in": 200, "out": "200,00\u00a0€" },
+      { "in": 1234.565, "out": "1\u202f234,565\u00a0€" },
+      { "in": 1.23456789, "out": "1,234568\u00a0€" },
+      { "in": null, "out": "\u2014" }
+    ],
+    "percent": [
+      { "in": 51, "out": "51\u00a0%", "why": "case table: percent" },
+      { "in": 0, "out": "0\u00a0%" },
+      { "in": 100, "out": "100\u00a0%" },
+      { "in": 50.5, "out": "51\u00a0%" },
+      { "in": 1250, "out": "1\u202f250\u00a0%" },
+      { "in": null, "out": "\u2014" }
+    ],
+    "percentChange": [
+      { "in": 752, "out": "+752\u00a0%", "why": "case table: change against a base, rise" },
+      { "in": -56, "out": "\u221256\u00a0%", "why": "case table: change against a base, fall" },
+      { "in": 0, "out": "0\u00a0%" },
+      { "in": -0.4, "out": "0\u00a0%", "why": "rounds to zero: no sign" },
+      { "in": null, "out": "\u2014", "why": "case table: nothing to compare" }
+    ],
+    "share": [
+      { "in": 47, "out": "47\u00a0%", "why": "meter legend: Quỹ công ty 47 %" },
+      { "in": 0.37, "out": "0,4\u00a0%", "why": "one decimal below 1 %, never a false 0 %" },
+      { "in": 2.8, "out": "3\u00a0%" },
+      { "in": 0, "out": "0\u00a0%" }
+    ],
+    "rate": [
+      { "in": 5.5, "out": "5,5\u00a0%", "why": "exempt: rates as entered" },
+      { "in": 20, "out": "20\u00a0%" },
+      { "in": 2.1, "out": "2,1\u00a0%" }
+    ],
+    "count": [
+      { "in": 1039.5, "out": "1\u202f039,5", "why": "case table: counts, same grouping (1 039,5 công)" },
+      { "in": 3265.5, "out": "3\u202f265,5" },
+      { "in": 5, "out": "5" },
+      { "in": 5.25, "out": "5,25" },
+      { "in": 0, "out": "0" },
+      { "in": null, "out": "\u2014" }
+    ],
+    "quantity": [
+      { "in": 2.5, "out": "2,5", "why": "exempt: quantities keep up to 3 decimals" },
+      { "in": 2.375, "out": "2,375" },
+      { "in": 12, "out": "12" },
+      { "in": 1234.5678, "out": "1\u202f234,568" }
+    ],
+    "date": [
+      { "in": "2026-12-07", "out": "07/12/2026", "why": "case table: date in a table" },
+      { "in": "2026-01-05", "out": "05/01/2026" },
+      { "in": null, "out": "\u2014" }
+    ],
+    "dayMonth": [
+      { "in": "2026-12-04", "out": "04/12", "why": "case table: date under its month header" }
+    ],
+    "dateInMonth": [
+      { "in": ["2026-12-04", "2026-12"], "out": "04/12", "why": "inside the month: dd/MM" },
+      { "in": ["2026-11-28", "2026-12"], "out": "28/11/2026", "why": "outside the month: full date (the row adds its period tag)" }
+    ],
+    "nearDay": [
+      { "in": "2026-12-08", "lang": "vi", "out": "Thứ Ba 8/12", "why": "case table: today and near days" },
+      { "in": "2026-12-07", "lang": "vi", "out": "Thứ Hai 7/12", "why": "po.md: Giống Thứ Hai 7/12" },
+      { "in": "2026-12-08", "lang": "fr", "out": "Mardi 8/12" },
+      { "in": "2026-12-08", "lang": "en", "out": "Tuesday 8/12" }
+    ]
+  }
+}

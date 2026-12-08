@@ -13,6 +13,7 @@ import { useAuth } from "@/auth/auth-context";
 import { useChatFabReserve } from "@/components/shell/chat-fab";
 import { ProjectTopBar } from "@/components/shell/project-top-bar";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { EdgeFadeScrollView } from "@/components/ui/edge-fade-scroll-view";
 import { Icon } from "@/components/ui/icon";
 import { Card, EmptyState, ErrorState } from "@/components/ui/primitives";
 import { showToast } from "@/components/ui/toast";
@@ -32,7 +33,7 @@ import {
   useUpdateTask,
 } from "@/features/tasks/tasks-api";
 import type { Task, TaskStatus } from "@/features/tasks/tasks-api";
-import { userDisplayName } from "@/lib/auth/user-display-name";
+import { memberDisplayName } from "@/lib/companies/member-display";
 import { toIsoDate } from "@/lib/format/date";
 import { useRefetchOnFocus } from "@/lib/query/use-refetch-on-focus";
 import { useTokens } from "@/theme/tokens";
@@ -40,10 +41,21 @@ import { refreshKeys, usePullToRefresh } from "@/lib/query/use-pull-to-refresh";
 
 const PRIORITY_CLASS = {
   urgent: "text-negative",
-  high: "text-warning",
+  high: "text-warning-ink",
   medium: "text-muted",
   low: "text-muted",
 } as const;
+
+/**
+ * Touch area of the lane tabs (L0-25). On the phone a tab is about 34.5 pt tall (`pt-2 pb-2.5`,
+ * 14 px text, 2 pt line; 1rem = 14 pt), and a scroller cuts touches at its own edges, so hit
+ * slop alone cannot reach past the row. The row's frame therefore starts 12 pt higher, inside
+ * the 16 pt gap above it (empty paper), and its content 12 pt lower: the tabs stay where they
+ * are drawn and take those 12 pt as slop, at least 46 pt in all. The cap on the scroller grows
+ * by the same 12 (`max-h-11` was 44 px). Nothing is drawn differently.
+ */
+const LANE_REACH = 12;
+const LANE_HIT_SLOP = { top: LANE_REACH } as const;
 
 /**
  * Kế hoạch: lane tabs (underline + mono count), task list card, create / edit / move / delete.
@@ -113,9 +125,11 @@ export default function PlanningTab() {
     return map;
   }, [tasks.data]);
   const laneTasks = byLane.get(lane) ?? [];
+  // Name, else contact, else the role word: a worker gets the others' e-mail and phone as
+  // null (D1), and an account without a name must still read as someone, never as nothing.
   const assignees = (members.data ?? []).map((member) => ({
     value: member.user_id,
-    label: userDisplayName(member),
+    label: memberDisplayName(member, t),
   }));
   // An assignee missing from the project's members (a company admin reads every project)
   // still shows, as "someone outside the project team".
@@ -175,11 +189,14 @@ export default function PlanningTab() {
           ) : null}
         </View>
 
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          className="-mx-4 max-h-11 border-b border-line"
-          contentContainerClassName="flex-row gap-[18px] px-4"
+        {/* Five lanes do not fit a phone: the cut edge fades so "Bị chặn" and "Xong" read as
+            further along the row, not as missing. */}
+        <EdgeFadeScrollView
+          testID="planning-lanes"
+          className="-mx-4 -mt-[12px] border-b border-line"
+          scrollClassName="max-h-[56px]"
+          contentContainerClassName="flex-row gap-[18px] px-4 pt-[12px]"
+          fadeColor={tokens.paper}
         >
           {BOARD_COLUMNS.map((value) => {
             const active = lane === value;
@@ -189,6 +206,7 @@ export default function PlanningTab() {
                 testID={`lane-${value}`}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: active }}
+                hitSlop={LANE_HIT_SLOP}
                 onPress={() => setLane(value)}
                 className={`flex-row items-center gap-1.5 border-b-2 pb-2.5 pt-2 ${active ? "border-ink" : "border-transparent"}`}
               >
@@ -203,7 +221,7 @@ export default function PlanningTab() {
               </Pressable>
             );
           })}
-        </ScrollView>
+        </EdgeFadeScrollView>
 
         {!projectId ? <EmptyState message={t("dashboard.noProjects")} /> : null}
         {/* isLoading, not isPending: without a project the query is disabled and

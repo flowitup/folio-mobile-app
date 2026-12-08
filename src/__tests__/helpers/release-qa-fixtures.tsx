@@ -125,6 +125,7 @@ export function persona(
           legal_name: "Folio QA",
           role,
           is_primary: true,
+          hidden_sections: [],
         },
       ],
       is_platform_ops: false,

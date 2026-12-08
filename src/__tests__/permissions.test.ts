@@ -11,6 +11,7 @@ const company = (role: "admin" | "manager" | "member", id = "c1") => ({
   legal_name: "Folio Demo SARL",
   role,
   is_primary: false,
+  hidden_sections: [],
 });
 
 function user(overrides: Partial<AuthUser> = {}): AuthUser {

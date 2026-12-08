@@ -151,6 +151,8 @@ export default function NewBillingDocumentScreen() {
       <ScrollView
         contentContainerClassName="p-4 pb-12"
         keyboardShouldPersistTaps="handled"
+        // iOS: room for the keyboard, so the last fields and the submit button scroll above it.
+        automaticallyAdjustKeyboardInsets
       >
         {!importing ? (
           <View className="mb-4 flex-row flex-wrap gap-2">

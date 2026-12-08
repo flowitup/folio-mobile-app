@@ -11,8 +11,8 @@ import {
 import { useTokens } from "@/theme/tokens";
 
 /**
- * Settings → Appearance: light, dark, or follow the device (not on iOS: see
- * availableThemePreferences).
+ * Settings → Appearance: light, dark, or follow the device ("Theo máy"), on both
+ * phones; light by default (owner, Part B line 15).
  *
  * The choice takes effect on the tap — this screen repaints under the user's
  * finger, which is the confirmation, so there is nothing to save.
@@ -37,20 +37,20 @@ export default function AppearanceScreen() {
               accessibilityRole="radio"
               accessibilityState={{ selected: option === preference }}
               onPress={() => setPreference(option)}
-              className={`flex-row items-center justify-between px-3.5 py-[13px] active:opacity-70 ${
+              className={`min-h-[56px] flex-row items-center justify-between px-[14px] py-[9px] active:opacity-70 ${
                 index > 0 ? "border-t border-line" : ""
               }`}
             >
               <View className="min-w-0 flex-1 pr-3">
-                <Text className="font-sans text-[14px] text-ink">
+                <Text className="font-sans-medium text-[16px] leading-[21px] text-ink">
                   {t(`settings.appearance.options.${option}`)}
                 </Text>
-                <Text className="font-sans text-xs text-muted">
+                <Text className="font-sans text-[13px] leading-[18px] text-muted">
                   {t(`settings.appearance.hints.${option}`)}
                 </Text>
               </View>
               {option === preference ? (
-                <Icon name="check" size={16} color={tokens.ink} />
+                <Icon name="check" size={20} color={tokens.ink} />
               ) : null}
             </Pressable>
           ))}

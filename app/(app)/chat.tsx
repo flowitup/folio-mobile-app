@@ -341,6 +341,7 @@ export default function ChatScreen() {
         <Pressable
           testID="chat-close"
           accessibilityRole="button"
+          accessibilityLabel={t("common.back")}
           onPress={() => {
             if (!listVisible && canGoToList) {
               backToList();
@@ -352,7 +353,13 @@ export default function ChatScreen() {
           hitSlop={8}
           className="-ml-1.5 h-10 w-10 items-center justify-center active:opacity-70"
         >
-          <Icon name="chevron-left" size={24} color={colors.blue} />
+          {/* iOS 2 / R7: the list is Folio chrome (ink); a thread keeps its Messenger blue. */}
+          <Icon
+            testID="chat-close-icon"
+            name="chevron-left"
+            size={24}
+            color={listVisible ? tokens.ink : colors.blue}
+          />
         </Pressable>
         {listVisible ? (
           <Text
@@ -465,8 +472,13 @@ export default function ChatScreen() {
                   {unread ? (
                     <View
                       testID={`chat-unread-${item.key}`}
-                      className="h-3 w-3 rounded-full"
-                      style={{ backgroundColor: colors.blue }}
+                      // A 10 dp accent dot (design spec §7, iOS 2 / R7), not Messenger blue.
+                      style={{
+                        width: 10,
+                        height: 10,
+                        borderRadius: 5,
+                        backgroundColor: tokens.accent,
+                      }}
                     />
                   ) : null}
                 </Pressable>

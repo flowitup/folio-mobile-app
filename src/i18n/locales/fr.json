@@ -19,6 +19,7 @@
     "edit": "Modifier",
     "back": "Retour",
     "remove": "Retirer",
+    "clearDate": "Effacer la date",
     "email": "E-mail",
     "change": "Changer",
     "requestFailed": "La demande n'a pas pu être traitée. Réessayez.",
@@ -96,6 +97,12 @@
     "body": "Cette version de Folio n'est plus prise en charge. Installez la dernière version pour continuer à utiliser l'application.",
     "action": "Mettre à jour Folio",
     "hint": "Votre version : {{version}}. Déjà à jour ? Rouvrez l’application."
+  },
+  "notFound": {
+    "title": "Page introuvable",
+    "body": "Cette page n'existe pas, a été supprimée, ou vous n'y avez pas accès.",
+    "back": "Retour à l'aperçu",
+    "project": "Impossible d'ouvrir ce chantier."
   },
   "home": {
     "noProjectAdmin": "Créez votre premier chantier pour suivre son budget, ses dépenses, ses ouvriers et son planning.",
@@ -415,6 +422,9 @@
       "refundableByCompany": "Remboursable · entreprise",
       "refundableByBank": "Remboursable · banque",
       "vsMonth": "{{delta}} vs {{month}}",
+      "noSpendInMonth": "Aucune dépense en {{month}}",
+      "noSpendShort": "aucune dépense",
+      "noComparison": "aucun chiffre à comparer",
       "byType": "Dépenses par type",
       "netOfReturns": "net des avoirs",
       "paidByCompany": "entreprise",
@@ -599,11 +609,12 @@
       "workers": "Ouvriers",
       "payments": "Paiements"
     },
-    "headerSub_one": "{{count}} ouvrier actif · {{month}}",
-    "headerSub_other": "{{count}} ouvriers actifs · {{month}}",
+    "headerSub_one": "Toute l'entreprise : {{count}} ouvrier actif",
+    "headerSub_other": "Toute l'entreprise : {{count}} ouvriers actifs",
     "kpi": {
       "cost": "Coût",
-      "unpaid": "Impayé"
+      "unpaid": "Impayé",
+      "unpaidMonth": "Impayé · {{monthName}}"
     },
     "holidays": {
       "publicHoliday": "jour férié",
@@ -678,6 +689,50 @@
       "labor": "Les ouvriers, les pointages et les salaires de ce chantier sont visibles par les responsables et les administrateurs. Pour voir vos propres journées, demandez à un responsable de lier votre compte à votre fiche ouvrier.",
       "expenses": "Les dépenses et les paiements de ce chantier sont visibles par les responsables et les administrateurs.",
       "salaries": "Les salaires de ce chantier sont visibles par les responsables et les administrateurs. Pour voir votre propre salaire, demandez à un responsable de lier votre compte à votre fiche ouvrier."
+    },
+    "closure": {
+      "closeButton": "Clôturer {{month}}",
+      "closeTitle": "Clôturer {{month}} ?",
+      "closeIntro": "La clôture ne verrouille rien : on peut encore modifier, mais chaque modification affiche un avertissement et est enregistrée (qui, quand).",
+      "checkPending_one": "{{count}} jour en attente de validation",
+      "checkPending_other": "{{count}} jours en attente de validation",
+      "checkUnassigned_one": "{{count}} paiement de main-d'œuvre sans ouvrier ou sans mois",
+      "checkUnassigned_other": "{{count}} paiements de main-d'œuvre sans ouvrier ou sans mois",
+      "checkOwed": "Reste dû aux ouvriers : {{amount}}",
+      "checkAllClear": "Aucun jour en attente, aucun paiement non affecté, rien de dû.",
+      "checkWarning": "Vous pouvez clôturer quand même, mais mieux vaut régler ces points d'abord.",
+      "closeConfirm": "Clôturer",
+      "closedToast": "{{month}} clôturé",
+      "closedBadge": "{{month}} clôturé",
+      "closedBy": "par {{name}}, le {{date}}",
+      "reopen": "Rouvrir",
+      "reopenTitle": "Rouvrir {{month}} ?",
+      "reopenMessage": "Le mois ne sera plus marqué comme clôturé et la liste des modifications après clôture sera effacée.",
+      "reopenedToast": "{{month}} rouvert",
+      "editedAfterClose_one": "Modifié après clôture : {{count}} fois, dernière fois par {{name}} le {{time}}",
+      "editedAfterClose_other": "Modifié après clôture : {{count}} fois, dernière fois par {{name}} le {{time}}",
+      "showEdits": "Voir le détail",
+      "hideEdits": "Masquer le détail",
+      "unknownUser": "inconnu",
+      "writeTitle": "{{months}} est clôturé. Enregistrer quand même ?",
+      "writeMessage": "La modification sera enregistrée et notée (qui, quand), visible dans le Résumé du mois.",
+      "writeConfirm": "Enregistrer quand même",
+      "kinds": {
+        "entry_created": "Jour ajouté",
+        "entry_updated": "Jour modifié",
+        "entry_deleted": "Jour supprimé",
+        "entry_self_logged": "Jour saisi par l'ouvrier",
+        "entry_self_edited": "Jour modifié par l'ouvrier",
+        "entry_validated": "Jour validé",
+        "entry_rejected": "Jour refusé",
+        "change_approved": "Demande de modification acceptée",
+        "payment_created": "Paiement enregistré",
+        "payment_updated": "Paiement modifié",
+        "payment_deleted": "Paiement supprimé",
+        "rate_changed": "Taux journalier modifié",
+        "rate_change_deleted": "Taux journalier supprimé",
+        "other": "Modification"
+      }
     }
   },
   "documents": {
@@ -1845,7 +1900,8 @@
       "addInvoice": "Dépense",
       "addRelease": "Débloquer",
       "payLabor": "Payer la MO",
-      "unpaid": "Impayé",
+      "unpaid": "Salaires à payer",
+      "unpaidPeriod": "Tous les mois",
       "payNow": "Payer",
       "awaitingRefund": "À rembourser",
       "refundItems_one": "{{count}} dépense · entreprise",
@@ -1918,6 +1974,8 @@
   },
   "shell": {
     "switchProject": "Changer de chantier",
+    "account": "Compte",
+    "accountOf": "Compte : {{name}}",
     "projectsCount": "Chantiers · {{count}}",
     "newProject": "+ Nouveau chantier",
     "membersCount_one": "{{count}} membre",
@@ -2185,5 +2243,84 @@
   "imageViewer": {
     "title": "Image",
     "loadError": "Impossible d'afficher cette image."
+  },
+  "homeNeedsAction": {
+    "companyRefund": "Remboursable · entreprise",
+    "bankRefund": "Remboursable · banque",
+    "bankRefundItems_one": "{{count}} dépense",
+    "bankRefundItems_other": "{{count}} dépenses"
+  },
+  "shellSheets": {
+    "media": "Photos & documents",
+    "refunds": "Remboursements",
+    "refundsSub": "Remboursé par l'entreprise · par la banque",
+    "projectSettings": "Paramètres du chantier",
+    "appSettings": "Paramètres de l'app",
+    "signOutTitle": "Se déconnecter ?",
+    "signOutBody": "Vous devrez vous reconnecter pour utiliser l'app.",
+    "projectNotFound": "Chantier introuvable",
+    "noProjectMatch": "Aucun chantier ne correspond à « {{q}} ».",
+    "prevMonth": "Mois précédent",
+    "nextMonth": "Mois suivant",
+    "choose": "Choisir"
+  },
+  "bankRefundClient": {
+    "label": "La banque a remboursé le client",
+    "help": "Une fois coché, ce montant est déduit du crédit bancaire restant.",
+    "tickedBy": "Coché par {{name}} · {{date}}",
+    "tickedOn": "Coché · {{date}}",
+    "tickedToast": "Coché : la banque a remboursé le client.",
+    "untickedToast": "Coche retirée.",
+    "saveError": "Non enregistré."
+  },
+  "owedWorkers": {
+    "totalLine_one": "Reste à payer · {{amount}} · {{count}} ouvrier",
+    "totalLine_other": "Reste à payer · {{amount}} · {{count}} ouvriers",
+    "monthsUnpaid_one": "{{count}} mois non payé",
+    "monthsUnpaid_other": "{{count}} mois non payés",
+    "settledRow_one": "Payé en totalité · {{count}} ouvrier",
+    "settledRow_other": "Payés en totalité · {{count}} ouvriers",
+    "empty": "Plus aucun ouvrier à payer sur ce chantier.",
+    "loadError": "Impossible de charger la liste des salaires."
+  },
+  "laborLogSheet": {
+    "search_one": "Rechercher parmi {{count}} ouvrier",
+    "search_other": "Rechercher parmi {{count}} ouvriers",
+    "noMatch": "Aucun ouvrier ne correspond à « {{q}} ».",
+    "groupRecent_one": "Sur ce chantier · 7 derniers jours · {{count}} ouvrier",
+    "groupRecent_other": "Sur ce chantier · 7 derniers jours · {{count}} ouvriers",
+    "groupOthers_one": "Autres ouvriers de l'entreprise · {{count}}",
+    "groupOthers_other": "Autres ouvriers de l'entreprise · {{count}}",
+    "selected_one": "{{count}} sélectionné",
+    "selected_other": "{{count}} sélectionnés",
+    "extraHours_one": "+{{count}} h",
+    "extraHours_other": "+{{count}} h"
+  },
+  "notBankMoney": {
+    "label": "Pas l'argent de la banque",
+    "help": "Une fois coché, ce montant n'est pas déduit du crédit bancaire restant. La caisse ne change pas.",
+    "flaggedBy": "Coché par {{name}} · {{date}}",
+    "flaggedOn": "Coché · {{date}}",
+    "flaggedToast": "Coché : pas l'argent de la banque.",
+    "unflaggedToast": "Coche retirée.",
+    "saveError": "Non enregistré.",
+    "stamp": "Pas la banque",
+    "breakdown_one": "Pas l'argent de la banque : {{amount}} · {{count}} versement",
+    "breakdown_other": "Pas l'argent de la banque : {{amount}} · {{count}} versements"
+  },
+  "payMonth": {
+    "button": "Payer tout le mois ({{monthName}})",
+    "nothingOwed": "Tout est payé pour {{monthName}}.",
+    "title": "Payer tout {{monthYear}} · {{site}}",
+    "totalLine_one": "{{count}} ouvrier · {{amount}}",
+    "totalLine_other": "{{count}} ouvriers · {{amount}}",
+    "submit_one": "Payer {{count}} ouvrier · {{amount}}",
+    "submit_other": "Payer {{count}} ouvriers · {{amount}}",
+    "date": "Date du paiement",
+    "doneToast_one": "{{count}} paiement de salaire enregistré pour {{monthName}} · {{amount}}",
+    "doneToast_other": "{{count}} paiements de salaire enregistrés pour {{monthName}} · {{amount}}",
+    "failed": "Paiement impossible. Aucun paiement n'a été enregistré.",
+    "failedUnsure": "Paiement impossible.",
+    "stale": "Les chiffres viennent de changer. Vérifiez-les."
   }
 }

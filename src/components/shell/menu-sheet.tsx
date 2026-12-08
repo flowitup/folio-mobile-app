@@ -1,18 +1,18 @@
 import { useRouter } from "expo-router";
 import type { ComponentProps } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  Pressable,
-  ScrollView,
-  Text,
-  View,
-  useWindowDimensions,
-} from "react-native";
+import { Pressable, Text, View } from "react-native";
 
 import { useAuth } from "@/auth/auth-context";
 import { isCompanyAdminAnywhere } from "@/auth/permissions";
+import {
+  SITE_TOOLS_ORDER,
+  mediaEntryTab,
+  visibleMediaTabs,
+} from "@/components/shell/menu-order";
+import type { SiteTool } from "@/components/shell/menu-order";
 import { useShell } from "@/components/shell/shell-context";
-import { ShellSheet } from "@/components/shell/shell-sheet";
+import { ShellSheet, ShellSheetScroll } from "@/components/shell/shell-sheet";
 import { Icon } from "@/components/ui/icon";
 import type { IconName } from "@/components/ui/icon";
 import { Eyebrow, RowChevron } from "@/components/ui/typography";
@@ -33,26 +33,26 @@ import { useProjectCan } from "@/features/projects/use-project-can";
 import { summarizeInventory } from "@/lib/inventory/inventory-helpers";
 import { useTokens } from "@/theme/tokens";
 
+/** Icons of the site rows of the sheet ("Ảnh & tài liệu" has its own). */
+const SECTION_ICONS: Record<string, IconName> = {
+  chiffrage: "clipboard",
+  notes: "edit-3",
+  salaries: "credit-card",
+  members: "user-plus",
+  settings: "settings",
+};
+
 /**
- * Project sections that live behind the Menu (the four tabs cover overview / invoices / labor /
- * planning). `documents` is reserved to callers who may write the project: the whole documents
- * area — listing included — requires `project:update`.
+ * The site's own rows after its tools: Lương (hidden from a member with no labor or pay access:
+ * the backend shows them no worker), Thành viên, then "Cài đặt công trình" last (L31).
  */
-const MENU_PROJECT_SECTIONS: {
-  key: string;
-  icon: IconName;
-  requiresUpdate?: boolean;
-  /** Hidden from a member with no labor or pay access: the backend shows them no worker. */
+const SITE_ADMIN_SECTIONS: {
+  key: "salaries" | "members" | "settings";
   requiresLaborView?: boolean;
 }[] = [
-  { key: "documents", icon: "folder", requiresUpdate: true },
-  { key: "photos", icon: "image" },
-  { key: "notes", icon: "edit-3" },
-  { key: "salaries", icon: "credit-card", requiresLaborView: true },
-  { key: "chiffrage", icon: "clipboard" },
-  { key: "analyses", icon: "bar-chart-2" },
-  { key: "members", icon: "user-plus" },
-  { key: "settings", icon: "settings" },
+  { key: "salaries", requiresLaborView: true },
+  { key: "members" },
+  { key: "settings" },
 ];
 
 function MenuRow({
@@ -76,21 +76,21 @@ function MenuRow({
       testID={testID}
       accessibilityRole="button"
       onPress={onPress}
-      className={`flex-row items-center gap-3 px-3.5 py-[13px] active:opacity-70 ${last ? "" : "border-b border-line"}`}
+      className={`min-h-[56px] flex-row items-center gap-3 px-3.5 py-2 active:opacity-70 ${last ? "" : "border-b border-line"}`}
     >
-      <View className="h-[34px] w-[34px] items-center justify-center rounded-[10px] bg-paper-2">
-        <Icon name={icon} size={16} color={tokens.ink} />
+      <View className="h-8 w-8 items-center justify-center rounded-lg bg-paper-2">
+        <Icon name={icon} size={18} color={tokens.ink} />
       </View>
       <View className="min-w-0 flex-1">
         <Text
-          className="font-sans-medium text-[14px] text-ink"
-          numberOfLines={1}
+          className="font-sans-medium text-[16px] leading-[22px] text-ink"
+          numberOfLines={2}
         >
           {title}
         </Text>
         {subtitle ? (
           <Text
-            className="font-sans text-[11.5px] text-muted"
+            className="font-sans text-[13px] leading-[18px] text-muted"
             numberOfLines={1}
           >
             {subtitle}
@@ -102,14 +102,24 @@ function MenuRow({
   );
 }
 
+type RowSpec = Omit<ComponentProps<typeof MenuRow>, "last">;
+
 /**
- * Menu tab sheet: cross-project areas (Báo giá & hóa đơn, Thư viện sản phẩm, Kho thiết bị) plus the project
- * sections that are not tabs, so nothing the old section bar offered is lost.
+ * Menu tab sheet (design-spec §3.4, po.md row 13 and B14).
+ *
+ * - "Menu", the company part: Báo giá & hóa đơn (first, as today), Hoàn tiền (its own row, no
+ *   amount, billing gate), Thành viên công ty (company administrators).
+ * - "Công trình": the site tools in the owner's order of use (B14: Dự toán, Thư viện sản phẩm,
+ *   Ghi chú, "Ảnh & tài liệu" at the Tài liệu place, Kho thiết bị last; Kế hoạch is a tab of the
+ *   bar), then Lương, Thành viên, "Cài đặt công trình".
+ * - Without a selected site the two company tools stay in the "Menu" part.
+ *
+ * Every row of today is still reachable: Tài liệu, Hình ảnh and Phân tích are the three tabs of
+ * "Ảnh & tài liệu" (same routes, rights and "Ẩn mục" keys; no visible tab, no row).
  */
 export function MenuSheet() {
   const { t } = useTranslation();
   const router = useRouter();
-  const { height } = useWindowDimensions();
   const { sheet, closeSheet } = useShell();
   const { projectId, project } = useSelectedProject();
   const canUpdateProject = useProjectCan(projectId, "project:update");
@@ -138,11 +148,9 @@ export function MenuSheet() {
     router.push(path);
   };
 
-  const projectSections = MENU_PROJECT_SECTIONS.filter(
-    (section) =>
-      (!section.requiresUpdate || canUpdateProject) &&
-      (!section.requiresLaborView || !restrictedMember) &&
-      !hidden.has(section.key),
+  const siteOpen = Boolean(projectId) && !workerMode;
+  const mediaTab = mediaEntryTab(
+    visibleMediaTabs({ canUpdateProject, hidden }),
   );
 
   const librarySub =
@@ -162,87 +170,146 @@ export function MenuSheet() {
       })
     : undefined;
 
-  const areaRows: Omit<ComponentProps<typeof MenuRow>, "last">[] = [
-    ...(billing.allowed && !hidden.has("billing")
+  const billingRows: RowSpec[] =
+    billing.allowed && !hidden.has("billing")
       ? [
           {
             testID: "menu-billing",
-            icon: "file-text" as const,
+            icon: "file-text",
             title: t("shell.billingTitle"),
             subtitle: t("shell.billingSub"),
             onPress: () => go("/billing"),
           },
-        ]
-      : []),
-    ...(hidden.has("library")
-      ? []
-      : [
           {
-            testID: "menu-library",
-            icon: "package" as const,
-            title: t("library.title"),
-            subtitle: librarySub,
-            onPress: () => go("/library"),
-          },
-        ]),
-    ...(hidden.has("inventory")
-      ? []
-      : [
-          {
-            testID: "menu-inventory",
-            icon: "tool" as const,
-            title: t("inventory.title"),
-            subtitle: inventorySub,
-            onPress: () => go("/inventory"),
-          },
-        ]),
-    ...(companyAdmin
-      ? [
-          {
-            testID: "menu-company-members",
-            icon: "user-plus" as const,
-            title: t("companies.members.title"),
-            onPress: () => go("/company/members"),
+            testID: "menu-refunds",
+            icon: "rotate-ccw",
+            title: t("shellSheets.refunds"),
+            subtitle: t("shellSheets.refundsSub"),
+            onPress: () => go("/billing/refundable"),
           },
         ]
-      : []),
-  ];
+      : [];
+  const companyMemberRows: RowSpec[] = companyAdmin
+    ? [
+        {
+          testID: "menu-company-members",
+          icon: "user-plus",
+          title: t("companies.members.title"),
+          onPress: () => go("/company/members"),
+        },
+      ]
+    : [];
+
+  const toolRow = (tool: SiteTool): RowSpec | null => {
+    switch (tool) {
+      case "library":
+        return hidden.has("library")
+          ? null
+          : {
+              testID: "menu-library",
+              icon: "package",
+              title: t("library.title"),
+              subtitle: librarySub,
+              onPress: () => go("/library"),
+            };
+      case "inventory":
+        return hidden.has("inventory")
+          ? null
+          : {
+              testID: "menu-inventory",
+              icon: "tool",
+              title: t("inventory.title"),
+              subtitle: inventorySub,
+              onPress: () => go("/inventory"),
+            };
+      case "media":
+        return siteOpen && mediaTab
+          ? {
+              testID: "menu-section-media",
+              icon: "image",
+              title: t("shellSheets.media"),
+              onPress: () => go(`/projects/${projectId}/${mediaTab}`),
+            }
+          : null;
+      default:
+        return siteOpen && !hidden.has(tool)
+          ? {
+              testID: `menu-section-${tool}`,
+              icon: SECTION_ICONS[tool],
+              title: t(`project.sections.${tool}`),
+              onPress: () => go(`/projects/${projectId}/${tool}`),
+            }
+          : null;
+    }
+  };
+  const toolRows = SITE_TOOLS_ORDER.map(toolRow).filter(
+    (row): row is RowSpec => row !== null,
+  );
+  const siteRows: RowSpec[] = siteOpen
+    ? SITE_ADMIN_SECTIONS.filter(
+        (section) =>
+          (!section.requiresLaborView || !restrictedMember) &&
+          !hidden.has(section.key),
+      ).map((section) => ({
+        testID: `menu-section-${section.key}`,
+        icon: SECTION_ICONS[section.key],
+        title:
+          section.key === "settings"
+            ? t("shellSheets.projectSettings")
+            : t(`project.sections.${section.key}`),
+        onPress: () => go(`/projects/${projectId}/${section.key}`),
+      }))
+    : [];
+
+  // With a site, its tools and rows form the "Công trình" part; without one, the company's two
+  // tools stay with the company rows.
+  const menuRows = siteOpen
+    ? [...billingRows, ...companyMemberRows]
+    : [...billingRows, ...toolRows, ...companyMemberRows];
+  const projectRows = siteOpen ? [...toolRows, ...siteRows] : [];
 
   return (
     <ShellSheet open={sheet === "menu"} testID="menu-sheet">
-      <ScrollView style={{ maxHeight: height * 0.62 }} bounces={false}>
-        <Eyebrow className="mb-2">{t("shell.menu")}</Eyebrow>
-        {areaRows.length > 0 ? (
-          <View className="overflow-hidden rounded-xl border border-line bg-card">
-            {areaRows.map((row, index) => (
-              <MenuRow
-                key={row.testID}
-                {...row}
-                last={index === areaRows.length - 1}
-              />
-            ))}
-          </View>
-        ) : null}
-        {projectId && !workerMode ? (
+      {/* As tall as the room above the tab bar; what still does not fit scrolls. */}
+      <ShellSheetScroll testID="menu-sheet-scroll">
+        {/* A part with no row draws no heading (a site manager has no company rows). */}
+        {menuRows.length > 0 ? (
           <>
-            <Eyebrow className="mb-2 mt-4">
-              {t("shell.projectSections")}
-            </Eyebrow>
-            <View className="mb-1 overflow-hidden rounded-xl border border-line bg-card">
-              {projectSections.map((section, index) => (
+            <Eyebrow className="mb-2">{t("shell.menu")}</Eyebrow>
+            <View
+              testID="menu-company-rows"
+              className="overflow-hidden rounded-xl border border-line bg-card"
+            >
+              {menuRows.map((row, index) => (
                 <MenuRow
-                  key={section.key}
-                  testID={`menu-section-${section.key}`}
-                  icon={section.icon}
-                  title={t(`project.sections.${section.key}`)}
-                  onPress={() => go(`/projects/${projectId}/${section.key}`)}
-                  last={index === projectSections.length - 1}
+                  key={row.testID}
+                  {...row}
+                  last={index === menuRows.length - 1}
                 />
               ))}
             </View>
           </>
         ) : null}
-      </ScrollView>
+        {projectRows.length > 0 ? (
+          <>
+            <Eyebrow className={menuRows.length > 0 ? "mb-2 mt-4" : "mb-2"}>
+              {t("shell.projectSections")}
+            </Eyebrow>
+            <View
+              testID="menu-project-rows"
+              className="mb-1 overflow-hidden rounded-xl border border-line bg-card"
+            >
+              {projectRows.map((row, index) => (
+                <MenuRow
+                  key={row.testID}
+                  {...row}
+                  last={index === projectRows.length - 1}
+                />
+              ))}
+            </View>
+          </>
+        ) : null}
+      </ShellSheetScroll>
     </ShellSheet>
   );
 }

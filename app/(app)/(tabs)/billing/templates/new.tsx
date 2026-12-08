@@ -5,6 +5,7 @@ import { ScrollView, View } from "react-native";
 import { ScreenHeader } from "@/components/ui/screen-header";
 import { BillingTemplateForm } from "@/features/billing/billing-template-form";
 import { useCreateBillingTemplate } from "@/features/billing/billing-templates-api";
+import { backOr } from "@/lib/navigation/back-or";
 
 export default function NewBillingTemplateScreen() {
   const { t } = useTranslation();
@@ -28,7 +29,7 @@ export default function NewBillingTemplateScreen() {
           onSubmit={(payload) =>
             create.mutate(
               { ...payload, ...(company ? { company_id: company } : {}) },
-              { onSuccess: () => router.back() },
+              { onSuccess: () => backOr(router, "/billing/templates") },
             )
           }
         />

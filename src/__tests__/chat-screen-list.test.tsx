@@ -3,11 +3,19 @@
  * opens its thread, the back arrow of a thread returns to the list, and a deep link goes
  * straight to the thread.
  */
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react-native";
+import { StyleSheet } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import type { Metrics } from "react-native-safe-area-context";
 
 import i18n from "@/i18n";
+import { LIGHT } from "@/theme/tokens";
 
 import ChatScreen from "../../app/(app)/chat";
 
@@ -221,8 +229,40 @@ describe("ChatScreen conversation list", () => {
     expect(screen.getByTestId("chat-title").props.children).toBe("Nhà 13");
     expect(screen.getByTestId("chat-input")).toBeTruthy();
 
+    // Screen readers name the arrow instead of saying only "button".
+    expect(screen.getByLabelText("Quay lại")).toBe(
+      screen.getByTestId("chat-close"),
+    );
     await fireEvent.press(screen.getByTestId("chat-close"));
     expect(screen.getByTestId("chat-list-screen")).toBeTruthy();
+  });
+
+  it("draws the list in Folio colours and keeps the thread's Messenger blue (iOS 2 / R7)", async () => {
+    await i18n.changeLanguage("vi");
+    await renderChatScreen();
+    const color = (testID: string) =>
+      (
+        StyleSheet.flatten(screen.getByTestId(testID).props.style) as {
+          color?: string;
+        }
+      ).color;
+
+    // The list: an ink back chevron and a 10 dp accent unread dot, no blue.
+    expect(color("chat-close-icon")).toBe(LIGHT.ink);
+    expect(
+      StyleSheet.flatten(
+        screen.getByTestId("chat-unread-project:p1").props.style,
+      ),
+    ).toMatchObject({
+      width: 10,
+      height: 10,
+      borderRadius: 5,
+      backgroundColor: LIGHT.accent,
+    });
+
+    // A thread keeps the Messenger look: its back chevron stays blue.
+    await fireEvent.press(screen.getByTestId("chat-channel-project:p1"));
+    expect(color("chat-close-icon")).toBe("#0084ff");
   });
 
   it("goes straight to the thread with a deep link", async () => {

@@ -42,6 +42,7 @@ import type { PickedFile } from "@/lib/files/pick";
 import { formatDate } from "@/lib/format/date";
 import { formatMoney, formatNumber } from "@/lib/format/money";
 import { refreshKeys, usePullToRefresh } from "@/lib/query/use-pull-to-refresh";
+import { backOr } from "@/lib/navigation/back-or";
 
 /** Product detail: image, metadata, purchase history, edit sheet, image actions, typed-name delete. */
 export default function LibraryProductScreen() {
@@ -362,7 +363,7 @@ export default function LibraryProductScreen() {
                     {
                       onSuccess: () => {
                         setDeleting(false);
-                        router.back();
+                        backOr(router, "/library");
                       },
                     },
                   )

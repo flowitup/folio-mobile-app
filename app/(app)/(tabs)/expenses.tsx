@@ -12,12 +12,17 @@ import { InkFigure, InkSheetScreen } from "@/components/ui/ink-sheet-screen";
 import { MonthPicker, shortMonthLabel } from "@/components/ui/month-picker";
 import { EmptyState, ErrorState } from "@/components/ui/primitives";
 import { useBillingAccess } from "@/features/companies/companies-api";
-import { deltaColor, formatDelta } from "@/features/dashboard/overview-cards";
+import {
+  deltaColor,
+  formatDelta,
+  monthInSentence,
+} from "@/features/dashboard/overview-cards";
 import {
   ExpenseMonthCard,
   MonthSectionHeader,
   PendingRefundBanner,
   PurseCard,
+  PurseCardRow,
 } from "@/features/invoices/expense-cards";
 import { InvoiceExportSheet } from "@/features/invoices/invoice-export-sheet";
 import type { InvoiceType } from "@/features/invoices/invoice-types";
@@ -275,10 +280,40 @@ function ExpensesTabContent() {
                   >
                     {t("invoices.summary.releasedTotal")}
                   </Text>
+                ) : headline.count === 0 ? (
+                  // Nothing spent in the month: say it, not "0 khoản chi · −100 %" (L0-18).
+                  <Text
+                    testID="expenses-total-caption"
+                    className="mt-1 font-sans text-[12.5px] leading-[17px] text-ink-block-muted"
+                  >
+                    {t(
+                      "invoices.summary.noSpendInMonth",
+                      monthInSentence(month),
+                    )}
+                    {headline.returns > 0
+                      ? ` · ${t("expenses.returnsCount", { count: headline.returns })}`
+                      : ""}
+                  </Text>
                 ) : (
                   <Text
                     testID="expenses-total-caption"
                     className="mt-1 font-sans text-[12.5px] leading-[17px] text-ink-block-muted"
+                    accessibilityLabel={
+                      // "—" alone says nothing to a screen reader (L0-18).
+                      headline.deltaPct == null
+                        ? [
+                            t("expenses.spendCount", { count: headline.count }),
+                            ...(headline.returns > 0
+                              ? [
+                                  t("expenses.returnsCount", {
+                                    count: headline.returns,
+                                  }),
+                                ]
+                              : []),
+                            t("invoices.summary.noComparison"),
+                          ].join(" · ")
+                        : undefined
+                    }
                   >
                     {t("expenses.spendCount", { count: headline.count })}
                     {headline.returns > 0
@@ -297,7 +332,7 @@ function ExpensesTabContent() {
                   </Text>
                 )}
                 {canViewBudget ? (
-                  <View className="mt-4 flex-row gap-2.5">
+                  <PurseCardRow>
                     <PurseCard
                       testID="expenses-purse-company"
                       label={
@@ -320,7 +355,7 @@ function ExpensesTabContent() {
                       }
                       tone="personal"
                     />
-                  </View>
+                  </PurseCardRow>
                 ) : null}
                 {canViewBudget && summary.unassigned.count > 0 ? (
                   // Spend paid with a method flagged neither company nor personal sits in

@@ -15,7 +15,9 @@ describe("Button", () => {
     );
     await fireEvent.press(screen.getByTestId("btn"));
     expect(onPress).toHaveBeenCalledTimes(1);
-    expect(screen.queryByText("Save")).toBeNull();
+    // Design spec §2.1: busy keeps the label, with a spinner before it.
+    expect(screen.getByText("Save")).toBeTruthy();
+    expect(screen.getByTestId("btn-spinner")).toBeTruthy();
   });
 });
 

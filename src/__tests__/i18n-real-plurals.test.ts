@@ -50,10 +50,10 @@ describe("real plurals instead of '(s)'", () => {
     );
   });
 
-  it("says '1 day' and uses the locale's decimal separator", async () => {
+  it("says '1 day' and uses the decimal comma in every language (C6)", async () => {
     await i18n.changeLanguage("en");
     expect(perDay("en", 1)).toBe("per day · 1 day");
-    expect(perDay("en", 2.5)).toBe("per day · 2.5 days");
+    expect(perDay("en", 2.5)).toBe("per day · 2,5 days");
     await i18n.changeLanguage("fr");
     expect(perDay("fr", 0.5)).toBe("par jour · 0,5 jour");
     expect(perDay("fr", 3)).toBe("par jour · 3 jours");

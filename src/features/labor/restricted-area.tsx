@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { ScrollView, Text, View } from "react-native";
 
+import { useChatFabReserve } from "@/components/shell/chat-fab";
 import { ProjectTopBar } from "@/components/shell/project-top-bar";
 import { Icon } from "@/components/ui/icon";
 import { ScreenTitle } from "@/components/ui/typography";
@@ -38,13 +39,15 @@ export function RestrictedArea({
   title: string;
   message: string;
 }) {
+  // Shown on the Chi phí and Nhân công tabs, under the chat button.
+  const bottomPadding = useChatFabReserve();
   return (
     <View className="flex-1 bg-paper">
       <ProjectTopBar />
       <ScrollView
         className="flex-1"
         contentContainerClassName="px-4 pt-3.5"
-        contentContainerStyle={{ gap: 16, paddingBottom: 24 }}
+        contentContainerStyle={{ gap: 16, paddingBottom: bottomPadding }}
       >
         <ScreenTitle>{title}</ScreenTitle>
         <RestrictedNotice message={message} />

@@ -5,7 +5,8 @@ import { Icon } from "@/components/ui/icon";
 import { InkFigure } from "@/components/ui/ink-sheet-screen";
 import { RingGauge } from "@/components/ui/ring-gauge";
 import type { BudgetMetrics } from "@/lib/dashboard/overview-metrics";
-import { formatMoney } from "@/lib/format/money";
+import { BUTTON_MIN_HEIGHT } from "@/components/ui/button";
+import { formatMoney, formatPercent } from "@/lib/format/money";
 import { INK_BLOCK } from "@/theme/tokens";
 
 type Props = {
@@ -13,10 +14,21 @@ type Props = {
   spentTotal: number;
   spentByCredits: number;
   spentPersonal: number;
-  /** Bank credit not yet released (credit − draws); null when the project has no bank credit. */
+  /**
+   * "Chưa giải ngân": the bank credit not yet released, credit − what the server counts as drawn
+   * (rule A, po.md §14). Null when the project has no bank credit. Below 0 reads "Vượt quá".
+   */
   bankRemaining: number | null;
-  /** Paid by the client on factures (releases generated from them); 0 hides the line. */
+  /** Paid by the client on factures (every client payment, ticked or not); 0 hides the line. */
   clientPaid?: number;
+  /** Opens the Chi phí list on the client payments; absent leaves the line as plain text. */
+  onOpenClientPayments?: () => void;
+  /**
+   * Manual "Giải ngân" rows flagged "Không phải tiền NH" (po.md §14.8): one more line of the
+   * bank figure's breakdown, apart and not deducted, shown only when count is 1 or more. It opens
+   * the same list as "Khách đã trả" (the Chi phí list on the type "Giải ngân").
+   */
+  notBankMoney?: { total: number; count: number };
   /**
    * Whether the caller holds `project:view_budget`. False swaps the headline
    * from "remaining to spend" (budget − spent) to plain total spent and drops
@@ -45,6 +57,19 @@ type Props = {
 };
 
 /**
+ * Wave 7, item 5: the hero's controls are drawn at least the platform's touch minimum (44 pt
+ * iOS, 48 dp Android and the web build): "Chi phí / Giải ngân / Trả lương" were `h-11`, 38.5 pt
+ * on the phone (1rem = 14 pt there), and the "Khách đã trả" line 17 dp with a hit slop that
+ * TalkBack and uiautomator do not count. Object styles, never a function (css-interop).
+ */
+const HERO_TOUCH = { minHeight: BUTTON_MIN_HEIGHT.sm } as const;
+/** A link line of the hero: its text keeps its size, centred in a touch-size band. */
+const HERO_LINE_TOUCH = {
+  minHeight: BUTTON_MIN_HEIGHT.sm,
+  justifyContent: "center",
+} as const;
+
+/**
  * 1b ink hero of the overview: "Còn lại để chi" 40px mono figure with a 104px ring gauge
  * (credit spend on-ink, personal spend muted, "61 % ĐÃ CHI" inside), the spent-of-credit
  * caption, the bank credit still to draw, then three quick actions — accent "+ Hoá đơn", outlined "Giải ngân" / "Trả lương".
@@ -56,6 +81,8 @@ export function OverviewHero({
   spentPersonal,
   bankRemaining,
   clientPaid = 0,
+  notBankMoney,
+  onOpenClientPayments,
   onAddInvoice,
   onAddRelease,
   onPayLabor,
@@ -115,22 +142,32 @@ export function OverviewHero({
                 className="mt-0.5 font-sans text-[12.5px] leading-[17px] text-ink-block-muted"
                 testID="overview-figure-bank"
               >
-                {t("dashboard.overview.bankRemaining")}{" "}
+                {/* Drawn above the credit: "Vượt quá" and the amount over, as the web's card. */}
+                {bankRemaining < 0
+                  ? t("dashboard.bankRelease.overDrawn")
+                  : t("dashboard.overview.bankRemaining")}{" "}
                 <Text className="font-mono text-on-ink-block">
-                  {formatMoney(bankRemaining)}
+                  {formatMoney(Math.abs(bankRemaining))}
                 </Text>
               </Text>
             ) : null}
             {clientPaid > 0 ? (
-              <Text
-                className="mt-0.5 font-sans text-[12.5px] leading-[17px] text-ink-block-muted"
-                testID="overview-figure-client-paid"
-              >
-                {t("dashboard.overview.clientPaid")}{" "}
-                <Text className="font-mono text-on-ink-block">
-                  {formatMoney(clientPaid)}
-                </Text>
-              </Text>
+              <ClientPaidLine
+                label={t("dashboard.overview.clientPaid")}
+                amount={formatMoney(clientPaid)}
+                onPress={onOpenClientPayments}
+              />
+            ) : null}
+            {bankRemaining !== null &&
+            notBankMoney &&
+            notBankMoney.count > 0 ? (
+              <NotBankMoneyLine
+                text={t("notBankMoney.breakdown", {
+                  amount: formatMoney(notBankMoney.total),
+                  count: notBankMoney.count,
+                })}
+                onPress={onOpenClientPayments}
+              />
             ) : null}
           </View>
           {canViewBudget ? (
@@ -154,7 +191,7 @@ export function OverviewHero({
                 className="font-mono text-[22px] leading-[26px] text-on-ink-block"
                 testID="overview-ring-pct"
               >
-                {measured ? `${budget.pct}%` : "—"}
+                {measured ? formatPercent(budget.pct) : "—"}
               </Text>
               <Text className="font-sans text-[10px] uppercase tracking-[0.8px] text-ink-block-muted">
                 {t("project.spent")}
@@ -171,7 +208,8 @@ export function OverviewHero({
             testID="overview-add-invoice"
             accessibilityRole="button"
             onPress={onAddInvoice}
-            className="h-11 flex-1 flex-row items-center justify-center gap-1.5 rounded-xl bg-ink-block-accent active:opacity-70"
+            className="flex-1 flex-row items-center justify-center gap-1.5 rounded-xl bg-ink-block-accent active:opacity-70"
+            style={HERO_TOUCH}
           >
             <Icon name="plus" size={15} color={INK_BLOCK.bg} />
             <Text
@@ -187,7 +225,8 @@ export function OverviewHero({
             testID="overview-add-release"
             accessibilityRole="button"
             onPress={onAddRelease}
-            className="h-11 flex-1 items-center justify-center rounded-xl border border-ink-block-line active:opacity-70"
+            className="flex-1 items-center justify-center rounded-xl border border-ink-block-line active:opacity-70"
+            style={HERO_TOUCH}
           >
             <Text className="font-sans-medium text-[13px] text-on-ink-block">
               {t("dashboard.overview.addRelease")}
@@ -199,7 +238,8 @@ export function OverviewHero({
             testID="overview-pay-labor"
             accessibilityRole="button"
             onPress={onPayLabor}
-            className="h-11 flex-1 items-center justify-center rounded-xl border border-ink-block-line active:opacity-70"
+            className="flex-1 items-center justify-center rounded-xl border border-ink-block-line active:opacity-70"
+            style={HERO_TOUCH}
           >
             <Text className="font-sans-medium text-[13px] text-on-ink-block">
               {t("dashboard.overview.payLabor")}
@@ -208,5 +248,77 @@ export function OverviewHero({
         ) : null}
       </View>
     </View>
+  );
+}
+
+/**
+ * "Không phải tiền NH: {amount} · {count} khoản" (po.md §14.8, phone): under "Khách đã trả", the
+ * manual "Giải ngân" rows that are not the bank's money. It opens the Chi phí list on "Giải ngân".
+ */
+function NotBankMoneyLine({
+  text,
+  onPress,
+}: {
+  text: string;
+  onPress?: () => void;
+}) {
+  const line = (
+    <Text
+      className="font-sans text-[12.5px] leading-[17px] text-ink-block-muted"
+      testID="overview-figure-not-bank-money"
+    >
+      {text}
+      {onPress ? " ›" : null}
+    </Text>
+  );
+  if (!onPress) return <View className="mt-0.5">{line}</View>;
+  return (
+    <Pressable
+      testID="overview-not-bank-money-link"
+      accessibilityRole="link"
+      accessibilityLabel={text}
+      onPress={onPress}
+      className="self-start active:opacity-70"
+      style={HERO_LINE_TOUCH}
+    >
+      {line}
+    </Pressable>
+  );
+}
+
+/**
+ * "Khách đã trả {amount}" (po.md §14.4, phone): opens the Chi phí list on the client payments.
+ * The link is drawn at least the touch minimum tall (`HERO_LINE_TOUCH`), its text centred.
+ */
+function ClientPaidLine({
+  label,
+  amount,
+  onPress,
+}: {
+  label: string;
+  amount: string;
+  onPress?: () => void;
+}) {
+  const text = (
+    <Text
+      className="font-sans text-[12.5px] leading-[17px] text-ink-block-muted"
+      testID="overview-figure-client-paid"
+    >
+      {label} <Text className="font-mono text-on-ink-block">{amount}</Text>
+      {onPress ? " ›" : null}
+    </Text>
+  );
+  if (!onPress) return <View className="mt-0.5">{text}</View>;
+  return (
+    <Pressable
+      testID="overview-client-paid-link"
+      accessibilityRole="link"
+      accessibilityLabel={`${label}, ${amount}`}
+      onPress={onPress}
+      className="self-start active:opacity-70"
+      style={HERO_LINE_TOUCH}
+    >
+      {text}
+    </Pressable>
   );
 }

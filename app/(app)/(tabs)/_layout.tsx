@@ -9,6 +9,7 @@ import { MenuSheet } from "@/components/shell/menu-sheet";
 import { NotificationsSheet } from "@/components/shell/notifications-sheet";
 import { ProjectSwitcherSheet } from "@/components/shell/project-switcher-sheet";
 import { ShellProvider } from "@/components/shell/shell-context";
+import { ShellSheetBackground } from "@/components/shell/shell-sheet";
 import {
   HIDDEN_ROUTES,
   TABS_BACK_BEHAVIOR,
@@ -27,26 +28,29 @@ export default function TabsLayout() {
     <SelectedProjectProvider>
       <ShellProvider>
         <View className="flex-1 bg-paper">
-          <Tabs
-            backBehavior={TABS_BACK_BEHAVIOR}
-            tabBar={(props) => <FloatingTabBar {...props} />}
-            // The hidden routes (a project section, an invoice detail…) are tab screens, so a
-            // back press from their first screen bubbles up here; "history" returns to the tab
-            // the user came from instead of the default "firstRoute" (always Overview).
-            screenOptions={{
-              headerShown: false,
-              sceneStyle: { backgroundColor: tokens.paper },
-              lazy: true,
-            }}
-          >
-            <Tabs.Screen name="index" />
-            <Tabs.Screen name="expenses" />
-            <Tabs.Screen name="labor" />
-            <Tabs.Screen name="planning" />
-            {HIDDEN_ROUTES.map((name) => (
-              <Tabs.Screen key={name} name={name} options={{ href: null }} />
-            ))}
-          </Tabs>
+          {/* Screen readers skip the tabs while a shell sheet is open. */}
+          <ShellSheetBackground>
+            <Tabs
+              backBehavior={TABS_BACK_BEHAVIOR}
+              tabBar={(props) => <FloatingTabBar {...props} />}
+              // The hidden routes (a project section, an invoice detail…) are tab screens, so a
+              // back press from their first screen bubbles up here; "history" returns to the tab
+              // the user came from instead of the default "firstRoute" (always Overview).
+              screenOptions={{
+                headerShown: false,
+                sceneStyle: { backgroundColor: tokens.paper },
+                lazy: true,
+              }}
+            >
+              <Tabs.Screen name="index" />
+              <Tabs.Screen name="expenses" />
+              <Tabs.Screen name="labor" />
+              <Tabs.Screen name="planning" />
+              {HIDDEN_ROUTES.map((name) => (
+                <Tabs.Screen key={name} name={name} options={{ href: null }} />
+              ))}
+            </Tabs>
+          </ShellSheetBackground>
           <ChatFab />
           <ProjectSwitcherSheet />
           <AccountSheet />

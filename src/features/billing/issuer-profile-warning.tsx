@@ -40,7 +40,7 @@ export function IssuerProfileWarning({
       testID="issuer-profile-warning"
       className="mb-4 rounded-[10px] bg-warning-tint p-3"
     >
-      <Text className="text-sm text-warning">
+      <Text className="text-sm text-ink">
         {t("billing.form.issuerProfile.missing", {
           name: company.legal_name,
           fields: labels.join(", "),

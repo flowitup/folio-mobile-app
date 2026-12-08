@@ -1,5 +1,6 @@
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, Text, View, useWindowDimensions } from "react-native";
 
 import { shortMonthLabel } from "@/components/ui/month-picker";
 import { Card } from "@/components/ui/primitives";
@@ -8,6 +9,7 @@ import {
   shortDayMonth,
 } from "@/features/dashboard/overview-cards";
 import type { Invoice, InvoiceType } from "@/features/invoices/invoice-types";
+import { isNotBankMoney } from "@/lib/dashboard/bank-release-metrics";
 import { capitalizeFirst } from "@/lib/format/date";
 import { formatMoney } from "@/lib/format/money";
 import { ledgerTypeOf } from "@/lib/invoices/group-invoices-by-month";
@@ -15,8 +17,31 @@ import { highlightRowTint, invoiceTotals } from "@/lib/invoices/invoice-totals";
 import { useTokens } from "@/theme/tokens";
 
 /**
- * 1b purse card on the ink hero: outlined r14, muted label + "71 %", 16px mono remaining,
- * 5px bar (company on-ink, personal accent).
+ * Below this window width the two purse cards stack in one column: side by side at 360 dp
+ * each card is about 130 px wide, which cut the purse name to "X…" and the amount.
+ */
+export const PURSE_CARDS_STACK_BELOW = 375;
+
+function usePurseCardsStacked(): boolean {
+  return useWindowDimensions().width < PURSE_CARDS_STACK_BELOW;
+}
+
+/** The hero row of the company and personal purse cards (one column on narrow phones). */
+export function PurseCardRow({ children }: { children: ReactNode }) {
+  const stacked = usePurseCardsStacked();
+  return (
+    <View
+      testID="expenses-purses"
+      className={stacked ? "mt-4 gap-2.5" : "mt-4 flex-row gap-2.5"}
+    >
+      {children}
+    </View>
+  );
+}
+
+/**
+ * 1b purse card on the ink hero: outlined r14, muted label + "71 %", 16px mono remaining
+ * with its status word on the line below, 5px bar (company on-ink, personal accent).
  */
 export function PurseCard({
   label,
@@ -41,40 +66,57 @@ export function PurseCard({
   const left = Math.round((released - spent) * 100) / 100;
   // Spent with nothing released: say what was spent, not "−X left".
   const unfunded = released <= 0 && spent > 0;
+  const over = !unfunded && left < 0;
+  // An overspent purse carries a real minus sign (U+2212): the status word was the only
+  // negative cue, and it was the part a narrow card cut off.
+  const figure = unfunded
+    ? formatMoney(spent)
+    : over
+      ? `−${formatMoney(-left)}`
+      : formatMoney(left);
+  const stacked = usePurseCardsStacked();
   return (
     <View
-      className="flex-1 rounded-[14px] border border-ink-block-line p-3"
+      className={`rounded-[14px] border border-ink-block-line p-3 ${stacked ? "" : "flex-1"}`}
       testID={testID}
     >
-      <View className="flex-row justify-between gap-2">
+      {/* Wave 7, item 6: at font 150 % "chưa được cấp vốn" took the whole row and the name
+          was cut to one letter. The status now goes under the name when both do not fit. */}
+      <View
+        testID={`${testID}-head`}
+        className="flex-row flex-wrap justify-between gap-x-2 gap-y-0.5"
+      >
         <Text
-          className="min-w-0 flex-1 font-sans text-[11px] leading-[14px] text-ink-block-muted"
-          numberOfLines={1}
+          testID={`${testID}-label`}
+          className="shrink grow font-sans text-[11px] leading-[14px] text-ink-block-muted"
+          numberOfLines={2}
         >
           {label}
         </Text>
         <Text
-          className={`font-sans text-[11px] leading-[14px] ${pct > 100 || unfunded ? "text-negative" : "text-ink-block-muted"}`}
+          className={`font-sans text-[11px] leading-[14px] ${pct > 100 || unfunded ? "text-ink-block-negative" : "text-ink-block-muted"}`}
           testID={`${testID}-pct`}
         >
           {unfunded ? t("invoices.summary.unfunded") : `${pct} %`}
         </Text>
       </View>
       <Text
-        className={`mt-1.5 font-mono text-base leading-5 ${!unfunded && left < 0 ? "text-negative" : "text-on-ink-block"}`}
+        className={`mt-1.5 font-mono text-base leading-5 ${over ? "text-ink-block-negative" : "text-on-ink-block"}`}
         numberOfLines={1}
         adjustsFontSizeToFit
         testID={`${testID}-figure`}
       >
-        {formatMoney(unfunded ? spent : Math.abs(left))}
-        <Text className="font-sans text-[11px] text-ink-block-muted">
-          {" "}
-          {unfunded
-            ? t("invoices.summary.spentLower")
-            : left < 0
-              ? t("invoices.summary.overLower")
-              : t("invoices.summary.left")}
-        </Text>
+        {figure}
+      </Text>
+      <Text
+        testID={`${testID}-status`}
+        className="font-sans text-[11px] leading-[14px] text-ink-block-muted"
+      >
+        {unfunded
+          ? t("invoices.summary.spentLower")
+          : over
+            ? t("invoices.summary.overLower")
+            : t("invoices.summary.left")}
       </Text>
       <View className="mt-2 h-[5px] overflow-hidden rounded-[3px] bg-ink-block-tile">
         <View
@@ -131,7 +173,7 @@ export function PendingRefundBanner({
         <Text className="font-mono">{formatMoney(total)}</Text>
       </Text>
       {onPress ? (
-        <Text className="font-sans-semibold text-xs text-accent-ink">
+        <Text className="font-sans-semibold text-xs text-ink">
           {t("expenses.view")} ›
         </Text>
       ) : null}
@@ -150,11 +192,14 @@ export function invoiceTva(items: Invoice["items"]): number {
   return invoiceTotals(items).tva;
 }
 
-/** Row badge: refund state (warning while pending), avoir settlement, or "auto". */
+/**
+ * Row badge: refund state (warning while pending), avoir settlement, "auto", or the stamp
+ * "Không phải tiền NH" on a flagged manual "Giải ngân" (po.md §14.8: ink on tint, not orange).
+ */
 export function invoiceBadge(
   invoice: Invoice,
   t: (key: string) => string,
-): { label: string; tone: "warning" | "muted" } | null {
+): { label: string; tone: "warning" | "muted" | "stamp" } | null {
   if (invoice.refundable_status)
     return {
       label: t(`invoices.refund.${invoice.refundable_status}`),
@@ -166,6 +211,8 @@ export function invoiceBadge(
     return { label: t("invoices.auto"), tone: "muted" };
   if (invoice.type === "released_funds" && invoice.is_cash_advance)
     return { label: t("invoices.cashAdvance"), tone: "muted" };
+  if (isNotBankMoney(invoice))
+    return { label: t("notBankMoney.stamp"), tone: "stamp" };
   return null;
 }
 
@@ -237,7 +284,14 @@ export function ExpenseRow({
           {released && invoice.total_amount > 0 ? "+" : ""}
           {formatMoney(invoice.total_amount)}
         </Text>
-        {badge ? (
+        {badge?.tone === "stamp" ? (
+          <Text
+            testID={`invoice-row-stamp-${invoice.id}`}
+            className="mt-0.5 overflow-hidden rounded bg-paper-2 px-1.5 py-px font-sans-medium text-[10.5px] text-ink"
+          >
+            {badge.label}
+          </Text>
+        ) : badge ? (
           <Text
             className={`mt-0.5 font-sans-medium text-[10.5px] ${badge.tone === "warning" ? "text-accent-ink" : "text-muted"}`}
           >

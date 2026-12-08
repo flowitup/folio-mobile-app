@@ -24,6 +24,7 @@ import {
 import { Select } from "@/components/ui/select";
 import { Sheet } from "@/components/ui/sheet";
 import { showToast } from "@/components/ui/toast";
+import { defaultWageMethodId } from "@/features/companies/payment-methods-api";
 import {
   useCreateInvoice,
   useDeleteInvoice,
@@ -31,6 +32,7 @@ import {
   usePaymentMethods,
 } from "@/features/invoices/invoices-api";
 import { useLaborMonthlySummary, useWorkers } from "@/features/labor/labor-api";
+import { OwedWorkersList } from "@/features/labor/owed-workers";
 import { RestrictedNotice } from "@/features/labor/restricted-area";
 import { projectCan, useProject } from "@/features/projects/projects-api";
 import {
@@ -56,6 +58,9 @@ import { useRefetchOnFocus } from "@/lib/query/use-refetch-on-focus";
 import { useTokens } from "@/theme/tokens";
 import { refreshKeys, usePullToRefresh } from "@/lib/query/use-pull-to-refresh";
 
+/** In list mode the months view's reads stay off, focus included. */
+const noRefetch = () => undefined;
+
 const STATUS_TONE = {
   paid: "success",
   partial: "warning",
@@ -67,43 +72,76 @@ const STATUS_TONE = {
 /**
  * Salaries: one worker at a time, every month with work or a payment, earned vs paid, and
  * (admin / manager) mark a month paid — records a labor payment — or unpaid — removes them.
+ *
+ * As a route ("Lương" in the Menu), someone who sees every worker opens first on who is still
+ * owed (C4, po.md §4); a tap pushes this same route with `?worker=<id>` on that worker's months,
+ * so Back comes to the list where it was, refreshed on focus. Worker mode (a `projectId` prop)
+ * and a member without the full labor view open on the months straight away, as before.
  */
 export default function ProjectSalariesSection({
   projectId,
+  bottomPadding,
 }: {
   /** Worker mode renders this section as a tab for the selected project instead of a route. */
   projectId?: string;
+  /** End padding of the list when it is that tab, which the chat button floats over. */
+  bottomPadding?: number;
 }) {
   const { t } = useTranslation();
-  const params = useLocalSearchParams<{ id: string }>();
+  const params = useLocalSearchParams<{ id: string; worker?: string }>();
   const id = projectId ?? params.id;
   const { user } = useAuth();
   const project = useProject(id);
   // Deactivated workers can still be owed wages.
   const workers = useWorkers(id, true, true);
-  const [workerId, setWorkerId] = useState<string | null>(null);
+  const fullLaborView = hasFullLaborView(project.data, user);
+  // Worker mode (the `projectId` prop) without the full labor view is the worker's own pay,
+  // with no worker picker (po.md B8: "besides their own days and pay"; pickers are not
+  // reachable in worker mode): only the row linked to this account. A worker an administrator
+  // gave "Xem lương người khác" (`project:view_pay`) keeps the picker and the crew, as the
+  // server answers him (PO Q3, wave 6).
+  const ownOnly = projectId !== undefined && !fullLaborView;
+  const rows = useMemo(
+    () =>
+      ownOnly && workers.data
+        ? workers.data.filter(
+            (row) => Boolean(row.user_id) && row.user_id === user?.id,
+          )
+        : workers.data,
+    [ownOnly, workers.data, user?.id],
+  );
+  const [workerId, setWorkerId] = useState<string | null>(
+    projectId === undefined ? (params.worker ?? null) : null,
+  );
   const worker =
-    (workers.data ?? []).find((w) => w.id === workerId) ??
-    (workers.data ?? []).find((w) => w.is_active) ??
-    workers.data?.[0];
-  const monthly = useLaborMonthlySummary(id);
-  const laborInvoices = useInvoices(id, {
+    (rows ?? []).find((w) => w.id === workerId) ??
+    (rows ?? []).find((w) => w.is_active) ??
+    rows?.[0];
+  // The owed list is the route's first screen for whoever sees every worker (C4).
+  const listFirst = projectId === undefined && !params.worker;
+  const listMode = listFirst && (project.isPending || fullLaborView);
+  // The months view's reads wait until it is shown: the list needs none of them (an empty id
+  // keeps a query off). A tap on a worker opens a new screen with `?worker=`, which reads them.
+  const monthsId = listMode ? "" : id;
+  const monthly = useLaborMonthlySummary(monthsId);
+  const laborInvoices = useInvoices(monthsId, {
     type: "labor",
     workerId: worker?.id ?? null,
   });
-  const paymentMethods = usePaymentMethods(project.data?.company_id);
+  const paymentMethods = usePaymentMethods(
+    listMode ? undefined : project.data?.company_id,
+  );
   // Salaries speak of payments, never of invoices: one toast from this screen, none per row.
   const createInvoice = useCreateInvoice(id, { silent: true });
   const deleteInvoice = useDeleteInvoice(id, { silent: true });
-  useRefetchOnFocus(monthly.refetch);
-  useRefetchOnFocus(laborInvoices.refetch);
+  useRefetchOnFocus(listMode ? noRefetch : monthly.refetch);
+  useRefetchOnFocus(listMode ? noRefetch : laborInvoices.refetch);
   const pullToRefresh = usePullToRefresh([refreshKeys.projects]);
   const canManage = projectCan(
     project.data,
     "project:manage_invoices",
     user?.permissions,
   );
-  const fullLaborView = hasFullLaborView(project.data, user);
 
   const months = useMemo(
     () =>
@@ -130,6 +168,9 @@ export default function ProjectSalariesSection({
   function openPay(row: SalaryMonth) {
     setPaying(row);
     setAmount(formatAmountInput(Math.max(row.remaining, 0) || row.earned));
+    // The company's wage default opens selected (po.md §2.2); without one, the field is as today.
+    const fallback = defaultWageMethodId(paymentMethods.data);
+    if (fallback) setMethodId(fallback);
     paySheet.current?.present();
   }
 
@@ -183,11 +224,43 @@ export default function ProjectSalariesSection({
     monthly.isPending ||
     (worker && laborInvoices.isPending);
 
+  if (listMode)
+    return (
+      <View className="flex-1 bg-paper">
+        <ScrollView
+          refreshControl={pullToRefresh}
+          contentContainerClassName="p-4 pb-12"
+          testID="salaries-owed-screen"
+        >
+          {project.isPending ? (
+            <ActivityIndicator className="mt-4" />
+          ) : (
+            <OwedWorkersList
+              projectId={id}
+              workers={workers.data}
+              onOpenWorker={(next) =>
+                router.push(
+                  `/projects/${id}/salaries?worker=${encodeURIComponent(next)}`,
+                )
+              }
+            />
+          )}
+        </ScrollView>
+      </View>
+    );
+
   return (
     <View className="flex-1 bg-paper">
       <ScrollView
         refreshControl={pullToRefresh}
-        contentContainerClassName="p-4 pb-12"
+        contentContainerClassName={
+          bottomPadding === undefined ? "p-4 pb-12" : "p-4"
+        }
+        contentContainerStyle={
+          bottomPadding === undefined
+            ? undefined
+            : { paddingBottom: bottomPadding }
+        }
       >
         {(workers.isError && !workers.data) ||
         (monthly.isError && !monthly.data) ? (
@@ -200,7 +273,7 @@ export default function ProjectSalariesSection({
             }}
           />
         ) : null}
-        {workers.data && workers.data.length === 0 ? (
+        {rows && rows.length === 0 ? (
           fullLaborView ? (
             <EmptyState message={t("salaries.noWorkers")} />
           ) : (
@@ -209,12 +282,12 @@ export default function ProjectSalariesSection({
             <RestrictedNotice message={t("labor.restricted.salaries")} />
           )
         ) : null}
-        {(workers.data?.length ?? 0) > 0 ? (
+        {!ownOnly && (rows?.length ?? 0) > 0 ? (
           <Select
             testID="salaries-worker"
             label={t("salaries.worker")}
             value={worker?.id ?? null}
-            options={(workers.data ?? []).map((w) => ({
+            options={(rows ?? []).map((w) => ({
               value: w.id,
               label: w.is_active
                 ? w.name
@@ -225,7 +298,7 @@ export default function ProjectSalariesSection({
         ) : null}
         {loading ? <ActivityIndicator className="mt-4" /> : null}
         {worker && !loading ? (
-          <Card className="mb-3">
+          <Card className="mb-3" testID="salaries-totals">
             <View className="flex-row justify-between">
               <Text className="text-sm text-muted-foreground">
                 {t("salaries.totalEarned")}
@@ -242,20 +315,32 @@ export default function ProjectSalariesSection({
                 {formatMoney(totals.paid)}
               </Text>
             </View>
+            {/* Each month stands alone: what is owed and what was overpaid are two lines,
+                never netted into one figure. */}
             <View className="flex-row justify-between">
               <Text className="text-base font-semibold text-primary">
-                {/* Never a negative amount "left to pay": overpaid is said as such. */}
-                {totals.remaining < 0
-                  ? t("salaries.status.overpaid")
-                  : t("salaries.outstanding")}
+                {t("salaries.outstanding")}
               </Text>
               <Text
                 testID="salaries-outstanding"
                 className={`text-base font-semibold ${totals.remaining > 0 ? "text-danger" : "text-primary"}`}
               >
-                {formatMoney(Math.abs(totals.remaining))}
+                {formatMoney(totals.remaining)}
               </Text>
             </View>
+            {totals.overpaid > 0 ? (
+              <View className="flex-row justify-between">
+                <Text className="text-base font-semibold text-primary">
+                  {t("salaries.status.overpaid")}
+                </Text>
+                <Text
+                  testID="salaries-overpaid"
+                  className="text-base font-semibold text-primary"
+                >
+                  {formatMoney(totals.overpaid)}
+                </Text>
+              </View>
+            ) : null}
             {!canManage ? (
               <Text className="mt-2 text-xs text-muted-foreground">
                 {t("salaries.readOnly")}

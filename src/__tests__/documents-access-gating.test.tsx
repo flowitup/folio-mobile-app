@@ -4,6 +4,7 @@ import i18n from "@/i18n";
 import { ok, renderWithProviders } from "./helpers/release-qa-fixtures";
 
 import ProjectDocumentsSection from "../../app/(app)/(tabs)/projects/[id]/documents";
+import { MediaTabs } from "@/components/shell/media-tabs";
 import { MenuSheet } from "@/components/shell/menu-sheet";
 
 // D9: the documents area of a project — listing included — is closed to a caller without
@@ -117,11 +118,20 @@ describe("documents access (D9)", () => {
       expect(mockAuthedFetch).not.toHaveBeenCalled();
     });
 
-    it("hides the documents row of the Menu sheet", async () => {
+    it("keeps 'Ảnh & tài liệu' in the Menu sheet but without the documents tab (L31)", async () => {
       await renderWithProviders(<MenuSheet />);
 
       expect(await screen.findByTestId("menu-section-notes")).toBeTruthy();
+      expect(screen.getByTestId("menu-section-media")).toBeTruthy();
       expect(screen.queryByTestId("menu-section-documents")).toBeNull();
+
+      await renderWithProviders(
+        <MediaTabs projectId={PROJECT_ID} current="photos" />,
+      );
+      await projectsListLoaded();
+      expect(await screen.findByTestId("media-tab-photos")).toBeTruthy();
+      expect(screen.getByTestId("media-tab-analyses")).toBeTruthy();
+      expect(screen.queryByTestId("media-tab-documents")).toBeNull();
     });
   });
 
@@ -141,10 +151,22 @@ describe("documents access (D9)", () => {
       await waitFor(() => expect(mockAuthedFetch).toHaveBeenCalled());
     });
 
-    it("keeps the documents row of the Menu sheet", async () => {
+    it("keeps the documents tab of 'Ảnh & tài liệu', first in the B14 order (L31)", async () => {
       await renderWithProviders(<MenuSheet />);
+      expect(await screen.findByTestId("menu-section-media")).toBeTruthy();
 
-      expect(await screen.findByTestId("menu-section-documents")).toBeTruthy();
+      await renderWithProviders(
+        <MediaTabs projectId={PROJECT_ID} current="photos" />,
+      );
+      expect(await screen.findByTestId("media-tab-documents")).toBeTruthy();
+      const tabs = screen
+        .getAllByRole("tab")
+        .map((tab) => String(tab.props.testID));
+      expect(tabs).toEqual([
+        "media-tab-documents",
+        "media-tab-photos",
+        "media-tab-analyses",
+      ]);
     });
   });
 });

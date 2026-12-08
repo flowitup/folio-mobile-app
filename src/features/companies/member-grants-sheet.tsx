@@ -102,7 +102,7 @@ export const MemberGrantsSheet = forwardRef<BottomSheetModal, Props>(
         <Sheet
           ref={ref}
           title={t("companies.members.grants.title", {
-            name: member ? memberDisplayName(member) : "",
+            name: member ? memberDisplayName(member, t) : "",
           })}
           snapPoints={["85%"]}
         >

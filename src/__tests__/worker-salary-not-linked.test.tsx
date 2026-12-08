@@ -145,9 +145,11 @@ describe("worker salary tab without a linked worker", () => {
     await renderWithProviders(<ExpensesTab />);
 
     expect(await screen.findByTestId("worker-salary-title")).toBeTruthy();
-    // Awaiting the picker lets the workers query settle inside act(), which is also what proves
-    // the shared salaries section — not the not-linked card — is what rendered.
-    expect(await screen.findByTestId("salaries-worker")).toBeTruthy();
+    // Awaiting the totals lets the workers query settle inside act(), which is also what proves
+    // the shared salaries section — not the not-linked card — is what rendered. Worker mode
+    // draws no worker picker there (B8).
+    expect(await screen.findByTestId("salaries-totals")).toBeTruthy();
+    expect(screen.queryByTestId("salaries-worker")).toBeNull();
     expect(screen.queryByTestId("worker-salary-not-linked")).toBeNull();
   });
 });

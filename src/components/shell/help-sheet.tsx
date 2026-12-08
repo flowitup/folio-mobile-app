@@ -186,7 +186,7 @@ function TopicDetail({
         {topic.steps.map((step, index) => (
           <View key={`${topic.id}-step-${index}`} className="flex-row gap-2.5">
             <View className="mt-px h-5 w-5 items-center justify-center rounded-full bg-accent-tint">
-              <Text className="font-sans-semibold text-[11px] text-accent-ink">
+              <Text className="font-sans-semibold text-[11px] text-ink">
                 {index + 1}
               </Text>
             </View>

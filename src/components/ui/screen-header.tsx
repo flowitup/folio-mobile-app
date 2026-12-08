@@ -1,5 +1,6 @@
 import { useRouter } from "expo-router";
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -21,6 +22,7 @@ type Props = {
  * is no history (deep link).
  */
 export function ScreenHeader({ title, back = false, onBack, right }: Props) {
+  const { t } = useTranslation();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const tokens = useTokens();
@@ -34,6 +36,7 @@ export function ScreenHeader({ title, back = false, onBack, right }: Props) {
         <Pressable
           testID="header-back"
           accessibilityRole="button"
+          accessibilityLabel={t("common.back")}
           onPress={() => {
             const leave =
               onBack ??

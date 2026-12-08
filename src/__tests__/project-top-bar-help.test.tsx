@@ -126,7 +126,11 @@ describe("ProjectTopBar help control", () => {
     expect(screen.getByTestId("help-sheet")).toBeTruthy();
     expect(screen.queryByTestId("notifications-sheet")).toBeNull();
 
-    await fireEvent.press(screen.getByTestId("top-bar-bell"));
+    // The open help sheet is modal for screen readers, so the bar behind it is hidden from
+    // them; what is checked here is only which sheet the bell opens.
+    await fireEvent.press(
+      screen.getByTestId("top-bar-bell", { includeHiddenElements: true }),
+    );
     expect(screen.getByTestId("notifications-sheet")).toBeTruthy();
   });
 

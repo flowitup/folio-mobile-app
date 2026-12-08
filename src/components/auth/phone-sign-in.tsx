@@ -245,7 +245,7 @@ export function PhoneSignIn({ signup }: { signup: boolean }) {
           loading={submitting}
           disabled={!canSend}
           onPress={() => void sendCode()}
-          className="h-[52px]"
+          size="lg"
         />
         {signup ? (
           <Pressable
@@ -319,7 +319,12 @@ export function PhoneSignIn({ signup }: { signup: boolean }) {
         }
       />
       {error === null ? (
-        <View className="mb-[18px] mt-3 flex-row items-center justify-between">
+        <View
+          testID="login-code-timers"
+          // Wave 7, item 6: at 360 dp and font 150 % "Gửi lại sau 55 giây" and "Hết hạn sau 5
+          // phút" ran together; the second now goes to its own line when both do not fit.
+          className="mb-[18px] mt-3 flex-row flex-wrap items-center justify-between gap-x-3 gap-y-1"
+        >
           <Pressable
             testID="login-resend"
             accessibilityRole="button"
@@ -385,7 +390,7 @@ export function PhoneSignIn({ signup }: { signup: boolean }) {
         loading={submitting}
         disabled={!canVerify}
         onPress={() => void verify()}
-        className="h-[52px]"
+        size="lg"
       />
       <Text className="mt-4 text-center font-sans text-[12.5px] text-muted">
         {t("login.autoSubmitHint")}

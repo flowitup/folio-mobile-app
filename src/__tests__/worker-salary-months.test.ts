@@ -67,10 +67,27 @@ describe("buildWorkerSalaryMonths", () => {
       ["2026-07", 0, 0, 50, "overpaid"],
     ]);
     expect(months[0].invoices.map((i) => i.id)).toEqual(["b"]);
+    // Each month stands alone: September still owes 200 and July's 50 is overpaid. The two
+    // are never netted into 150.
     expect(salaryTotals(months)).toEqual({
       earned: 900,
       paid: 750,
-      remaining: 150,
+      remaining: 200,
+      overpaid: 50,
+    });
+  });
+  it("owes and overpays nothing once every month is settled", () => {
+    const months = buildWorkerSalaryMonths(
+      rows,
+      [inv("a", 600, "2026-08"), inv("b", 300, "2026-09")],
+      "w1",
+    );
+    expect(months.map((m) => m.status)).toEqual(["paid", "paid"]);
+    expect(salaryTotals(months)).toEqual({
+      earned: 900,
+      paid: 900,
+      remaining: 0,
+      overpaid: 0,
     });
   });
   it("flags months with work but no payment as unpaid", () => {
@@ -103,6 +120,30 @@ describe("buildWorkerSalaryMonths", () => {
     expect(unassigned.invoices.map((i) => i.id)).toEqual(["e"]);
     // The screen's "Total paid" now matches the labor tab, which counts every labor invoice.
     expect(salaryTotals(months).paid).toBe(800);
+  });
+
+  it("lets a payment without a service month settle no month", () => {
+    const noMonth = {
+      id: "e",
+      type: "labor",
+      total_amount: 300,
+      service_month: null,
+      worker_id: "w1",
+      issue_date: "2026-09-18",
+    } as unknown as Invoice;
+    const months = buildWorkerSalaryMonths(
+      rows,
+      [inv("a", 600, "2026-08"), noMonth],
+      "w1",
+    );
+    // September's 300 is still owed although 300 more were paid with no month; that payment
+    // is no overpaid month either. It only counts in the total paid.
+    expect(salaryTotals(months)).toEqual({
+      earned: 900,
+      paid: 900,
+      remaining: 300,
+      overpaid: 0,
+    });
   });
 });
 
@@ -140,6 +181,19 @@ describe("each month stands alone", () => {
       month: "2026-10",
       status: "unpaid",
       remaining: 149.99,
+    });
+  });
+
+  it("keeps October owed in the totals instead of a 0,02 € overpayment", () => {
+    const totals = salaryTotals(
+      buildWorkerSalaryMonths(monthly, [inv("p", 250, "2026-09", "w2")], "w2"),
+    );
+    // Netted, 249,98 earned − 250 paid read "overpaid 0,02 €" while October is unpaid.
+    expect(totals).toEqual({
+      earned: 249.98,
+      paid: 250,
+      remaining: 149.99,
+      overpaid: 150.01,
     });
   });
 });

@@ -2,13 +2,14 @@
   "expo": {
     "name": "Folio",
     "slug": "folio-mobile-app",
-    "version": "0.5.33",
+    "version": "0.5.34",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "folio",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "ios": {
+      "userInterfaceStyle": "automatic",
       "associatedDomains": [
         "applinks:folio.flowitup.com"
       ],

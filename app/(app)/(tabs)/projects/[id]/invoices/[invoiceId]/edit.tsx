@@ -9,6 +9,7 @@ import { useInvoice, useUpdateInvoice } from "@/features/invoices/invoices-api";
 import { useDiscardGuard } from "@/features/invoices/use-discard-guard";
 import { useProject, useProjects } from "@/features/projects/projects-api";
 import { useProjectCan } from "@/features/projects/use-project-can";
+import { backOr } from "@/lib/navigation/back-or";
 
 export default function EditInvoiceScreen() {
   const { t } = useTranslation();
@@ -64,7 +65,7 @@ export default function EditInvoiceScreen() {
           update.mutate(payload, {
             onSuccess: () => {
               guard.allowLeave();
-              router.back();
+              backOr(router, `/projects/${id}/invoices/${invoiceId}`);
             },
           })
         }

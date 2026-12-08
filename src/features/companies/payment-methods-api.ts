@@ -72,3 +72,20 @@ export function useDeletePaymentMethod(companyId: string) {
     successMessage: t("common.saved"),
   });
 }
+
+/**
+ * The company's "Mặc định khi trả lương" (po.md §2.2, C2): the one method the server marks
+ * `is_default` (S3-BE-2), if it is still active. The phone's wage pay sheets open with it
+ * selected; the user can change or empty the field. `null` when none is set or the server
+ * does not send the flag yet: the field then opens as today.
+ */
+export function defaultWageMethodId(
+  methods: readonly PaymentMethod[] | undefined,
+): string | null {
+  const found = (methods ?? []).find(
+    (m) =>
+      m.is_active &&
+      (m as PaymentMethod & { is_default?: boolean }).is_default === true,
+  );
+  return found?.id ?? null;
+}

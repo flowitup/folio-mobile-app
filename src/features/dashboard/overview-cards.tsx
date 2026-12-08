@@ -5,30 +5,33 @@ import { Pressable, Text, View } from "react-native";
 import { shortMonthLabel } from "@/components/ui/month-picker";
 import { Card } from "@/components/ui/primitives";
 import { FitFigure } from "@/features/dashboard/fit-figure";
-import { localeTag } from "@/lib/format/date";
+import {
+  formatDayMonth,
+  formatMonth,
+  formatMonthName,
+} from "@/lib/format/date";
 import { SectionLink } from "@/components/ui/typography";
 import type { AgendaGroup } from "@/lib/dashboard/overview-agenda";
 import {
   sharedMonthlyMax,
   type TypeMonthlyBucket,
 } from "@/lib/dashboard/overview-metrics";
-import { formatMoney, formatNumber } from "@/lib/format/money";
+import {
+  formatMoney,
+  formatMoneyCompact,
+  formatPercent,
+} from "@/lib/format/money";
 import { useTokens } from "@/theme/tokens";
 import type { Tokens } from "@/theme/tokens";
 
 /** `dd/mm` for the compact mono dates of the overview tables. */
 export function shortDayMonth(iso: string | null | undefined): string {
-  if (!iso) return "";
-  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
-  return match ? `${match[3]}/${match[2]}` : "";
+  return formatDayMonth(iso);
 }
 
-/** `+17 %`, `−12 %`, `0 %`; null when there is no previous month to compare with. */
+/** `+17 %`, `−12 %`, `0 %`; "—" when there is no previous month to compare with. */
 export function formatDelta(deltaPct: number | null): string {
-  if (deltaPct == null) return "—";
-  if (deltaPct > 0) return `+${deltaPct} %`;
-  if (deltaPct < 0) return `−${Math.abs(deltaPct)} %`;
-  return "0 %";
+  return formatPercent(deltaPct, { signed: true });
 }
 
 /**
@@ -39,19 +42,29 @@ export function deltaColor(_deltaPct: number | null, tokens: Tokens): string {
   return tokens.muted;
 }
 
+/**
+ * The month of a "YYYY-MM" key inside a sentence ("Aucune dépense en décembre"): its long name,
+ * and its number for Vietnamese ("tháng 12"), whose month name alone starts with a capital.
+ */
+export function monthInSentence(key: string): {
+  month: string;
+  monthNumber: number;
+} {
+  return {
+    month: formatMonthName(key),
+    monthNumber: Number(key.slice(5, 7)),
+  };
+}
+
 /** Axis tick for a "YYYY-MM" month: the short month name ("mai", "sept."), "T9" in Vietnamese. */
 export function monthTick(key: string): string {
   const m = Number(key.slice(5, 7));
   return i18n.language === "vi" ? `T${m}` : shortMonthLabel(key);
 }
 
-/** A bar's value in a few characters: "850", "1,2 k", "12 k", "1,5 M". */
+/** A bar's value in a few characters, the case table's chart form: "850 €", "1,2 k€", "1 250,0 k€". */
 export function compactAmount(value: number): string {
-  const abs = Math.abs(value);
-  if (abs < 1000) return formatNumber(Math.round(value), 0);
-  if (abs < 1_000_000)
-    return `${formatNumber(value / 1000, abs < 10_000 ? 1 : 0)} k`;
-  return `${formatNumber(value / 1_000_000, 1)} M`;
+  return formatMoneyCompact(value);
 }
 
 type ExpenseFilters = { month?: string; type?: string };
@@ -70,6 +83,7 @@ export function expenseTypeColor(tokens: Tokens): Record<string, string> {
 /**
  * 1b "Chi tháng 9" card (r20, shadow): month total + delta, a 14px stacked bar of the month's
  * spend by type, then a 3-column grid of type / mono amount / delta. Tapping opens the ledger.
+ * A month or a type with nothing spent yet says so in words instead of "−100 %" or "—".
  */
 export function MonthSpendCard({
   buckets,
@@ -87,11 +101,19 @@ export function MonthSpendCard({
   const { t } = useTranslation();
   const tokens = useTokens();
   const colors = expenseTypeColor(tokens);
-  const current = buckets.map((bucket) => ({
-    ...bucket,
-    value: Math.max(0, bucket.monthly[bucket.monthly.length - 1]?.total ?? 0),
-  }));
+  const current = buckets.map((bucket) => {
+    const month = bucket.monthly[bucket.monthly.length - 1];
+    return {
+      ...bucket,
+      value: Math.max(0, month?.total ?? 0),
+      // Nothing spent on this type yet this month: its percentage would read −100 % or a
+      // bare "—", so the card says it in words instead (PO rule, L0-18).
+      noSpend: (month?.count ?? 0) === 0,
+    };
+  });
   const sum = current.reduce((acc, bucket) => acc + bucket.value, 0);
+  const noSpend = current.every((bucket) => bucket.noSpend);
+  const noComparison = t("invoices.summary.noComparison");
   return (
     <Pressable
       testID="overview-spend-by-type"
@@ -106,14 +128,27 @@ export function MonthSpendCard({
               month: shortMonthLabel(currentMonthKey),
             })}
           </Text>
-          <Text className="font-mono-semibold text-[15px] text-ink">
+          <Text
+            testID="overview-spend-total"
+            className="font-mono-semibold text-[15px] text-ink"
+            accessibilityLabel={
+              !noSpend && totalDeltaPct == null
+                ? `${formatMoney(totalCurrent)}, ${noComparison}`
+                : undefined
+            }
+          >
             {formatMoney(totalCurrent)}
             <Text
-              className="font-mono text-xs"
+              className={noSpend ? "font-sans text-xs" : "font-mono text-xs"}
               style={{ color: deltaColor(totalDeltaPct, tokens) }}
             >
               {"  "}
-              {formatDelta(totalDeltaPct)}
+              {noSpend
+                ? t(
+                    "invoices.summary.noSpendInMonth",
+                    monthInSentence(currentMonthKey),
+                  )
+                : formatDelta(totalDeltaPct)}
             </Text>
           </Text>
         </View>
@@ -140,7 +175,15 @@ export function MonthSpendCard({
               key={bucket.type}
               testID={`overview-type-open-${bucket.type}`}
               accessibilityRole="button"
-              accessibilityLabel={`${t(`expenses.filters.${bucket.type}`)} · ${formatMoney(bucket.value)}`}
+              accessibilityLabel={[
+                t(`expenses.filters.${bucket.type}`),
+                formatMoney(bucket.value),
+                bucket.noSpend
+                  ? t("invoices.summary.noSpendShort")
+                  : bucket.deltaPct == null
+                    ? noComparison
+                    : formatDelta(bucket.deltaPct),
+              ].join(" · ")}
               onPress={() =>
                 onOpenExpenses({ month: currentMonthKey, type: bucket.type })
               }
@@ -165,10 +208,17 @@ export function MonthSpendCard({
                 size={14}
               />
               <Text
-                className="font-mono-regular text-[11px]"
+                testID={`overview-type-delta-${bucket.type}`}
+                className={
+                  bucket.noSpend
+                    ? "font-sans text-[11px]"
+                    : "font-mono-regular text-[11px]"
+                }
                 style={{ color: deltaColor(bucket.deltaPct, tokens) }}
               >
-                {formatDelta(bucket.deltaPct)}
+                {bucket.noSpend
+                  ? t("invoices.summary.noSpendShort")
+                  : formatDelta(bucket.deltaPct)}
               </Text>
             </Pressable>
           ))}
@@ -183,11 +233,7 @@ const TREND_BAR_AREA = 56;
 const TREND_VALUE_H = 14;
 
 function formatMonthLong(key: string): string {
-  const [y, m] = key.split("-").map(Number);
-  return new Intl.DateTimeFormat(localeTag(), {
-    month: "long",
-    year: "numeric",
-  }).format(new Date(y, m - 1, 1));
+  return formatMonth(key);
 }
 
 /**
@@ -308,7 +354,8 @@ export function TypeTrendsCard({
 
 const AGENDA_PILL = {
   overdue: { box: "bg-negative-tint", text: "text-negative" },
-  today: { box: "bg-accent-tint", text: "text-accent-ink" },
+  // Ink on the accent tint: the accent text colour stays under 4.5:1 there.
+  today: { box: "bg-accent-tint", text: "text-ink" },
 } as const;
 
 /**

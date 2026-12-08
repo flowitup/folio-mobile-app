@@ -1,4 +1,4 @@
-import { localeTag, toIsoDate } from "@/lib/format/date";
+import { formatDate, toIsoDate } from "@/lib/format/date";
 
 /** API timestamp (naive UTC, `…Z` or `…+00:00`) as a Date; null when it cannot be read. */
 function parseInstant(iso: string): Date | null {
@@ -18,9 +18,9 @@ export type EventTime =
   { day: "today" | "yesterday"; time: string } | { day: "date"; date: string };
 
 /**
- * When a bell entry happened, in device time: `HH:mm` today, yesterday + `HH:mm`, otherwise a
- * short date (`15 oct.`), with the year only when it is not the current one. The caller words
- * "yesterday" in the app language.
+ * When a bell entry happened, in device time: `HH:mm` today, yesterday + `HH:mm`, otherwise the
+ * date as everywhere else (C6): `02/10/2026`, the form the web's bell rows print. The caller
+ * words "yesterday" in the app language.
  */
 export function eventTime(iso: string, now: Date = new Date()): EventTime {
   const date = parseInstant(iso);
@@ -34,14 +34,5 @@ export function eventTime(iso: string, now: Date = new Date()): EventTime {
     now.getDate() - 1,
   );
   if (key === toIsoDate(yesterday)) return { day: "yesterday", time };
-  return {
-    day: "date",
-    date: new Intl.DateTimeFormat(localeTag(), {
-      day: "numeric",
-      month: "short",
-      ...(date.getFullYear() === now.getFullYear()
-        ? {}
-        : { year: "numeric" as const }),
-    }).format(date),
-  };
+  return { day: "date", date: formatDate(key) };
 }

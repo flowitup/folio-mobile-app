@@ -38,6 +38,33 @@ export type InvoiceListResponse = {
    * it to its spend, as on the web. Absent on older backends.
    */
   company_cash_advanced_total?: number;
+} & BankCreditMeta;
+
+/**
+ * Bank credit, rule A (po.md §14): the list meta of the S3-BE-6 contract, beside
+ * funds_released_total. All 0 for a caller without `project:view_budget`; absent on older
+ * backends. "Chưa giải ngân" = budget − bank_credit_drawn_total: the server applies the rule,
+ * the phone never rebuilds it from rows.
+ */
+export type BankCreditMeta = {
+  bank_credit_drawn_total?: number;
+  bank_credit_drawn_count?: number;
+  bank_credit_manual_total?: number;
+  bank_credit_manual_count?: number;
+  bank_credit_bank_refund_total?: number;
+  bank_credit_bank_refund_count?: number;
+  /** Every client payment, ticked or not ("Khách đã trả"). */
+  bank_credit_client_payments_total?: number;
+  bank_credit_client_payments_count?: number;
+  /** The ticked ones ("ngân hàng đã hoàn cho khách"). */
+  bank_credit_client_payments_refunded_total?: number;
+  bank_credit_client_payments_refunded_count?: number;
+  /** Manual "Giải ngân" rows not flagged: the drawn part of bank_credit_manual_* (S3-BE-10). */
+  bank_credit_manual_drawn_total?: number;
+  bank_credit_manual_drawn_count?: number;
+  /** Manual "Giải ngân" rows flagged "Không phải tiền NH": not deducted (S3-BE-10). */
+  bank_credit_manual_not_bank_total?: number;
+  bank_credit_manual_not_bank_count?: number;
 };
 
 export type InvoiceListFilters = {
@@ -226,6 +253,72 @@ export function useSetRefundableStatus(projectId: string) {
       ),
     invalidates: [invoiceKeys.all(projectId), projectKeys.all],
     successMessage: t("invoices.refundStatusUpdated"),
+  });
+}
+
+// The tick route is newer than the generated schema (S3-BE-6): typed by hand until
+// `npm run api:types` runs against a server that has it.
+type UntypedInit = {
+  params?: { path?: Record<string, string> };
+  body?: unknown;
+};
+type UntypedResult = {
+  data?: unknown;
+  error?: unknown;
+  response: { status: number; statusText: string };
+};
+const untypedApi = api as unknown as {
+  PATCH: (path: string, init: UntypedInit) => Promise<UntypedResult>;
+};
+const BANK_REFUNDED_CLIENT_PATH =
+  "/api/v1/projects/{project_id}/invoices/{invoice_id}/bank-refunded-client";
+
+/**
+ * Tick or untick "Ngân hàng đã hoàn cho khách" on a client payment (S3-BE-6, po.md §14). No
+ * optimistic update: the switch keeps the server's state until the answer, then the invoice and
+ * the list meta refetch (every other query too), so the home hero moves without a reload. The
+ * row says its own error and offline state, so a failure raises no toast here.
+ */
+export function useSetBankRefundedClient(projectId: string, invoiceId: string) {
+  return useApiMutation<{ refunded: boolean }, Invoice>({
+    mutationFn: async ({ refunded }) =>
+      unwrapAs<Invoice>(
+        await untypedApi.PATCH(BANK_REFUNDED_CLIENT_PATH, {
+          params: { path: { project_id: projectId, invoice_id: invoiceId } },
+          body: { refunded },
+        }),
+      ),
+    invalidates: [
+      invoiceKeys.detail(projectId, invoiceId),
+      invoiceKeys.all(projectId),
+    ],
+    // Offline, fail at once with the network message instead of waiting for a signal.
+    networkMode: "always",
+    onError: () => true,
+  });
+}
+
+/**
+ * "Không phải tiền NH" on a manual "Giải ngân" (po.md §14.8): a PUT whose body is only the flag
+ * (S3-BE-10 contract §6; the server writes no bell line for it). Same rights as editing the row.
+ * The toast is the caller's: the switch row says what was set.
+ */
+export function useSetNotBankMoney(projectId: string, invoiceId: string) {
+  return useApiMutation<{ notBankMoney: boolean }, Invoice>({
+    mutationFn: async ({ notBankMoney }) =>
+      unwrapAs<Invoice>(
+        await api.PUT("/api/v1/projects/{project_id}/invoices/{invoice_id}", {
+          params: { path: { project_id: projectId, invoice_id: invoiceId } },
+          body: { not_bank_money: notBankMoney } as never,
+        }),
+      ),
+    invalidates: [
+      invoiceKeys.detail(projectId, invoiceId),
+      invoiceKeys.all(projectId),
+    ],
+    // Offline, fail at once with the network message instead of waiting for a signal.
+    networkMode: "always",
+    onError: () => true,
   });
 }
 

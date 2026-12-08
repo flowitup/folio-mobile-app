@@ -23,7 +23,10 @@ describe("PurseCard · cash advance", () => {
       />,
     );
     expect(screen.getByTestId("purse-figure")).toHaveTextContent(
-      `${formatMoney(30)} ${i18n.t("invoices.summary.left")}`,
+      formatMoney(30),
+    );
+    expect(screen.getByTestId("purse-status")).toHaveTextContent(
+      i18n.t("invoices.summary.left"),
     );
     expect(screen.getByTestId("purse-line")).toHaveTextContent(
       i18n.t("invoices.summary.purseLine", {
@@ -63,7 +66,10 @@ describe("PurseCard · over and unfunded", () => {
     );
     expect(screen.getByTestId("purse-pct")).toHaveTextContent("125 %");
     expect(screen.getByTestId("purse-figure")).toHaveTextContent(
-      `${formatMoney(250)} ${i18n.t("invoices.summary.overLower")}`,
+      `\u2212${formatMoney(250)}`,
+    );
+    expect(screen.getByTestId("purse-status")).toHaveTextContent(
+      i18n.t("invoices.summary.overLower"),
     );
   });
 
@@ -81,7 +87,10 @@ describe("PurseCard · over and unfunded", () => {
       i18n.t("invoices.summary.unfunded"),
     );
     expect(screen.getByTestId("purse-figure")).toHaveTextContent(
-      `${formatMoney(366.12)} ${i18n.t("invoices.summary.spentLower")}`,
+      formatMoney(366.12),
+    );
+    expect(screen.getByTestId("purse-status")).toHaveTextContent(
+      i18n.t("invoices.summary.spentLower"),
     );
   });
 });

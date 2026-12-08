@@ -33,6 +33,7 @@ jest.mock("expo-router", () => ({
   }),
   useLocalSearchParams: () => ({}),
   useFocusEffect: () => undefined,
+  usePathname: () => "/",
 }));
 
 // The JWT-wide list deliberately carries `project:update` (as it does for a manager elsewhere):
