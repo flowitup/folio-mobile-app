@@ -7,6 +7,8 @@ import {
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { MediaTabs } from "@/components/shell/media-tabs";
+import { isMediaTab } from "@/components/shell/menu-order";
 import { ScreenHeader } from "@/components/ui/screen-header";
 import type { ProjectSection } from "@/components/project/project-section-bar";
 
@@ -35,17 +37,23 @@ export default function ProjectLayout() {
   // The invoice detail (design 1b) draws its own ink header; every other section keeps the bar.
   const ownHeader =
     section === "invoices" && rest.length === 2 && rest[1] !== "new";
+  // L31: Tài liệu, Hình ảnh and Phân tích are the three tabs of one "Ảnh & tài liệu" screen,
+  // and the site's settings are "Cài đặt công trình", as their Menu rows say.
+  const media = isMediaTab(section) && rest.length === 1;
+  const title = media
+    ? t("shellSheets.media")
+    : section === "settings"
+      ? t("shellSheets.projectSettings")
+      : section
+        ? t(`project.sections.${section}`)
+        : t("tabs.overview");
 
   return (
     <>
-      {ownHeader ? null : (
-        <ScreenHeader
-          title={
-            section ? t(`project.sections.${section}`) : t("tabs.overview")
-          }
-          back
-        />
-      )}
+      {ownHeader ? null : <ScreenHeader title={title} back />}
+      {media && isMediaTab(section) ? (
+        <MediaTabs projectId={id} current={section} />
+      ) : null}
       {focused ? (
         <Stack screenOptions={{ headerShown: false, animation: "none" }} />
       ) : null}
