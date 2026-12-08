@@ -2306,5 +2306,19 @@
     "stamp": "Không phải tiền NH",
     "breakdown_one": "Không phải tiền NH: {{amount}} · {{count}} khoản",
     "breakdown_other": "Không phải tiền NH: {{amount}} · {{count}} khoản"
+  },
+  "payMonth": {
+    "button": "Trả cả tháng {{month}}",
+    "nothingOwed": "Tháng {{month}} đã trả đủ.",
+    "title": "Trả cả tháng {{month}}/{{year}} · {{site}}",
+    "totalLine_one": "{{count}} thợ · {{amount}}",
+    "totalLine_other": "{{count}} thợ · {{amount}}",
+    "submit_one": "Trả {{count}} thợ · {{amount}}",
+    "submit_other": "Trả {{count}} thợ · {{amount}}",
+    "date": "Ngày trả",
+    "doneToast_one": "Đã ghi {{count}} khoản trả lương tháng {{month}} · {{amount}}",
+    "doneToast_other": "Đã ghi {{count}} khoản trả lương tháng {{month}} · {{amount}}",
+    "failed": "Chưa trả được. Không khoản nào được ghi.",
+    "stale": "Số liệu vừa thay đổi. Hãy xem lại."
   }
 }

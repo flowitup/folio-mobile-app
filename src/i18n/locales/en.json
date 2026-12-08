@@ -2306,5 +2306,19 @@
     "stamp": "Not bank money",
     "breakdown_one": "Not bank money: {{amount}} · {{count}} item",
     "breakdown_other": "Not bank money: {{amount}} · {{count}} items"
+  },
+  "payMonth": {
+    "button": "Pay all of {{monthName}}",
+    "nothingOwed": "{{monthName}} is paid in full.",
+    "title": "Pay all of {{monthYear}} · {{site}}",
+    "totalLine_one": "{{count}} worker · {{amount}}",
+    "totalLine_other": "{{count}} workers · {{amount}}",
+    "submit_one": "Pay {{count}} worker · {{amount}}",
+    "submit_other": "Pay {{count}} workers · {{amount}}",
+    "date": "Payment date",
+    "doneToast_one": "Recorded {{count}} wage payment for {{monthName}} · {{amount}}",
+    "doneToast_other": "Recorded {{count}} wage payments for {{monthName}} · {{amount}}",
+    "failed": "Could not pay. No payment was recorded.",
+    "stale": "The figures just changed. Please check them again."
   }
 }

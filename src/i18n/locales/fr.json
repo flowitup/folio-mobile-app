@@ -2306,5 +2306,19 @@
     "stamp": "Pas la banque",
     "breakdown_one": "Pas l'argent de la banque : {{amount}} · {{count}} versement",
     "breakdown_other": "Pas l'argent de la banque : {{amount}} · {{count}} versements"
+  },
+  "payMonth": {
+    "button": "Payer tout le mois ({{monthName}})",
+    "nothingOwed": "Tout est payé pour {{monthName}}.",
+    "title": "Payer tout {{monthYear}} · {{site}}",
+    "totalLine_one": "{{count}} ouvrier · {{amount}}",
+    "totalLine_other": "{{count}} ouvriers · {{amount}}",
+    "submit_one": "Payer {{count}} ouvrier · {{amount}}",
+    "submit_other": "Payer {{count}} ouvriers · {{amount}}",
+    "date": "Date du paiement",
+    "doneToast_one": "{{count}} paiement de salaire enregistré pour {{monthName}} · {{amount}}",
+    "doneToast_other": "{{count}} paiements de salaire enregistrés pour {{monthName}} · {{amount}}",
+    "failed": "Paiement impossible. Aucun paiement n'a été enregistré.",
+    "stale": "Les chiffres viennent de changer. Vérifiez-les."
   }
 }
