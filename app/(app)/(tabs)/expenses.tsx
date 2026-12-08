@@ -6,6 +6,7 @@ import { ActivityIndicator, Pressable, Text, View } from "react-native";
 
 import { ProjectTopBar } from "@/components/shell/project-top-bar";
 import { useChatFabReserve } from "@/components/shell/chat-fab";
+import { BUTTON_MIN_HEIGHT } from "@/components/ui/button";
 import { ChipRow } from "@/components/ui/chip";
 import { Icon } from "@/components/ui/icon";
 import { InkFigure, InkSheetScreen } from "@/components/ui/ink-sheet-screen";
@@ -54,6 +55,14 @@ import { useInkStatusBar } from "@/theme/use-ink-status-bar";
 import { refreshKeys, usePullToRefresh } from "@/lib/query/use-pull-to-refresh";
 
 type Filter = "all" | Exclude<InvoiceType, "return">;
+
+/**
+ * Wave 9 (Android round 4, uiautomator bounds): the ink header's "+ Chi phí" pill was 38 dp
+ * (`h-11`, 1rem = 14 pt on the phone). It is now drawn at least the platform's touch minimum
+ * (44 pt iOS, 48 dp Android and the web build), like the home hero's buttons (wave 7, item 5).
+ * Object style, never a function (css-interop).
+ */
+const ADD_EXPENSE_TOUCH = { minHeight: BUTTON_MIN_HEIGHT.sm } as const;
 
 const FILTERS: Filter[] = [
   "all",
@@ -260,7 +269,8 @@ function ExpensesTabContent() {
                       onPress={() =>
                         router.push(`/projects/${projectId}/invoices/new`)
                       }
-                      className="h-11 flex-row items-center gap-1.5 rounded-full bg-ink-block-accent pl-3 pr-4 active:opacity-80"
+                      className="flex-row items-center gap-1.5 rounded-full bg-ink-block-accent pl-3 pr-4 active:opacity-80"
+                      style={ADD_EXPENSE_TOUCH}
                     >
                       <Icon name="plus" size={18} color={INK_BLOCK.bg} />
                       <Text

@@ -1,5 +1,7 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { StyleSheet } from "react-native";
 
+import { BUTTON_MIN_HEIGHT } from "@/components/ui/button";
 import i18n from "@/i18n";
 import { monthInSentence } from "@/features/dashboard/overview-cards";
 import { formatMoney } from "@/lib/format/money";
@@ -155,6 +157,13 @@ describe("expenses tab · manager", () => {
     expect(screen.getByTestId("invoices-create")).toHaveTextContent(
       i18n.t("invoices.addExpense"),
       { exact: false },
+    );
+    // Wave 9: drawn at least the touch minimum (Android measured 38 dp with `h-11`).
+    expect(
+      StyleSheet.flatten(screen.getByTestId("invoices-create").props.style),
+    ).toMatchObject({ minHeight: BUTTON_MIN_HEIGHT.sm });
+    expect(screen.getByTestId("invoices-create").props.className).not.toMatch(
+      /\bh-11\b/,
     );
     await fireEvent.press(screen.getByTestId("invoices-create"));
     expect(mockRouter.push).toHaveBeenCalledWith(
