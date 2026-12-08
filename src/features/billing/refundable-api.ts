@@ -1,4 +1,4 @@
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
 import { api } from "@/api/client";
@@ -18,7 +18,12 @@ export const refundableKeys = {
   all: ["billing", "refundable"] as const,
   list: (refundable: boolean, companyId: string | null, q = "") =>
     ["billing", "refundable", refundable, companyId ?? "all", q] as const,
+  channelCount: (channel: RefundChannel, companyId: string | null) =>
+    ["billing", "refundable", "channel-count", channel, companyId ?? "all"] as const,
 };
+
+/** The two refund channels: what the company still owes, what the bank still owes. */
+export type RefundChannel = "company" | "bank";
 
 export type RefundableListResponse = {
   items: RefundableExpense[];
@@ -89,6 +94,39 @@ export function useRefundableCandidates(
   q = "",
 ) {
   return useExpensePages(false, companyId, enabled, q);
+}
+
+/**
+ * S4-H-3 (J3-044): how many tracked expenses one channel still owes, as the server counts them:
+ * the list's `total` under `?channel=`, the same filter as that channel's amount in the summary
+ * (`refundable_amount` for "company", `bank_outstanding` for "bank"). One row is asked for; only
+ * the count is read. Never a count made on the phone from the loaded page.
+ */
+export function useRefundChannelCount(
+  channel: RefundChannel,
+  companyId: string | null,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: refundableKeys.channelCount(channel, companyId),
+    enabled,
+    queryFn: async () => {
+      const page = unwrapAs<RefundableListResponse>(
+        await api.GET("/api/v1/billing/materials-expenses", {
+          params: {
+            query: {
+              refundable: "true",
+              channel,
+              limit: 1,
+              offset: 0,
+              ...(companyId ? { company_id: companyId } : {}),
+            },
+          } as never,
+        }),
+      );
+      return page.total;
+    },
+  });
 }
 
 /**
