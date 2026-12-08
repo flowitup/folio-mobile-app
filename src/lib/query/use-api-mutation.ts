@@ -7,6 +7,7 @@ import type { QueryKey } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
 import { NETWORK_TOAST_MS, showToast } from "@/components/ui/toast";
+import { successPulse } from "@/lib/haptics";
 import { ApiError } from "@/lib/query/api-error";
 import { apiErrorMessage } from "@/lib/query/api-error-message";
 
@@ -24,6 +25,11 @@ type Options<TVariables, TData> = {
   refreshAll?: boolean;
   /** Toast shown on success; omit for silent mutations. */
   successMessage?: string;
+  /**
+   * "success": one light pulse with the success toast, once per request that succeeded. Only
+   * the four attendance saves set it (po §7.3); never sent on the error path.
+   */
+  haptic?: "success";
   onSuccess?: (data: TData, variables: TVariables) => void;
   /** Custom error handling; return true to suppress the default error toast. */
   onError?: (error: unknown, variables: TVariables) => boolean | void;
@@ -63,6 +69,7 @@ export function useApiMutation<TVariables = void, TData = unknown>(
         awaited.map((key) => queryClient.invalidateQueries({ queryKey: key })),
       );
       if (options.successMessage) showToast(options.successMessage, "success");
+      if (options.haptic === "success") successPulse();
       options.onSuccess?.(data, variables);
     },
     onError: (error, variables) => {
