@@ -31,10 +31,26 @@ describe("French units and plurals", () => {
   it("agrees the active-workers line with its count", async () => {
     await i18n.changeLanguage("fr");
     expect(i18n.t("labor.headerSub", { count: 1, month: "sept." })).toBe(
-      "1 ouvrier actif · sept.",
+      "Toute l'entreprise : 1 ouvrier actif",
     );
     expect(i18n.t("labor.headerSub", { count: 3, month: "sept." })).toBe(
-      "3 ouvriers actifs · sept.",
+      "Toute l'entreprise : 3 ouvriers actifs",
+    );
+  });
+
+  it("says the active-workers count is the whole company's (L0-16)", async () => {
+    // The PO's wording; the month is not part of it (the month picker shows it, and the
+    // Summary segment has a period of its own).
+    await i18n.changeLanguage("vi");
+    expect(i18n.t("labor.headerSub", { count: 60, month: "tháng 12" })).toBe(
+      "Cả công ty: 60 thợ đang hoạt động",
+    );
+    await i18n.changeLanguage("en");
+    expect(i18n.t("labor.headerSub", { count: 60, month: "Dec" })).toBe(
+      "Whole company: 60 active workers",
+    );
+    expect(i18n.t("labor.headerSub", { count: 1, month: "Dec" })).toBe(
+      "Whole company: 1 active worker",
     );
   });
 });

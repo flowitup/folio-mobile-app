@@ -605,8 +605,8 @@
       "workers": "Nhân công",
       "payments": "Thanh toán"
     },
-    "headerSub_one": "{{count}} thợ đang làm · {{month}}",
-    "headerSub_other": "{{count}} thợ đang làm · {{month}}",
+    "headerSub_one": "Cả công ty: {{count}} thợ đang hoạt động",
+    "headerSub_other": "Cả công ty: {{count}} thợ đang hoạt động",
     "kpi": {
       "cost": "Chi phí",
       "unpaid": "Chưa trả"

@@ -605,8 +605,8 @@
       "workers": "Workers",
       "payments": "Payments"
     },
-    "headerSub_one": "{{count}} worker active · {{month}}",
-    "headerSub_other": "{{count}} workers active · {{month}}",
+    "headerSub_one": "Whole company: {{count}} active worker",
+    "headerSub_other": "Whole company: {{count}} active workers",
     "kpi": {
       "cost": "Cost",
       "unpaid": "Unpaid"
