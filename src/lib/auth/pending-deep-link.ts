@@ -1,4 +1,4 @@
-import { useRouter } from "expo-router";
+import { useRouter, useSegments } from "expo-router";
 import * as Linking from "expo-linking";
 import { useEffect, useRef } from "react";
 
@@ -55,6 +55,22 @@ export function usePendingDeepLink(status: AuthStatus) {
     seen.current = url;
     if (status === "signedOut") pending.current = protectedPathOf(url);
   }, [url, status]);
+
+  // A link to a path the app does not know leaves the root "+not-found" page on the stack, and
+  // the next link opens the app over it. The sign-in guard removes only the app's group, so
+  // after sign-out that page stayed on screen (its "Về Tổng quan" points at the signed-in
+  // home). Only that leftover page is replaced, by the sign-in screen a normal sign-out shows;
+  // any other root screen stays (the invite screen keeps its invitation after its own sign-out).
+  const segments = useSegments();
+  const signedIn = useRef(false);
+  useEffect(() => {
+    if (status === "signedIn") signedIn.current = true;
+    if (status !== "signedOut" || !signedIn.current) return;
+    const top = segments[0];
+    if (top === "(app)") return; // the guard has not swapped the groups yet
+    signedIn.current = false;
+    if (top === "+not-found") router.replace("/(auth)" as never);
+  }, [status, segments, router]);
 
   useEffect(() => {
     if (status !== "signedIn" || !pending.current) return;
