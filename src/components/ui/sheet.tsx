@@ -4,9 +4,9 @@ import {
   BottomSheetScrollView,
 } from "@gorhom/bottom-sheet";
 import type { BottomSheetBackdropProps } from "@gorhom/bottom-sheet";
-import { forwardRef, useCallback, useEffect, useState } from "react";
+import { forwardRef, useCallback, useEffect, useRef, useState } from "react";
 import type { PropsWithChildren } from "react";
-import { Keyboard, Platform, Text, View } from "react-native";
+import { BackHandler, Keyboard, Platform, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useTokens } from "@/theme/tokens";
@@ -46,7 +46,13 @@ function useKeyboardOverlap(): number {
   return height;
 }
 
-/** Bottom sheet modal wrapper (paper panel, r20, line-2 grabber). Open with `ref.current?.present()`. */
+/**
+ * Bottom sheet modal wrapper (paper panel, r20, line-2 grabber). Open with `ref.current?.present()`.
+ *
+ * While it is open, Android's system Back closes it, as on any Android dialog, instead of
+ * reaching the screen behind it. Back handlers run newest first, so a sheet opened over
+ * another one (a Select in a form) is the one that closes.
+ */
 export const Sheet = forwardRef<BottomSheetModal, Props>(function Sheet(
   { title, snapPoints = DEFAULT_SNAP_POINTS, onDismiss, children },
   ref,
@@ -54,6 +60,36 @@ export const Sheet = forwardRef<BottomSheetModal, Props>(function Sheet(
   const insets = useSafeAreaInsets();
   const tokens = useTokens();
   const keyboard = useKeyboardOverlap();
+  const modal = useRef<BottomSheetModal | null>(null);
+  const setModal = useCallback(
+    (instance: BottomSheetModal | null) => {
+      modal.current = instance;
+      if (typeof ref === "function") ref(instance);
+      else if (ref) ref.current = instance;
+    },
+    [ref],
+  );
+  // Open from the moment it starts to slide in until it has closed.
+  const [open, setOpen] = useState(false);
+  const handleAnimate = useCallback((_from: number, to: number) => {
+    if (to >= 0) setOpen(true);
+  }, []);
+  const handleChange = useCallback((index: number) => setOpen(index >= 0), []);
+  const handleDismiss = useCallback(() => {
+    setOpen(false);
+    onDismiss?.();
+  }, [onDismiss]);
+  useEffect(() => {
+    if (!open) return;
+    const subscription = BackHandler.addEventListener(
+      "hardwareBackPress",
+      () => {
+        modal.current?.dismiss();
+        return true;
+      },
+    );
+    return () => subscription.remove();
+  }, [open]);
   const renderBackdrop = useCallback(
     (props: BottomSheetBackdropProps) => (
       <BottomSheetBackdrop
@@ -70,9 +106,11 @@ export const Sheet = forwardRef<BottomSheetModal, Props>(function Sheet(
 
   return (
     <BottomSheetModal
-      ref={ref}
+      ref={setModal}
       snapPoints={snapPoints}
-      onDismiss={onDismiss}
+      onAnimate={handleAnimate}
+      onChange={handleChange}
+      onDismiss={handleDismiss}
       backdropComponent={renderBackdrop}
       enableDynamicSizing={false}
       backgroundStyle={{ backgroundColor: tokens.paper, borderRadius: 20 }}
