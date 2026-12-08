@@ -1,12 +1,18 @@
+import { QueryClientProvider } from "@tanstack/react-query";
 import {
   fireEvent,
   screen,
   waitFor,
   within,
 } from "@testing-library/react-native";
+import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import "@/i18n";
-import { ok, renderWithProviders } from "./helpers/release-qa-fixtures";
+import {
+  SAFE_AREA_METRICS,
+  ok,
+  renderWithProviders,
+} from "./helpers/release-qa-fixtures";
 
 import ProjectNotesSection from "../../app/(app)/(tabs)/projects/[id]/notes";
 
@@ -15,6 +21,8 @@ import ProjectNotesSection from "../../app/(app)/(tabs)/projects/[id]/notes";
 // here and "reopen" is pressing the same button again). What was typed must still be there;
 // only a save, or opening another note to edit, starts the form over.
 const PROJECT_ID = "p1";
+/** The route's project id; S-7 changes it under a mounted screen. */
+let mockProjectId = PROJECT_ID;
 
 function note(id: string, title: string, description: string | null = null) {
   return {
@@ -39,7 +47,7 @@ jest.mock("expo-router", () => ({
     navigate: jest.fn(),
     replace: jest.fn(),
   }),
-  useLocalSearchParams: () => ({ id: "p1" }),
+  useLocalSearchParams: () => ({ id: mockProjectId }),
   useFocusEffect: () => undefined,
 }));
 
@@ -66,6 +74,7 @@ jest.mock("@/api/client", () => ({
 }));
 
 beforeEach(() => {
+  mockProjectId = PROJECT_ID;
   mockGet.mockReset();
   mockPost.mockReset();
   mockPatch.mockReset();
@@ -78,8 +87,13 @@ beforeEach(() => {
             name: "Chantier",
             my_permissions: ["project:read", "project:update"],
           },
+          {
+            id: "p2",
+            name: "Autre chantier",
+            my_permissions: ["project:read", "project:update"],
+          },
         ],
-        total: 1,
+        total: 2,
       });
     if (path.endsWith("/notes")) return ok({ items: [NOTE_A, NOTE_B] });
     return ok({});
@@ -211,5 +225,37 @@ describe("note sheet keeps what was typed (T-23)", () => {
 
     // The list still answers with the old title in this mock: the form follows the note.
     expect(title()).toBe(NOTE_A.title);
+  });
+
+  it("does not carry a draft to another project (S-7)", async () => {
+    const view = await renderWithProviders(<ProjectNotesSection />);
+    await openNewNote();
+    await fireEvent.changeText(
+      screen.getByTestId("note-title"),
+      "Réception carrelage",
+    );
+
+    // The same screen gets another project's id.
+    mockProjectId = "p2";
+    await view.rerender(
+      <SafeAreaProvider initialMetrics={SAFE_AREA_METRICS}>
+        <QueryClientProvider client={view.queryClient}>
+          <ProjectNotesSection />
+        </QueryClientProvider>
+      </SafeAreaProvider>,
+    );
+
+    await openNewNote();
+    expect(title()).toBe("");
+    await fireEvent.changeText(
+      screen.getByTestId("note-title"),
+      "Appel grutier",
+    );
+    await fireEvent.press(screen.getByTestId("note-submit"));
+    await waitFor(() => expect(mockPost).toHaveBeenCalledTimes(1));
+    expect(mockPost.mock.calls[0][1]).toMatchObject({
+      params: { path: { project_id: "p2" } },
+      body: { title: "Appel grutier" },
+    });
   });
 });

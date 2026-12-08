@@ -66,10 +66,17 @@ function sameDraft(a: NoteDraft, b: NoteDraft): boolean {
  * Project journal: category chips + search, date-grouped cards, open/done toggle,
  * create/edit/delete. Reading is open to every member; writing needs `project:update`, so the
  * create button, the card actions and the form sheet are hidden without it.
+ *
+ * Keyed by the project id: the drafts, the open form and the filters belong to one project, so
+ * another id starts the screen over instead of carrying a draft (or its save) across projects.
  */
 export default function ProjectNotesSection() {
-  const { t } = useTranslation();
   const { id } = useLocalSearchParams<{ id: string }>();
+  return <ProjectNotes key={id} id={id} />;
+}
+
+function ProjectNotes({ id }: { id: string }) {
+  const { t } = useTranslation();
   const canWrite = useProjectCan(id, "project:update");
   const notes = useNotes(id);
   const create = useCreateNote(id);
