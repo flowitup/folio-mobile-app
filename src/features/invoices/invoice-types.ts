@@ -159,6 +159,18 @@ export interface Invoice {
   bank_refunded_client_by?: string | null;
   /** That user's display name for the caption; null leaves the caption without a name. */
   bank_refunded_client_by_name?: string | null;
+  /**
+   * "Không phải tiền NH" (po.md §14.8, S3-BE-10 contract): a manual "Giải ngân" that is not the
+   * bank's money, so it is not deducted from "Chưa giải ngân". False on every row that cannot
+   * carry it. Absent on backends older than S3-BE-10.
+   */
+  not_bank_money?: boolean;
+  /** When the flag was set (ISO 8601, UTC). Null = not flagged. */
+  not_bank_money_at?: string | null;
+  /** Who set it; becomes null when that user is deleted while the flag stays. */
+  not_bank_money_by?: string | null;
+  /** That user's name for the caption; null leaves the caption without a name. */
+  not_bank_money_by_name?: string | null;
 }
 
 /**
@@ -172,6 +184,12 @@ export interface CreateInvoicePayload {
   type: InvoiceType;
   /** released_funds only: company money handed to a person (see Invoice.is_cash_advance). */
   is_cash_advance?: boolean;
+  /**
+   * Manual "Giải ngân" only (not a cash advance): "Không phải tiền NH". The API answers 400
+   * `not_bank_money_not_allowed` to `true` anywhere else; `false` is accepted everywhere, and a
+   * PUT without the key keeps the flag.
+   */
+  not_bank_money?: boolean;
   issue_date: string;
   recipient_name: string;
   recipient_address?: string;

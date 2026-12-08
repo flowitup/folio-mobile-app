@@ -59,6 +59,12 @@ export type BankCreditMeta = {
   /** The ticked ones ("ngân hàng đã hoàn cho khách"). */
   bank_credit_client_payments_refunded_total?: number;
   bank_credit_client_payments_refunded_count?: number;
+  /** Manual "Giải ngân" rows not flagged: the drawn part of bank_credit_manual_* (S3-BE-10). */
+  bank_credit_manual_drawn_total?: number;
+  bank_credit_manual_drawn_count?: number;
+  /** Manual "Giải ngân" rows flagged "Không phải tiền NH": not deducted (S3-BE-10). */
+  bank_credit_manual_not_bank_total?: number;
+  bank_credit_manual_not_bank_count?: number;
 };
 
 export type InvoiceListFilters = {
@@ -280,6 +286,30 @@ export function useSetBankRefundedClient(projectId: string, invoiceId: string) {
         await untypedApi.PATCH(BANK_REFUNDED_CLIENT_PATH, {
           params: { path: { project_id: projectId, invoice_id: invoiceId } },
           body: { refunded },
+        }),
+      ),
+    invalidates: [
+      invoiceKeys.detail(projectId, invoiceId),
+      invoiceKeys.all(projectId),
+    ],
+    // Offline, fail at once with the network message instead of waiting for a signal.
+    networkMode: "always",
+    onError: () => true,
+  });
+}
+
+/**
+ * "Không phải tiền NH" on a manual "Giải ngân" (po.md §14.8): a PUT whose body is only the flag
+ * (S3-BE-10 contract §6; the server writes no bell line for it). Same rights as editing the row.
+ * The toast is the caller's: the switch row says what was set.
+ */
+export function useSetNotBankMoney(projectId: string, invoiceId: string) {
+  return useApiMutation<{ notBankMoney: boolean }, Invoice>({
+    mutationFn: async ({ notBankMoney }) =>
+      unwrapAs<Invoice>(
+        await api.PUT("/api/v1/projects/{project_id}/invoices/{invoice_id}", {
+          params: { path: { project_id: projectId, invoice_id: invoiceId } },
+          body: { not_bank_money: notBankMoney } as never,
         }),
       ),
     invalidates: [

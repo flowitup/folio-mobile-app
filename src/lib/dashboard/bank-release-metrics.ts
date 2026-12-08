@@ -7,6 +7,10 @@
  * applies the rule (S3-BE-6) and answers `bank_credit_drawn_total` in the list meta and
  * `bank_credit_drawn` on each row: the phone reads those, so web and phone show the same figure
  * from the same fields, never from two client-side sums.
+ *
+ * [owner 13:57Z] po.md §14.8 (S3-BE-10): a manual "Giải ngân" flagged "Không phải tiền NH" is not
+ * drawn either. The server leaves it out of `bank_credit_drawn_total` and answers
+ * `bank_credit_drawn: false` on the row; the purse figures count it as before.
  */
 import type {
   BankCreditKind,
@@ -53,6 +57,8 @@ export type BankCreditListMeta = {
   bank_credit_client_payments_count?: number | null;
   bank_credit_client_payments_refunded_total?: number | null;
   bank_credit_client_payments_refunded_count?: number | null;
+  bank_credit_manual_not_bank_total?: number | null;
+  bank_credit_manual_not_bank_count?: number | null;
 };
 
 /**
@@ -82,6 +88,47 @@ export function isClientPayment(inv: Invoice): boolean {
 /** The tick "Ngân hàng đã hoàn cho khách" is set on this row. */
 export function isBankRefundedClient(inv: Invoice): boolean {
   return Boolean(inv.bank_refunded_client_at);
+}
+
+/**
+ * The row may carry "Không phải tiền NH" (S3-BE-10 contract §2): a "Giải ngân" typed by a user.
+ * Not a cash advance, a client payment, a bank-refund release or an orphaned automatic release
+ * (nobody may edit that one today), and no other type.
+ */
+export function canCarryNotBankMoney(inv: Invoice): boolean {
+  return (
+    inv.type === "released_funds" &&
+    !inv.is_cash_advance &&
+    !inv.is_auto_generated
+  );
+}
+
+/** "Không phải tiền NH" is set: the row is not deducted from "Chưa giải ngân". */
+export function isNotBankMoney(inv: Invoice): boolean {
+  return canCarryNotBankMoney(inv) && inv.not_bank_money === true;
+}
+
+export interface NotBankMoney {
+  /** Manual "Giải ngân" rows flagged "Không phải tiền NH": apart, not deducted. */
+  total: number;
+  count: number;
+}
+
+/**
+ * The breakdown line "Không phải tiền NH: {amount} · {count} khoản" (po.md §14.8). The list meta
+ * when the server sends it (S3-BE-10), else the same sum over the rows; count 0 hides the line.
+ */
+export function computeNotBankMoney(
+  list: BankCreditListMeta | null | undefined,
+  invoices: Invoice[],
+): NotBankMoney {
+  if (typeof list?.bank_credit_manual_not_bank_total === "number")
+    return {
+      total: list.bank_credit_manual_not_bank_total,
+      count: list.bank_credit_manual_not_bank_count ?? 0,
+    };
+  const flagged = invoices.filter(isNotBankMoney);
+  return { total: sumOf(flagged), count: flagged.length };
 }
 
 export interface ClientPayments {
@@ -148,8 +195,13 @@ export interface DrawSeries {
 /** The row counts against the bank credit: the server's flag, else that older server's rule. */
 function isDrawn(inv: Invoice): boolean {
   if (inv.bank_credit_drawn !== undefined) return inv.bank_credit_drawn;
-  // Older backend: every release except a cash advance (company money handed to a person).
-  return inv.type === "released_funds" && !inv.is_cash_advance;
+  // Older backend: every release except a cash advance (company money handed to a person) and,
+  // by rule A's flag, a manual row that is not the bank's money.
+  return (
+    inv.type === "released_funds" &&
+    !inv.is_cash_advance &&
+    !isNotBankMoney(inv)
+  );
 }
 
 function kindOf(inv: Invoice): BankCreditKind {
@@ -160,8 +212,9 @@ function kindOf(inv: Invoice): BankCreditKind {
 }
 
 /**
- * One draw per row the bank credit gave (rule A): manual releases, bank refunds and ticked
- * client payments; an unticked client payment and a cash advance are not draws. Draws attribute
+ * One draw per row the bank credit gave (rule A): manual releases not flagged "Không phải tiền
+ * NH", bank refunds and ticked client payments; an unticked client payment, a flagged manual
+ * release and a cash advance are not draws. Draws attribute
  * to `issue_date` (the day the money moved; a ticked client payment sits at its payment date),
  * never `service_month`. "Giải ngân lớn nhất", "gần nhất" and the count are over these draws.
  */
