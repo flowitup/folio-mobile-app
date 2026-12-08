@@ -50,6 +50,7 @@ import { useRefetchOnFocus } from "@/lib/query/use-refetch-on-focus";
 import { ApiError } from "@/lib/query/api-error";
 import { apiErrorMessage } from "@/lib/query/api-error-message";
 import { useDebouncedValue } from "@/lib/hooks/use-debounced-value";
+import { useLargeText } from "@/lib/hooks/use-large-text";
 import { useOpeningFile } from "@/lib/files/use-opening-file";
 import { refreshKeys, usePullToRefresh } from "@/lib/query/use-pull-to-refresh";
 
@@ -110,6 +111,9 @@ export default function RefundableExpensesScreen() {
     companyId,
     access.allowed,
   );
+  // From the phone's large text on (S3-MOB-6's threshold), the two pending figures stack: at
+  // 360 dp and 150 % a half-width card is too narrow for "12 029,19 €" (po.md §8.2).
+  const largeText = useLargeText();
   const refetchExpenses = expenses.refetch;
   const refetchCompanyCount = companyPendingCount.refetch;
   const refetchBankCount = bankPendingCount.refetch;
@@ -277,7 +281,11 @@ export default function RefundableExpensesScreen() {
           // S4-H-3 (J3-044): what is still owed comes first, as two figures side by side with
           // the words of the home and the web, each with its own amount and its own count from
           // the server. They overlap, so they are never added together and never one figure.
-          <View testID="refund-pending-pair" className="mb-2 flex-row gap-2">
+          // With large text they stack, each at the full width, so no amount is ever cut.
+          <View
+            testID="refund-pending-pair"
+            className={largeText ? "mb-2 gap-2" : "mb-2 flex-row gap-2"}
+          >
             {(
               [
                 [
@@ -295,7 +303,11 @@ export default function RefundableExpensesScreen() {
               ] as const
             ).map(([key, label, value, count]) =>
               value === undefined ? null : (
-                <Card key={key} testID={`summary-${key}`} className="flex-1">
+                <Card
+                  key={key}
+                  testID={`summary-${key}`}
+                  className={largeText ? undefined : "flex-1"}
+                >
                   <Text className="text-xs text-muted-foreground">{label}</Text>
                   <Text
                     testID={`summary-${key}-amount`}

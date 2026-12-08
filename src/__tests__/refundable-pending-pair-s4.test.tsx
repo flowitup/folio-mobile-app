@@ -20,6 +20,31 @@ import {
  */
 const mockCurrent = persona("admin");
 
+// The phone's text size (S3-MOB-6): 1 by default, 1.5 for Android's "Font size" 150 %.
+let mockFontScale = 1;
+jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
+  __esModule: true,
+  default: () => ({
+    width: 360,
+    height: 780,
+    scale: 3,
+    fontScale: mockFontScale,
+  }),
+}));
+
+/** Every text the screen renders, top to bottom, joined. */
+function screenText(): string {
+  const parts: string[] = [];
+  const walk = (node: unknown): void => {
+    if (typeof node === "string") return void parts.push(node);
+    if (Array.isArray(node)) return node.forEach(walk);
+    if (!node || typeof node !== "object") return;
+    walk((node as { children?: unknown }).children);
+  };
+  walk(screen.toJSON());
+  return parts.join(" ");
+}
+
 jest.mock("expo-router", () => ({
   useRouter: () => ({ push: jest.fn(), navigate: jest.fn() }),
   useLocalSearchParams: () => ({}),
@@ -74,6 +99,7 @@ jest.mock("@/api/client", () => ({
 
 beforeEach(() => {
   mockGet.mockClear();
+  mockFontScale = 1;
   mockChannelAnswer = async (channel) =>
     ok({ items: [], total: channel === "company" ? 3 : 5, summary: SUMMARY });
 });
@@ -106,6 +132,47 @@ it("never adds the two figures and no longer shows the single 'Cần hoàn'", as
   expect(screen.queryByText(formatMoney(12368.91 + 12029.19))).toBeNull();
   expect(screen.queryByText("Cần hoàn")).toBeNull();
   expect(screen.queryByTestId("summary-toRefund")).toBeNull();
+  // Nowhere on the screen, not even inside a sentence, whatever the spaces: 24 398,10.
+  const digits = screenText().replace(/[\s\u00a0\u202f]/g, "");
+  expect(digits).toContain("12368,91");
+  expect(digits).toContain("12029,19");
+  expect(digits).not.toContain("24398,10");
+  expect(digits).not.toContain("24398.10");
+});
+
+it("puts the two figures side by side at the default text size", async () => {
+  await renderWithProviders(<RefundableExpensesScreen />);
+  await screen.findByTestId("summary-bankPending-count");
+
+  expect(screen.getByTestId("refund-pending-pair").props.className).toMatch(
+    /\bflex-row\b/,
+  );
+  for (const key of ["companyPending", "bankPending"]) {
+    expect(screen.getByTestId(`summary-${key}`).props.className).toMatch(
+      /\bflex-1\b/,
+    );
+  }
+});
+
+it("stacks the two figures at large text (150 %) so no amount is cut, same figures", async () => {
+  mockFontScale = 1.5;
+  await renderWithProviders(<RefundableExpensesScreen />);
+  await screen.findByTestId("summary-bankPending-count");
+
+  expect(screen.getByTestId("refund-pending-pair").props.className).not.toMatch(
+    /\bflex-row\b/,
+  );
+  for (const key of ["companyPending", "bankPending"]) {
+    expect(screen.getByTestId(`summary-${key}`).props.className).not.toMatch(
+      /\bflex-1\b/,
+    );
+  }
+  expect(screen.getByTestId("summary-companyPending-amount")).toHaveTextContent(
+    formatMoney(12368.91),
+  );
+  expect(screen.getByTestId("summary-bankPending-amount")).toHaveTextContent(
+    formatMoney(12029.19),
+  );
 });
 
 it("asks the server for each count with its channel, one row each", async () => {
