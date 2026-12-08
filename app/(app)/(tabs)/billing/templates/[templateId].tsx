@@ -13,6 +13,7 @@ import {
   useDeleteBillingTemplate,
   useUpdateBillingTemplate,
 } from "@/features/billing/billing-templates-api";
+import { backOr } from "@/lib/navigation/back-or";
 
 export default function EditBillingTemplateScreen() {
   const { t } = useTranslation();
@@ -81,7 +82,7 @@ export default function EditBillingTemplateScreen() {
             {
               onSuccess: () => {
                 setDeleting(false);
-                router.back();
+                backOr(router, "/billing/templates");
               },
               onError: () => setDeleting(false),
             },

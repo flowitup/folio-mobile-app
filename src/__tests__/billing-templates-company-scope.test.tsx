@@ -25,6 +25,7 @@ const mockRouter = {
   navigate: jest.fn(),
   replace: jest.fn(),
   back: jest.fn(),
+  canGoBack: () => true,
 };
 
 jest.mock("expo-router", () => ({

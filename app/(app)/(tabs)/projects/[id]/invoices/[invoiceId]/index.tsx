@@ -33,6 +33,7 @@ import {
 } from "@/features/invoices/invoices-api";
 import { projectCan, useProject } from "@/features/projects/projects-api";
 import { openPdfViewer } from "@/lib/files/open-file";
+import { backOr } from "@/lib/navigation/back-or";
 import { buildInvoicePrintHtml } from "@/lib/invoices/invoice-print-html";
 import { projectDisplayName } from "@/lib/projects/project-display-name";
 import { ApiError } from "@/lib/query/api-error";
@@ -253,7 +254,8 @@ export default function InvoiceDetailScreen() {
           remove.mutate(
             { invoiceId },
             {
-              onSuccess: () => router.back(),
+              // Opened by a deep link or a push, there is no history to go back to.
+              onSuccess: () => backOr(router, "/(app)/(tabs)/expenses"),
               onSettled: () => setConfirmDelete(false),
             },
           )

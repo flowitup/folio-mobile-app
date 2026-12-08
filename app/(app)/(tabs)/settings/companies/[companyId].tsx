@@ -45,6 +45,7 @@ import {
 import { formatDate } from "@/lib/format/date";
 import { joinCodeShareMessage } from "@/lib/companies/join-code-share";
 import { refreshKeys, usePullToRefresh } from "@/lib/query/use-pull-to-refresh";
+import { backOr } from "@/lib/navigation/back-or";
 
 type Tab = "edit" | "code" | "users" | "payments" | "delete";
 const TABS: Tab[] = ["edit", "code", "users", "payments", "delete"];
@@ -393,7 +394,7 @@ export default function CompanyManageScreen() {
             {
               onSuccess: () => {
                 setDeleting(false);
-                router.back();
+                backOr(router, "/settings/companies");
               },
               onError: () => setDeleting(false),
             },
