@@ -191,6 +191,13 @@ describe("option C, the edge tab (behind CHAT_FAB_EDGE_TAB)", () => {
     },
   );
 
+  it("styles the tab with an object and dims it with active:, never a style function (native-rootcause.md, cause 1)", async () => {
+    const fab = await renderFab(true);
+    // css-interop turns a function-valued style into {} on iOS and Android.
+    expect(typeof fab.props.style).not.toBe("function");
+    expect(fab.props.className).toMatch(/\bactive:opacity-70\b/);
+  });
+
   it("still one tap to the chat", async () => {
     const fab = await renderFab(true);
     fireEvent.press(fab);
