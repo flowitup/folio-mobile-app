@@ -3,7 +3,13 @@
  * opens its thread, the back arrow of a thread returns to the list, and a deep link goes
  * straight to the thread.
  */
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import type { Metrics } from "react-native-safe-area-context";
 
@@ -221,6 +227,10 @@ describe("ChatScreen conversation list", () => {
     expect(screen.getByTestId("chat-title").props.children).toBe("Nhà 13");
     expect(screen.getByTestId("chat-input")).toBeTruthy();
 
+    // Screen readers name the arrow instead of saying only "button".
+    expect(screen.getByLabelText("Quay lại")).toBe(
+      screen.getByTestId("chat-close"),
+    );
     await fireEvent.press(screen.getByTestId("chat-close"));
     expect(screen.getByTestId("chat-list-screen")).toBeTruthy();
   });

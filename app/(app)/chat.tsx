@@ -341,6 +341,7 @@ export default function ChatScreen() {
         <Pressable
           testID="chat-close"
           accessibilityRole="button"
+          accessibilityLabel={t("common.back")}
           onPress={() => {
             if (!listVisible && canGoToList) {
               backToList();

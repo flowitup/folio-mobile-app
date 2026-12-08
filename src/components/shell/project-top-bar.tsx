@@ -125,6 +125,8 @@ export function ProjectTopBar({ tone = "paper" }: Props) {
       <Pressable
         testID="top-bar-account"
         accessibilityRole="button"
+        // Named after the account it opens, as the account sheet titles it (not its initial).
+        accessibilityLabel={userDisplayName(user) || undefined}
         onPress={() => openSheet("account")}
         className="active:opacity-70"
       >

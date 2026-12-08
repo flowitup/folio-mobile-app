@@ -29,6 +29,9 @@ export function Input({
         placeholderTextColor={tokens.muted2}
         className={`rounded-[10px] border bg-card px-3.5 font-sans text-base text-ink ${error ? "border-negative" : "border-line-2"} ${multiline ? "min-h-24 py-3" : "h-12"} ${className ?? ""}`}
         {...rest}
+        // The eyebrow above is a separate Text: name the field with it so screen readers say
+        // more than "text field".
+        accessibilityLabel={rest.accessibilityLabel ?? label}
       />
       {error ? (
         <Text className="mt-1 font-sans text-xs text-negative">{error}</Text>
