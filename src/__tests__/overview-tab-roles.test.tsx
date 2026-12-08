@@ -389,8 +389,9 @@ describe("overview tab · admin", () => {
         containing(formatMoney(40000)),
       ),
     );
+    // W4: the hero names the figure "Chưa giải ngân" (po.md §13).
     expect(screen.getByTestId("overview-figure-bank")).toHaveTextContent(
-      containing(i18n.t("dashboard.overview.bankRemaining")),
+      containing(`Chưa giải ngân ${formatMoney(40000)}`),
     );
     expect(screen.getByTestId("overview-figure-client-paid")).toHaveTextContent(
       containing(formatMoney(8169)),
