@@ -1,5 +1,6 @@
 import { BottomSheetModal } from "@gorhom/bottom-sheet";
-import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { QueryClient } from "@tanstack/react-query";
 
 import i18n from "@/i18n";
 import { LaborMonthClosureContext } from "@/features/labor/month-closure";
@@ -8,6 +9,7 @@ import {
   amountOfCents,
   centsOf,
   newIdempotencyKey,
+  owedKeys,
   postPayMonth,
 } from "@/features/labor/owed-api";
 import { PayMonth } from "@/features/labor/pay-month-sheet";
@@ -121,6 +123,7 @@ function conflict(body: Record<string, unknown>) {
 const dismiss = jest.spyOn(BottomSheetModal.prototype, "dismiss");
 // Every modal the sheets render, to read the props the shared Sheet gives gorhom.
 const modalRender = jest.spyOn(BottomSheetModal.prototype, "render");
+const invalidate = jest.spyOn(QueryClient.prototype, "invalidateQueries");
 
 /** How many open modals the user cannot swipe down right now (the shared Sheet's `locked`). */
 function lockedSheets(): number {
@@ -143,6 +146,7 @@ beforeEach(() => {
   mockPost.mockReset();
   mockShowToast.mockReset();
   dismiss.mockClear();
+  invalidate.mockClear();
   modalRender.mockClear();
 });
 
@@ -542,6 +546,50 @@ describe("Trả cả tháng: the sheet (C2)", () => {
       expect(mockShowToast).toHaveBeenCalledWith("Tháng 11 đã trả đủ.", "info"),
     );
     expect(dismiss).toHaveBeenCalled();
+  });
+
+  // The user closes the sheet (swipe, backdrop, Back): each mounted modal's own onDismiss.
+  async function userDismiss() {
+    const modals = new Set(
+      modalRender.mock.contexts as unknown as {
+        props: { onDismiss?: () => void };
+      }[],
+    );
+    await act(async () => modals.forEach((m) => m.props.onDismiss?.()));
+  }
+
+  function rereads() {
+    return invalidate.mock.calls
+      .map(([filters]) => JSON.stringify(filters?.queryKey))
+      .filter(
+        (key) =>
+          key === JSON.stringify(owedKeys.list("p1")) ||
+          key === JSON.stringify(["projects", "p1"]),
+      );
+  }
+
+  it("closing before any send reads nothing again", async () => {
+    await renderWithProviders(<PayMonth projectId="p1" month={MONTH} />);
+    await openSheet();
+
+    await userDismiss();
+    expect(rereads()).toEqual([]);
+  });
+
+  it("closing after a send with no answer reads the month and the site again, once", async () => {
+    mockPost.mockRejectedValue(new TypeError("Network request failed"));
+    await renderWithProviders(<PayMonth projectId="p1" month={MONTH} />);
+    await openSheet();
+
+    await fireEvent.press(screen.getByTestId("pay-month-submit"));
+    await screen.findByTestId("pay-month-offline");
+    expect(rereads()).toEqual([]);
+
+    await userDismiss();
+    expect(rereads()).toEqual([
+      JSON.stringify(owedKeys.list("p1")),
+      JSON.stringify(["projects", "p1"]),
+    ]);
   });
 
   it("each opening has its own key", async () => {

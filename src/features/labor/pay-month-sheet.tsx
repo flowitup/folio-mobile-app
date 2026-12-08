@@ -200,6 +200,10 @@ export function PayMonth({
   const [failSure, setFailSure] = useState(true);
   // The body last sent: "Thử lại" after a timeout or a failure sends exactly it again.
   const lastSent = useRef<PayMonthBody | null>(null);
+  // Set by a send with no answer or a refusal that is not a 409: the set may have been written.
+  // Cleared by a 201, a 200 or `nothing_to_pay`, which refresh the month themselves. Closing the
+  // sheet while it is set reads the month again (TL must-fix 1, 15:54Z).
+  const unsure = useRef(false);
 
   const method = methodTouched ? methodId : defaultWageMethodId(methods.data);
   const lines = useMemo(
@@ -222,6 +226,7 @@ export function PayMonth({
     invalidates: [owedKeys.list(projectId), ["projects", projectId]],
     networkMode: "always",
     onSuccess: (data) => {
+      unsure.current = false;
       close();
       showToast(
         typeof data.count === "number" && typeof data.total === "string"
@@ -238,6 +243,7 @@ export function PayMonth({
       if (error instanceof PayMonthConflict) {
         lastSent.current = null;
         if (error.conflict === "nothing_to_pay") {
+          unsure.current = false;
           close();
           void queryClient.invalidateQueries({
             queryKey: owedKeys.list(projectId),
@@ -258,6 +264,7 @@ export function PayMonth({
       if (error instanceof ApiError) {
         // "Không khoản nào được ghi." only when the answer is surely Folio's (PO Q10).
         const sure = payMonthWroteNothing(error);
+        unsure.current = true;
         setFailSure(sure);
         setFailDetail(
           sure && error.status < 500
@@ -268,6 +275,7 @@ export function PayMonth({
         return true;
       }
       // No answer (offline, timeout): nothing known to be written; retry sends the same key.
+      unsure.current = true;
       setNotice("offline");
       return true;
     },
@@ -283,6 +291,7 @@ export function PayMonth({
     setNotice(null);
     setFailDetail(null);
     lastSent.current = null;
+    unsure.current = false;
     sheet.current?.present();
   }
 
@@ -362,7 +371,17 @@ export function PayMonth({
         snapPoints={["90%"]}
         // While the payment is sent the sheet stays: its answer, or "Chưa trả được…", is shown here.
         locked={pay.isPending}
-        onDismiss={() => setOpening(null)}
+        onDismiss={() => {
+          setOpening(null);
+          if (!unsure.current) return;
+          unsure.current = false;
+          void queryClient.invalidateQueries({
+            queryKey: owedKeys.list(projectId),
+          });
+          void queryClient.invalidateQueries({
+            queryKey: ["projects", projectId],
+          });
+        }}
       >
         <View className="p-4" testID="pay-month-sheet">
           {notice === "stale" ? (
