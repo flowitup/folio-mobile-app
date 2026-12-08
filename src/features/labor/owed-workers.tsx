@@ -19,6 +19,7 @@ import {
   formatMonthName,
 } from "@/lib/format/date";
 import { formatMoney } from "@/lib/format/money";
+import { useLargeText } from "@/lib/hooks/use-large-text";
 import { useRefetchOnFocus } from "@/lib/query/use-refetch-on-focus";
 import { useTokens } from "@/theme/tokens";
 
@@ -58,6 +59,23 @@ export function OwedRow({
   testID: string;
 }) {
   const tokens = useTokens();
+  // Wave 9 (iOS Larger Text, Android 150 %): beside the amount the name had a few letters of
+  // width and broke inside a word ("Luca / s D…"); from that size on the amount goes under the
+  // name and months, and the name has the row's width.
+  const stacked = useLargeText();
+  const amountText = amount ? (
+    <Text
+      testID={`amount-${testID}`}
+      numberOfLines={1}
+      style={{
+        ...AMOUNT_STYLE,
+        color: tokens.ink,
+        marginTop: stacked ? 2 : undefined,
+      }}
+    >
+      {amount}
+    </Text>
+  ) : null;
   return (
     <Pressable
       testID={testID}
@@ -80,7 +98,7 @@ export function OwedRow({
         borderTopColor: tokens.line,
       }}
     >
-      <View style={{ flex: 1 }}>
+      <View testID={`main-${testID}`} style={{ flex: 1 }}>
         <Text
           numberOfLines={2}
           style={{
@@ -105,12 +123,9 @@ export function OwedRow({
             {caption}
           </Text>
         ) : null}
+        {stacked ? amountText : null}
       </View>
-      {amount ? (
-        <Text numberOfLines={1} style={{ ...AMOUNT_STYLE, color: tokens.ink }}>
-          {amount}
-        </Text>
-      ) : null}
+      {stacked ? null : amountText}
       <Icon name="chevron-right" size={20} color={tokens.muted} />
     </Pressable>
   );
