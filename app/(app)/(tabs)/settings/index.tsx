@@ -16,6 +16,7 @@ import { useMyCompanies } from "@/features/companies/companies-api";
 import { useCanManageHiddenSections } from "@/features/companies/hidden-sections";
 import { usePaymentMethods } from "@/features/invoices/invoices-api";
 import { useLaborRoles } from "@/features/labor/labor-api";
+import { useHidesCompanyLists } from "@/features/labor/use-worker-mode";
 import { pickSettingsCompany } from "@/features/companies/settings-company";
 import { useOptionalSelectedProject } from "@/features/projects/selected-project";
 import { refreshKeys, usePullToRefresh } from "@/lib/query/use-pull-to-refresh";
@@ -28,17 +29,21 @@ export default function SettingsHub() {
   const superadmin = isPlatformOps(user);
   const companies = useMyCompanies();
   const primary = companies.data?.[0];
+  // A worker does not see the company's two lists (B8 = A, SM ruling D2): no row, and their
+  // counts are not read.
+  const hideCompanyLists = useHidesCompanyLists();
   // Same list as the screen this row opens (inactive methods included), so the count matches its rows.
-  const paymentMethods = usePaymentMethods(primary?.id, {
-    includeInactive: true,
-  });
+  const paymentMethods = usePaymentMethods(
+    hideCompanyLists ? undefined : primary?.id,
+    { includeInactive: true },
+  );
   // The company the labor-roles screen opens on (the selected project's, then the primary).
   const rolesCompany = pickSettingsCompany(
     companies.data ?? [],
     null,
     useOptionalSelectedProject()?.project?.company_id,
   );
-  const roles = useLaborRoles(rolesCompany?.id);
+  const roles = useLaborRoles(hideCompanyLists ? undefined : rolesCompany?.id);
   const pullToRefresh = usePullToRefresh(
     [refreshKeys.companies, refreshKeys.laborRoles],
     {
@@ -57,24 +62,28 @@ export default function SettingsHub() {
       value: primary?.legal_name,
       path: "/settings/companies",
     },
-    {
-      key: "payment-methods",
-      label: t("settings.paymentMethods"),
-      value: paymentMethods.data
-        ? String(paymentMethods.data.length)
-        : undefined,
-      path: "/settings/payment-methods",
-    },
-    {
-      key: "labor-roles",
-      label: t("settings.laborRoles"),
-      value: roles.data
-        ? multiCompany && rolesCompany
-          ? `${rolesCompany.legal_name} · ${roles.data.roles.length}`
-          : String(roles.data.roles.length)
-        : undefined,
-      path: "/settings/labor-roles",
-    },
+    ...(hideCompanyLists
+      ? []
+      : [
+          {
+            key: "payment-methods",
+            label: t("settings.paymentMethods"),
+            value: paymentMethods.data
+              ? String(paymentMethods.data.length)
+              : undefined,
+            path: "/settings/payment-methods",
+          },
+          {
+            key: "labor-roles",
+            label: t("settings.laborRoles"),
+            value: roles.data
+              ? multiCompany && rolesCompany
+                ? `${rolesCompany.legal_name} · ${roles.data.roles.length}`
+                : String(roles.data.roles.length)
+              : undefined,
+            path: "/settings/labor-roles",
+          },
+        ]),
     {
       key: "notifications",
       label: t("settings.notificationPrefs.title"),
