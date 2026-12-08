@@ -377,3 +377,36 @@ describe("Default wage method (po.md §2.2)", () => {
     );
   });
 });
+
+describe("Lương in list mode reads only what the list shows (PO wave 4, question 6)", () => {
+  it("asks nothing of the months view until a worker is opened", async () => {
+    await renderWithProviders(<ProjectSalariesSection />);
+    await screen.findByTestId("owed-total");
+
+    expect(
+      callsTo(mockGet, "/api/v1/projects/{project_id}/labor-monthly-summary"),
+    ).toHaveLength(0);
+    expect(
+      callsTo(mockGet, "/api/v1/projects/{project_id}/invoices"),
+    ).toHaveLength(0);
+    expect(callsTo(mockGet, PAYMENT_METHODS_PATH)).toHaveLength(0);
+  });
+
+  it("the months view still reads them", async () => {
+    mockParams = { id: "p1", worker: WORKER_MINH.id };
+    await renderWithProviders(<ProjectSalariesSection />);
+
+    await waitFor(() =>
+      expect(
+        callsTo(mockGet, "/api/v1/projects/{project_id}/labor-monthly-summary")
+          .length,
+      ).toBeGreaterThan(0),
+    );
+    await waitFor(() =>
+      expect(
+        callsTo(mockGet, "/api/v1/projects/{project_id}/invoices").length,
+      ).toBeGreaterThan(0),
+    );
+    expect(callsTo(mockGet, OWED_PATH)).toHaveLength(0);
+  });
+});

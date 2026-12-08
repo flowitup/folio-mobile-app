@@ -58,6 +58,9 @@ import { useRefetchOnFocus } from "@/lib/query/use-refetch-on-focus";
 import { useTokens } from "@/theme/tokens";
 import { refreshKeys, usePullToRefresh } from "@/lib/query/use-pull-to-refresh";
 
+/** In list mode the months view's reads stay off, focus included. */
+const noRefetch = () => undefined;
+
 const STATUS_TONE = {
   paid: "success",
   partial: "warning",
@@ -98,24 +101,32 @@ export default function ProjectSalariesSection({
     (workers.data ?? []).find((w) => w.id === workerId) ??
     (workers.data ?? []).find((w) => w.is_active) ??
     workers.data?.[0];
-  const monthly = useLaborMonthlySummary(id);
-  const laborInvoices = useInvoices(id, {
+  const fullLaborView = hasFullLaborView(project.data, user);
+  // The owed list is the route's first screen for whoever sees every worker (C4).
+  const listFirst = projectId === undefined && !params.worker;
+  const listMode = listFirst && (project.isPending || fullLaborView);
+  // The months view's reads wait until it is shown: the list needs none of them (an empty id
+  // keeps a query off). A tap on a worker opens a new screen with `?worker=`, which reads them.
+  const monthsId = listMode ? "" : id;
+  const monthly = useLaborMonthlySummary(monthsId);
+  const laborInvoices = useInvoices(monthsId, {
     type: "labor",
     workerId: worker?.id ?? null,
   });
-  const paymentMethods = usePaymentMethods(project.data?.company_id);
+  const paymentMethods = usePaymentMethods(
+    listMode ? undefined : project.data?.company_id,
+  );
   // Salaries speak of payments, never of invoices: one toast from this screen, none per row.
   const createInvoice = useCreateInvoice(id, { silent: true });
   const deleteInvoice = useDeleteInvoice(id, { silent: true });
-  useRefetchOnFocus(monthly.refetch);
-  useRefetchOnFocus(laborInvoices.refetch);
+  useRefetchOnFocus(listMode ? noRefetch : monthly.refetch);
+  useRefetchOnFocus(listMode ? noRefetch : laborInvoices.refetch);
   const pullToRefresh = usePullToRefresh([refreshKeys.projects]);
   const canManage = projectCan(
     project.data,
     "project:manage_invoices",
     user?.permissions,
   );
-  const fullLaborView = hasFullLaborView(project.data, user);
 
   const months = useMemo(
     () =>
@@ -198,9 +209,7 @@ export default function ProjectSalariesSection({
     monthly.isPending ||
     (worker && laborInvoices.isPending);
 
-  // The owed list is the route's first screen for whoever sees every worker (C4).
-  const listFirst = projectId === undefined && !params.worker;
-  if (listFirst && (project.isPending || fullLaborView))
+  if (listMode)
     return (
       <View className="flex-1 bg-paper">
         <ScrollView
