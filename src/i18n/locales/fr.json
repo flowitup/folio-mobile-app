@@ -2242,5 +2242,11 @@
   "imageViewer": {
     "title": "Image",
     "loadError": "Impossible d'afficher cette image."
+  },
+  "homeNeedsAction": {
+    "companyRefund": "Remboursable · entreprise",
+    "bankRefund": "Remboursable · banque",
+    "bankRefundItems_one": "{{count}} dépense",
+    "bankRefundItems_other": "{{count}} dépenses"
   }
 }

@@ -2242,5 +2242,11 @@
   "imageViewer": {
     "title": "Hình ảnh",
     "loadError": "Không thể hiển thị hình ảnh này."
+  },
+  "homeNeedsAction": {
+    "companyRefund": "Chờ công ty hoàn",
+    "bankRefund": "Chờ ngân hàng hoàn",
+    "bankRefundItems_one": "{{count}} khoản",
+    "bankRefundItems_other": "{{count}} khoản"
   }
 }

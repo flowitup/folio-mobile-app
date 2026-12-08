@@ -47,6 +47,20 @@ jest.mock("@/features/dashboard/weather-api", () => ({
   useSiteWeather: () => ({ data: null, isPending: false, isError: false }),
 }));
 
+// The home order is one constant (L34, B10); the tests flip it to render both orders.
+let mockFirstBlock: "money" | "today" = "money";
+jest.mock("@/features/dashboard/home-order", () => {
+  const actual = jest.requireActual("@/features/dashboard/home-order");
+  // A real getter (an object spread would copy the value once, at import): each render reads
+  // the order the test set. `__esModule` keeps the import live.
+  const mocked = { __esModule: true, homeBlockOrder: actual.homeBlockOrder };
+  Object.defineProperty(mocked, "HOME_FIRST_BLOCK", {
+    enumerable: true,
+    get: () => mockFirstBlock,
+  });
+  return mocked;
+});
+
 jest.mock("@/components/shell/shell-context", () => {
   const fixtures = jest.requireActual("./helpers/release-qa-fixtures");
   return {
@@ -73,8 +87,27 @@ jest.mock("@/api/client", () => ({
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockFirstBlock = "money";
   mockGet.mockImplementation(answerGet(() => mockPersona));
 });
+
+/** Where a testID first appears in the rendered tree, top to bottom (-1: absent). */
+function treeIndex(testID: string): number {
+  const order: string[] = [];
+  const walk = (node: unknown): void => {
+    if (Array.isArray(node)) return node.forEach(walk);
+    if (!node || typeof node !== "object") return;
+    const element = node as {
+      props?: { testID?: unknown };
+      children?: unknown;
+    };
+    if (typeof element.props?.testID === "string")
+      order.push(element.props.testID);
+    walk(element.children);
+  };
+  walk(screen.toJSON());
+  return order.indexOf(testID);
+}
 
 /** The materials expense waits for its company refund, so the tile offers "View". */
 function withPendingRefund() {
@@ -102,7 +135,7 @@ describe("overview tab · manager", () => {
     mockPersona = persona("manager");
   });
 
-  it("renders the ink hero, the due tiles, the agenda and today on site", async () => {
+  it('renders the ink hero, "Cần xử lý", the agenda and today on site', async () => {
     await renderWithProviders(<OverviewTab />);
 
     expect(await screen.findByTestId("overview-headline")).toBeTruthy();
@@ -114,7 +147,7 @@ describe("overview tab · manager", () => {
     // rather than passing on an empty response.
     expect(screen.queryByTestId("overview-ring-pct")).toBeNull();
     expect(screen.queryByTestId("overview-figure-bank")).toBeNull();
-    expect(await screen.findByTestId("overview-due-tiles")).toBeTruthy();
+    expect(await screen.findByTestId("overview-needs-action")).toBeTruthy();
     expect(
       screen.getByTestId("overview-labor-unpaid-amount"),
     ).toHaveTextContent(containing(formatMoney(230)));
@@ -242,7 +275,7 @@ describe("overview tab · manager", () => {
   it("sends a manager (not a company admin) to the expenses tab for pending refunds", async () => {
     withPendingRefund();
     await renderWithProviders(<OverviewTab />);
-    await screen.findByTestId("overview-due-tiles");
+    await screen.findByTestId("overview-needs-action");
 
     await fireEvent.press(screen.getByTestId("overview-pending-refunds"));
     expect(mockRouter.navigate).toHaveBeenCalledWith("/(app)/(tabs)/expenses");
@@ -257,7 +290,7 @@ describe("overview tab · nothing due", () => {
 
   it("offers no 'pay now' or 'view' over 0,00 €", async () => {
     await renderWithProviders(<OverviewTab />);
-    await screen.findByTestId("overview-due-tiles");
+    await screen.findByTestId("overview-needs-action");
     expect(screen.getByTestId("overview-figure-pending")).toHaveTextContent(
       containing(formatMoney(0)),
     );
@@ -333,7 +366,7 @@ describe("overview tab · admin", () => {
   it("opens the refund list of the project's company for pending refunds", async () => {
     withPendingRefund();
     await renderWithProviders(<OverviewTab />);
-    await screen.findByTestId("overview-due-tiles");
+    await screen.findByTestId("overview-needs-action");
 
     await fireEvent.press(screen.getByTestId("overview-pending-refunds"));
     expect(mockRouter.push).toHaveBeenCalledWith(
@@ -356,7 +389,7 @@ describe("overview tab · member (worker mode)", () => {
     expect(await screen.findByTestId("worker-attendance-title")).toBeTruthy();
     expect(await screen.findByTestId("worker-log-card")).toBeTruthy();
     expect(screen.queryByTestId("overview-headline")).toBeNull();
-    expect(screen.queryByTestId("overview-due-tiles")).toBeNull();
+    expect(screen.queryByTestId("overview-needs-action")).toBeNull();
     expect(screen.queryByTestId("overview-add-invoice")).toBeNull();
   });
 
@@ -386,5 +419,91 @@ describe("overview tab · member (worker mode)", () => {
     // The roster still lists colleagues, without any pay figure (D3).
     expect(await screen.findByText("Tuan Worker")).toBeTruthy();
     expect(screen.queryByTestId("roster-pay-w-tuan")).toBeNull();
+  });
+});
+
+describe("overview tab · home order (L34, B10)", () => {
+  beforeEach(() => {
+    mockPersona = persona("admin");
+  });
+
+  it("ships the money card first, then 'Hôm nay', then 'Cần xử lý'", async () => {
+    await renderWithProviders(<OverviewTab />);
+    await screen.findByTestId("overview-needs-action");
+
+    // The money card stays the ink hero: not wrapped as a card in the sheet.
+    expect(screen.queryByTestId("overview-money-card")).toBeNull();
+    const money = treeIndex("overview-headline");
+    const today = treeIndex("overview-today-on-site");
+    const needs = treeIndex("overview-needs-action");
+    expect(money).toBeGreaterThanOrEqual(0);
+    expect(money).toBeLessThan(today);
+    expect(today).toBeLessThan(needs);
+  });
+
+  it("puts 'Hôm nay' first behind the switch, with the same blocks below", async () => {
+    mockFirstBlock = "today";
+    await renderWithProviders(<OverviewTab />);
+    await screen.findByTestId("overview-needs-action");
+
+    expect(screen.getByTestId("overview-money-card")).toBeTruthy();
+    const today = treeIndex("overview-today-on-site");
+    const money = treeIndex("overview-headline");
+    const needs = treeIndex("overview-needs-action");
+    expect(today).toBeGreaterThanOrEqual(0);
+    expect(today).toBeLessThan(money);
+    expect(money).toBeLessThan(needs);
+    // Same figures in both orders; the ring's share is written like every percent (C6):
+    // 720 € of 60 000 € is "1 %", with a no-break space.
+    expect(screen.getByTestId("overview-ring-pct").props.children).toBe(
+      "1\u00a0%",
+    );
+  });
+});
+
+describe("overview tab · the two 'chờ hoàn' rows (L36)", () => {
+  it("gives a manager both rows, each with its own figure, never added", async () => {
+    mockPersona = persona("manager");
+    withPendingRefund();
+    await renderWithProviders(<OverviewTab />);
+    await screen.findByTestId("overview-needs-action");
+
+    // The materials expense waits on both sides (B-126): it is in both figures, once each.
+    expect(screen.getByTestId("overview-figure-pending")).toHaveTextContent(
+      containing(formatMoney(INVOICE_MATERIALS.total_amount)),
+    );
+    expect(
+      screen.getByTestId("overview-figure-bank-pending"),
+    ).toHaveTextContent(
+      containing(formatMoney(INVOICE_MATERIALS.total_amount)),
+    );
+    expect(
+      screen.queryByText(
+        containing(formatMoney(2 * INVOICE_MATERIALS.total_amount)),
+      ),
+    ).toBeNull();
+  });
+
+  it("opens the same pair of lists from the bank row as from the company row", async () => {
+    mockPersona = persona("admin");
+    withPendingRefund();
+    await renderWithProviders(<OverviewTab />);
+    await screen.findByTestId("overview-needs-action");
+
+    await fireEvent.press(screen.getByTestId("overview-bank-refunds"));
+    expect(mockRouter.push).toHaveBeenCalledWith(
+      `/billing/refundable?company=${COMPANY_ID}`,
+    );
+  });
+
+  it("keeps the bank row at 0,00 € with nothing to open", async () => {
+    mockPersona = persona("admin");
+    await renderWithProviders(<OverviewTab />);
+    await screen.findByTestId("overview-needs-action");
+
+    expect(
+      screen.getByTestId("overview-figure-bank-pending"),
+    ).toHaveTextContent(containing(formatMoney(0)));
+    expect(screen.queryByTestId("overview-bank-refunds")).toBeNull();
   });
 });

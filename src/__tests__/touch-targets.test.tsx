@@ -8,13 +8,13 @@ import {
   TOP_BAR_HIT_SLOP,
 } from "@/components/shell/project-top-bar";
 import { ShellProvider } from "@/components/shell/shell-context";
-import { OverviewDueTiles } from "@/features/dashboard/overview-due-tiles";
+import { NeedsActionCard } from "@/features/dashboard/needs-action-card";
 
 import { SAFE_AREA_METRICS } from "./helpers/release-qa-fixtures";
 
 /**
- * Touch targets reach 44 pt on the top bar and the home due tiles (J2-004, D2-017). The top-bar
- * buttons keep their drawn size and gain a hit slop; the two home pills grow to 44 pt.
+ * Touch targets reach 44 pt on the top bar and the home "Cần xử lý" rows (J2-004, D2-017). The
+ * top-bar buttons keep their drawn size and gain a hit slop; each home row is at least 44 pt tall.
  *
  * Geometry is the phone's, not Expo web's: NativeWind compiles 1rem to 14 pt on iOS and Android
  * (`inlineRem`, default 14), so `h-10` is 35 pt and `gap-2` 7 pt there. Hit slop only exists on
@@ -172,25 +172,28 @@ it("stays under the status bar", () => {
   }
 });
 
-describe("home due tiles", () => {
-  it("draws 'Trả ngay' and 'Xem' at least 44 pt tall on every platform", async () => {
+describe('home "Cần xử lý" rows', () => {
+  it("draws every row that opens a list at least 44 pt tall on every platform", async () => {
     await render(
-      <OverviewDueTiles
+      <NeedsActionCard
         laborUnpaid={7887.5}
-        pendingRefundCount={2}
-        pendingRefundTotal={120}
+        companyRefund={{ count: 2, total: 120 }}
+        bankRefund={{ count: 3, total: 450 }}
         onPayLabor={jest.fn()}
-        onOpenRefunds={jest.fn()}
+        onOpenCompanyRefunds={jest.fn()}
+        onOpenBankRefunds={jest.fn()}
       />,
     );
     for (const testID of [
       "overview-labor-unpaid",
       "overview-pending-refunds",
+      "overview-bank-refunds",
     ]) {
       const className = screen.getByTestId(testID).props.className as string;
       // In px: a rem class (`min-h-11`) would be 38.5 pt on the phone.
-      expect(className).toMatch(/\bmin-h-\[44px\]/);
-      expect(className).not.toMatch(/(^|\s)h-\[30px\]/);
+      const minHeight = /\bmin-h-\[(\d+)px\]/.exec(className);
+      expect(minHeight).not.toBeNull();
+      expect(Number(minHeight?.[1])).toBeGreaterThanOrEqual(44);
     }
   });
 });

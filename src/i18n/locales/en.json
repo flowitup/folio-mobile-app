@@ -2242,5 +2242,11 @@
   "imageViewer": {
     "title": "Picture",
     "loadError": "Could not display this picture."
+  },
+  "homeNeedsAction": {
+    "companyRefund": "Refundable · company",
+    "bankRefund": "Refundable · bank",
+    "bankRefundItems_one": "{{count}} item",
+    "bankRefundItems_other": "{{count}} items"
   }
 }
