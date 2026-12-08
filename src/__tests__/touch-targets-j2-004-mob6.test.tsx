@@ -141,11 +141,20 @@ describe("the Chấm công sheet", () => {
     expect(tile.props.accessibilityRole).toBe("checkbox");
     expect(tile.props.accessibilityLabel).toBe("Nguyễn Văn Khánh");
     expect(tile.props.accessibilityState).toMatchObject({ checked: false });
+    // `aria-checked` (for the web build, where react-native-web ignores `accessibilityState`) is
+    // folded into this same state by React Native's Pressable, so the state is read here only.
 
     await fireEvent.press(tile);
     expect(
       screen.getByTestId("log-tile-w-khanh").props.accessibilityState,
     ).toMatchObject({ checked: true });
+    // Ticked, the row grows by the chip's margins: the tick fills it, the chip keeps 8 clear.
+    expect(classOf(screen.getByTestId("log-tile-w-khanh"))).toMatch(
+      /\bself-stretch\b/,
+    );
+    expect(classOf(screen.getByTestId("log-shift-w-khanh"))).toMatch(
+      /\bmy-2\b/,
+    );
     expect(screen.getByTestId("log-day-submit")).toBeTruthy();
 
     await fireEvent.press(screen.getByTestId("log-tile-w-khanh"));

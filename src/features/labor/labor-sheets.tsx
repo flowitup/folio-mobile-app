@@ -680,14 +680,18 @@ export const LogDaySheet = forwardRef<SheetHandle, LogDayProps>(
         >
           <View className="flex-row items-center">
             {/* J2-004: the tick is the card's whole width and height (at least 48), not the
-                24 pt line of the name; the shift chip and the stepper stay their own controls. */}
+                24 pt line of the name; the shift chip and the stepper stay their own controls.
+                `self-stretch`: the tick fills the row when the chip makes it taller. `aria-checked`
+                as well: react-native-web does not read `accessibilityState`, and a checkbox with
+                no state fails axe on the web build. */}
             <Pressable
               testID={`log-tile-${worker.id}`}
               accessibilityRole="checkbox"
               accessibilityState={{ checked: state.checked }}
+              aria-checked={state.checked}
               accessibilityLabel={worker.name}
               onPress={() => update(worker.id, { checked: !state.checked })}
-              className={`min-h-[48px] flex-1 flex-row items-center pl-4 pr-2 active:opacity-70 ${state.checked ? "pb-2 pt-4" : "py-4"}`}
+              className="min-h-[48px] flex-1 flex-row items-center self-stretch py-4 pl-4 pr-2 active:opacity-70"
             >
               <View
                 className={`mr-3 h-5 w-5 items-center justify-center rounded border ${state.checked ? "border-primary bg-primary" : "border-border"}`}
@@ -717,8 +721,9 @@ export const LogDaySheet = forwardRef<SheetHandle, LogDayProps>(
                   })
                 }
                 // J2-004: the touch minimum (44 pt iOS, 48 dp Android) with a 3:1 edge and the 12
-                // radius of the controls.
-                className="mr-4 items-center justify-center rounded-[12px] border border-line-strong px-3"
+                // radius of the controls; 8 above and below, so it never touches the card's edge
+                // or the stepper's row.
+                className="my-2 mr-4 items-center justify-center rounded-[12px] border border-line-strong px-3"
                 style={{ minHeight: BUTTON_MIN_HEIGHT.sm }}
               >
                 <Text className="font-sans text-[13px] text-ink">
