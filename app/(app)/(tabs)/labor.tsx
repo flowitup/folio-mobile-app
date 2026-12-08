@@ -16,6 +16,7 @@ import { useChatEnabled } from "@/features/chat/chat-api";
 import { ProjectTopBar } from "@/components/shell/project-top-bar";
 import { Segmented } from "@/components/ui/chip";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { FontScaleRelayout } from "@/components/ui/font-scale-relayout";
 import { showToast } from "@/components/ui/toast";
 import { Icon } from "@/components/ui/icon";
 import { MonthPicker } from "@/components/ui/month-picker";
@@ -506,10 +507,10 @@ function LaborTabContent() {
                   testID="labor-overview-export"
                   accessibilityRole="button"
                   onPress={() => exportSheet.current?.present()}
-                  className="h-11 flex-row items-center justify-center gap-2 rounded-xl border border-line-2 active:opacity-70"
+                  className="min-h-11 flex-row items-center justify-center gap-2 rounded-xl border border-line-2 px-3 py-2 active:opacity-70"
                 >
                   <Icon name="download" size={15} color={tokens.ink} />
-                  <Text className="font-sans-medium text-[13px] text-ink">
+                  <Text className="shrink text-center font-sans-medium text-[13px] text-ink">
                     {t("expenses.export")}
                   </Text>
                 </Pressable>
@@ -603,10 +604,10 @@ function LaborTabContent() {
                   testID="labor-export"
                   accessibilityRole="button"
                   onPress={() => exportSheet.current?.present()}
-                  className="h-11 flex-row items-center justify-center gap-2 rounded-xl border border-line-2 active:opacity-70"
+                  className="min-h-11 flex-row items-center justify-center gap-2 rounded-xl border border-line-2 px-3 py-2 active:opacity-70"
                 >
                   <Icon name="download" size={15} color={tokens.ink} />
-                  <Text className="font-sans-medium text-[13px] text-ink">
+                  <Text className="shrink text-center font-sans-medium text-[13px] text-ink">
                     {t("expenses.export")}
                   </Text>
                 </Pressable>
@@ -934,7 +935,16 @@ function LaborTabContent() {
 }
 
 /** Worker mode (no project:manage_labor): this tab becomes the worker's own profile (rate + history). */
+/** S4-H-4: mounted again when the phone's text size changes (see FontScaleRelayout). */
 export default function LaborTab() {
+  return (
+    <FontScaleRelayout>
+      <LaborTabRoute />
+    </FontScaleRelayout>
+  );
+}
+
+function LaborTabRoute() {
   const { t } = useTranslation();
   const { workerMode } = useWorkerMode();
   const restricted = useRestrictedMember();

@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, Text, View, useWindowDimensions } from "react-native";
 
 import { Icon } from "@/components/ui/icon";
 import { InkFigure } from "@/components/ui/ink-sheet-screen";
@@ -7,6 +7,7 @@ import { RingGauge } from "@/components/ui/ring-gauge";
 import type { BudgetMetrics } from "@/lib/dashboard/overview-metrics";
 import { BUTTON_MIN_HEIGHT } from "@/components/ui/button";
 import { formatMoney, formatPercent } from "@/lib/format/money";
+import { useLargeText } from "@/lib/hooks/use-large-text";
 import { INK_BLOCK } from "@/theme/tokens";
 
 type Props = {
@@ -69,6 +70,10 @@ const HERO_LINE_TOUCH = {
   justifyContent: "center",
 } as const;
 
+/** The ring's size at the default text size, and the most it grows to at large text. */
+const RING_SIZE = 104;
+const RING_SIZE_LARGE_TEXT_MAX = 200;
+
 /**
  * 1b ink hero of the overview: "Còn lại để chi" 40px mono figure with a 104px ring gauge
  * (credit spend on-ink, personal spend muted, "61 % ĐÃ CHI" inside), the spent-of-credit
@@ -99,11 +104,25 @@ export function OverviewHero({
     budget.denominator > 0
       ? Math.min(100, Math.max(0, (value / budget.denominator) * 100))
       : 0;
+  // S4-H-4 (J2-040, iOS Larger Text; Android 150 %): from the large-text threshold the figures
+  // take the hero's whole width with the ring under them, the ring grows with the percentage it
+  // holds (up to RING_SIZE_LARGE_TEXT_MAX), and the three quick actions take a line each, so no
+  // label is cut or broken inside a word. Below the threshold nothing moves.
+  const stacked = useLargeText();
+  const { fontScale } = useWindowDimensions();
+  const ringSize = stacked
+    ? Math.min(Math.round(RING_SIZE * fontScale), RING_SIZE_LARGE_TEXT_MAX)
+    : RING_SIZE;
+  const actionWidth = stacked ? "" : "flex-1 ";
+  const actionLabel = stacked ? " shrink text-center" : "";
   return (
     <View testID="overview-headline">
       {showMoney ? (
-        <View className="flex-row items-center gap-[18px] px-5 pb-[30px] pt-[26px]">
-          <View className="min-w-0 flex-1">
+        <View
+          testID="overview-hero-row"
+          className={`${stacked ? "items-start" : "flex-row items-center"} gap-[18px] px-5 pb-[30px] pt-[26px]`}
+        >
+          <View className={stacked ? "self-stretch" : "min-w-0 flex-1"}>
             <Text className="font-sans text-[11px] uppercase tracking-[1.1px] text-ink-block-muted">
               {measured
                 ? t("dashboard.remainingToSpend")
@@ -173,6 +192,7 @@ export function OverviewHero({
           {canViewBudget ? (
             <RingGauge
               testID="overview-ring"
+              size={ringSize}
               // The label is the share of ALL spend: spend in neither purse (no company or
               // personal payment method) gets its own arc so the ring matches it.
               segments={[
@@ -202,18 +222,21 @@ export function OverviewHero({
       ) : (
         <View className="h-4" />
       )}
-      <View className="flex-row gap-2 px-5 pb-6">
+      <View
+        testID="overview-hero-actions"
+        className={`${stacked ? "" : "flex-row "}gap-2 px-5 pb-6`}
+      >
         {canManageInvoices ? (
           <Pressable
             testID="overview-add-invoice"
             accessibilityRole="button"
             onPress={onAddInvoice}
-            className="flex-1 flex-row items-center justify-center gap-1.5 rounded-xl bg-ink-block-accent active:opacity-70"
+            className={`${actionWidth}flex-row items-center justify-center gap-1.5 rounded-xl bg-ink-block-accent active:opacity-70`}
             style={HERO_TOUCH}
           >
             <Icon name="plus" size={15} color={INK_BLOCK.bg} />
             <Text
-              className="font-sans-semibold text-[13px]"
+              className={`font-sans-semibold text-[13px]${actionLabel}`}
               style={{ color: INK_BLOCK.bg }}
             >
               {t("dashboard.overview.addInvoice")}
@@ -225,10 +248,12 @@ export function OverviewHero({
             testID="overview-add-release"
             accessibilityRole="button"
             onPress={onAddRelease}
-            className="flex-1 items-center justify-center rounded-xl border border-ink-block-line active:opacity-70"
+            className={`${actionWidth}items-center justify-center rounded-xl border border-ink-block-line active:opacity-70`}
             style={HERO_TOUCH}
           >
-            <Text className="font-sans-medium text-[13px] text-on-ink-block">
+            <Text
+              className={`font-sans-medium text-[13px] text-on-ink-block${actionLabel}`}
+            >
               {t("dashboard.overview.addRelease")}
             </Text>
           </Pressable>
@@ -238,10 +263,12 @@ export function OverviewHero({
             testID="overview-pay-labor"
             accessibilityRole="button"
             onPress={onPayLabor}
-            className="flex-1 items-center justify-center rounded-xl border border-ink-block-line active:opacity-70"
+            className={`${actionWidth}items-center justify-center rounded-xl border border-ink-block-line active:opacity-70`}
             style={HERO_TOUCH}
           >
-            <Text className="font-sans-medium text-[13px] text-on-ink-block">
+            <Text
+              className={`font-sans-medium text-[13px] text-on-ink-block${actionLabel}`}
+            >
               {t("dashboard.overview.payLabor")}
             </Text>
           </Pressable>

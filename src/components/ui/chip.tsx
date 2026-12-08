@@ -56,7 +56,7 @@ export function ChipRow<T extends string>({
           >
             <View
               testID={testID ? `${testID}-${option.value}-pill` : undefined}
-              className={`h-[34px] justify-center rounded-full border px-[13px] ${active ? "border-ink bg-ink" : "border-line-2 bg-transparent"}`}
+              className={`min-h-[34px] justify-center rounded-full border px-[13px] py-1 ${active ? "border-ink bg-ink" : "border-line-2 bg-transparent"}`}
             >
               <Text
                 className={`font-sans-medium text-[13px] ${active ? "text-on-ink" : "text-ink"}`}

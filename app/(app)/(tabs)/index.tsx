@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { ActivityIndicator, View } from "react-native";
 
 import { ProjectTopBar } from "@/components/shell/project-top-bar";
+import { FontScaleRelayout } from "@/components/ui/font-scale-relayout";
 import { InkSheetScreen } from "@/components/ui/ink-sheet-screen";
 import { useChatFabReserve } from "@/components/shell/chat-fab";
 import { ErrorState } from "@/components/ui/primitives";
@@ -339,8 +340,16 @@ function OverviewTabContent() {
   );
 }
 
-/** Worker mode (no project:manage_labor) replaces this tab with the worker's own view. */
+/**
+ * Worker mode (no project:manage_labor) replaces this tab with the worker's own view. S4-H-4:
+ * mounted again when the phone's text size changes (FontScaleRelayout), so no line keeps the
+ * height measured at the old size.
+ */
 export default function OverviewTab() {
   const { workerMode } = useWorkerMode();
-  return workerMode ? <WorkerAttendanceTab /> : <OverviewTabContent />;
+  return (
+    <FontScaleRelayout>
+      {workerMode ? <WorkerAttendanceTab /> : <OverviewTabContent />}
+    </FontScaleRelayout>
+  );
 }
