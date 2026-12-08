@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { api } from "@/api/client";
+import type { WagesMonthRow } from "@/features/explainer/wages-explainer";
 import { ApiError, unwrapAs } from "@/lib/query/api-error";
 
 /**
@@ -33,6 +34,11 @@ export type OwedWorkersResponse = {
   as_of: string;
   workers: OwedWorker[];
   total_owed: string;
+  /**
+   * The site's month table (S3-BE-11), oldest first: per month earned, paid, owed and overpaid,
+   * never netted. The (i) "Lương chưa trả" draws its parts from it; absent on an older server.
+   */
+  by_month?: WagesMonthRow[];
 };
 
 // The route is newer than the generated schema (`src/api/generated/schema.d.ts`): typed by hand
@@ -82,6 +88,7 @@ export function useOwedWorkers(projectId: string, enabled = true) {
         as_of: body.as_of ?? "",
         workers: body.workers,
         total_owed: body.total_owed,
+        by_month: Array.isArray(body.by_month) ? body.by_month : undefined,
       } satisfies OwedWorkersResponse;
     },
   });

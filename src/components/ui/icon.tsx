@@ -32,6 +32,7 @@ import House from "lucide-react-native/dist/esm/icons/house.mjs";
 import Image from "lucide-react-native/dist/esm/icons/image.mjs";
 import ImagePlus from "lucide-react-native/dist/esm/icons/image-plus.mjs";
 import Images from "lucide-react-native/dist/esm/icons/images.mjs";
+import Info from "lucide-react-native/dist/esm/icons/info.mjs";
 import Library from "lucide-react-native/dist/esm/icons/library.mjs";
 import Lock from "lucide-react-native/dist/esm/icons/lock.mjs";
 import MapPin from "lucide-react-native/dist/esm/icons/map-pin.mjs";
@@ -108,6 +109,7 @@ export const ICONS = {
   image: Image, // a photo inside a message (Q-6)
   "image-plus": ImagePlus, // the chat's photo button, as the web (Q-6)
   images: Images, // menu "Ảnh & tài liệu" (Q-6)
+  info: Info, // the (i) "Số này tính thế nào" and its note box (S3-MOB-13), as the web
   lock: Lock,
   "map-pin": MapPin,
   "message-circle": MessageCircle,

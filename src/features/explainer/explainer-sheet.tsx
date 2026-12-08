@@ -271,3 +271,145 @@ export const ExplainerSheet = forwardRef<BottomSheetModal, SheetProps>(
     );
   },
 );
+
+/**
+ * The (i) beside a figure (sprint-3 po.md §17.8, §17.2 rule 11): its own target of the platform's
+ * touch minimum (44 pt iOS, 48 dp Android), never inside another tappable row, named
+ * "Số này tính thế nào: {tên số}". Only the (i) opens a calculation: the figure keeps its job.
+ */
+export function ExplainerTrigger({
+  name,
+  color,
+  onPress,
+  testID,
+}: {
+  /** The figure's name, as beside the (i): "Lương chưa trả", "Còn lại để chi", … */
+  name: string;
+  /** The icon's colour: the token of the text around it (ink on paper, on-ink on the hero). */
+  color: string;
+  onPress: () => void;
+  testID: string;
+}) {
+  const { t } = useTranslation();
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityLabel={t("explainer.triggerName", { name })}
+      onPress={onPress}
+      className="active:opacity-70"
+      style={{
+        width: BUTTON_MIN_HEIGHT.sm,
+        height: BUTTON_MIN_HEIGHT.sm,
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      <Icon name="info" size={20} color={color} />
+    </Pressable>
+  );
+}
+
+/**
+ * The note box of a sheet (W3-3, DL 4.6 / 7.3): dashed edge, an (i) of 16, the label in 600 ink,
+ * then the sentence. Labels: "Không trừ:" under a subtraction, "Không có trong phép cộng:" under
+ * a sum (never "Không cộng:", sprint-3 po.md §17.2 rule 6). Read as one text by a screen reader.
+ */
+export function ExplainerNote({
+  label,
+  text,
+  testID,
+}: {
+  label: string;
+  text: string;
+  testID: string;
+}) {
+  const tokens = useTokens();
+  return (
+    <View
+      testID={testID}
+      accessible
+      accessibilityLabel={`${label} ${text}`}
+      style={{
+        marginTop: 12,
+        flexDirection: "row",
+        gap: 8,
+        padding: 12,
+        borderRadius: 12,
+        borderWidth: 1,
+        borderStyle: "dashed",
+        borderColor: tokens.lineStrong,
+      }}
+    >
+      <View style={{ paddingTop: 1 }}>
+        <Icon name="info" size={16} color={tokens.muted} />
+      </View>
+      <Text style={{ ...LABEL, flex: 1, color: tokens.ink }}>
+        <Text style={{ fontFamily: "Inter_600SemiBold" }}>{label}</Text> {text}
+      </Text>
+    </View>
+  );
+}
+
+/** A plain line of a sheet under the sentence (the cash-advance line, the wages line). */
+export function ExplainerLine({
+  text,
+  testID,
+}: {
+  text: string;
+  testID: string;
+}) {
+  const tokens = useTokens();
+  return (
+    <Text testID={testID} style={{ ...LABEL, marginTop: 8, color: tokens.ink }}>
+      {text}
+    </Text>
+  );
+}
+
+/**
+ * A link at the foot of a sheet to one of today's lists (outline, 48 high, radius 12, 16/600,
+ * full width; two of them stack 8 apart): it closes the sheet, then opens the list.
+ */
+export function ExplainerLink({
+  label,
+  onPress,
+  testID,
+}: {
+  label: string;
+  onPress: () => void;
+  testID: string;
+}) {
+  const tokens = useTokens();
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole="link"
+      onPress={onPress}
+      className="active:opacity-70"
+      style={{
+        marginTop: 12,
+        minHeight: BUTTON_MIN_HEIGHT.md,
+        borderRadius: 12,
+        borderWidth: 1,
+        borderColor: tokens.lineStrong,
+        alignItems: "center",
+        justifyContent: "center",
+        paddingHorizontal: 16,
+        paddingVertical: 8,
+      }}
+    >
+      <Text
+        style={{
+          fontFamily: "Inter_600SemiBold",
+          fontSize: 16,
+          lineHeight: 22,
+          color: tokens.ink,
+          textAlign: "center",
+        }}
+      >
+        {label}
+      </Text>
+    </Pressable>
+  );
+}

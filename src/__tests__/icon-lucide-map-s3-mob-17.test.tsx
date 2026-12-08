@@ -41,6 +41,7 @@ const MAP: Record<IconName, string> = {
   image: "Image",
   "image-plus": "ImagePlus",
   images: "Images",
+  info: "Info",
   lock: "Lock",
   "map-pin": "MapPin",
   "message-circle": "MessageCircle",
@@ -84,9 +85,9 @@ type HostJson = {
 };
 
 describe("Icon: every name draws one Lucide icon (S3-MOB-17)", () => {
-  it("serves exactly the 60 names of the map: no unknown name, none missing", () => {
+  it("serves exactly the 61 names of the map: no unknown name, none missing", () => {
     expect(Object.keys(ICONS).sort()).toEqual(Object.keys(MAP).sort());
-    expect(Object.keys(ICONS)).toHaveLength(60);
+    expect(Object.keys(ICONS)).toHaveLength(61);
   });
 
   it.each(Object.entries(MAP))("%s is Lucide's %s", (name, component) => {

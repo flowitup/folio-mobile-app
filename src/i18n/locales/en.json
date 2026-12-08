@@ -2328,6 +2328,19 @@
     "title": "How this figure is worked out",
     "readAs": "Reads:",
     "errorTitle": "Could not load",
-    "errorBody": "Some figures are missing, so the calculation cannot be shown."
+    "errorBody": "Some figures are missing, so the calculation cannot be shown.",
+    "triggerName": "How this figure is worked out: {{name}}",
+    "notInSum": "Not in the sum:",
+    "wages": {
+      "figure": "Unpaid wages",
+      "monthOwed": "{{month}} · still owed",
+      "until": "to {{date}}",
+      "readingPart": "still owed {{month}} {{amount}}",
+      "readingJoin": "plus",
+      "reading": "{{parts}}, equals {{result}}. Each worker, each month on its own.",
+      "paidInFull": "{{month}} paid in full.",
+      "overpaid": "{{month}} overpaid {{amount}}: an overpayment in one month does not reduce what another month owes, so it does not lower this figure.",
+      "seePayments": "See the wage payments"
+    }
   }
 }

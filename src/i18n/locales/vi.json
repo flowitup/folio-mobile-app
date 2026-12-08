@@ -2328,6 +2328,19 @@
     "title": "Số này tính thế nào",
     "readAs": "Đọc là:",
     "errorTitle": "Không tải được",
-    "errorBody": "Chưa đủ số để hiện phép tính này."
+    "errorBody": "Chưa đủ số để hiện phép tính này.",
+    "triggerName": "Số này tính thế nào: {{name}}",
+    "notInSum": "Không có trong phép cộng:",
+    "wages": {
+      "figure": "Lương chưa trả",
+      "monthOwed": "Tháng {{month}} · còn nợ",
+      "until": "đến {{date}}",
+      "readingPart": "còn nợ tháng {{month}} {{amount}}",
+      "readingJoin": "cộng",
+      "reading": "{{parts}}, bằng {{result}}. Mỗi thợ, mỗi tháng tính riêng.",
+      "paidInFull": "{{month}} đã trả đủ.",
+      "overpaid": "{{month}} trả dư {{amount}}: tiền trả dư của một tháng không trừ vào nợ của tháng khác, nên không làm số này nhỏ đi.",
+      "seePayments": "Xem các lần trả lương"
+    }
   }
 }

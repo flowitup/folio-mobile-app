@@ -2328,6 +2328,19 @@
     "title": "Comment ce chiffre est calculé",
     "readAs": "Se lit :",
     "errorTitle": "Chargement impossible",
-    "errorBody": "Il manque des chiffres pour afficher ce calcul."
+    "errorBody": "Il manque des chiffres pour afficher ce calcul.",
+    "triggerName": "Comment ce chiffre est calculé : {{name}}",
+    "notInSum": "Pas dans l’addition :",
+    "wages": {
+      "figure": "Salaires impayés",
+      "monthOwed": "{{month}} · reste dû",
+      "until": "au {{date}}",
+      "readingPart": "reste dû {{month}} {{amount}}",
+      "readingJoin": "plus",
+      "reading": "{{parts}}, égale {{result}}. Chaque ouvrier, chaque mois compte à part.",
+      "paidInFull": "{{month}} payé en entier.",
+      "overpaid": "{{month}} payé en trop {{amount}} : le trop-payé d’un mois ne réduit pas la dette d’un autre mois, donc il ne diminue pas ce chiffre.",
+      "seePayments": "Voir les paiements de salaires"
+    }
   }
 }

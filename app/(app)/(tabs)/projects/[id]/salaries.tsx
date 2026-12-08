@@ -247,10 +247,17 @@ function ProjectSalariesContent({ projectId, bottomPadding }: SalariesProps) {
             <OwedWorkersList
               projectId={id}
               workers={workers.data}
+              siteName={project.data?.name}
               onOpenWorker={(next) =>
                 router.push(
                   `/projects/${id}/salaries?worker=${encodeURIComponent(next)}`,
                 )
+              }
+              onOpenPayments={() =>
+                router.navigate({
+                  pathname: "/(app)/(tabs)/labor",
+                  params: { segment: "payments", focus: Date.now().toString() },
+                })
               }
             />
           )}
