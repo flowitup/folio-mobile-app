@@ -7,6 +7,15 @@ import {
 import { ScrollView, StyleSheet } from "react-native";
 
 import { Segmented } from "@/components/ui/chip";
+import { WholeWords, wordUnits } from "@/features/labor/kpi-row";
+import { LaborOverview } from "@/features/labor/labor-overview";
+import i18n, { DEFAULT_LOCALE } from "@/i18n";
+import {
+  LABOR_MONTHLY,
+  WORKERS,
+  ok,
+  renderWithProviders,
+} from "./helpers/release-qa-fixtures";
 
 /**
  * J2-032 (Android, font 150 %): the labor tabs collided and were cut ("Tổng hợpChấm", "Nhân",
@@ -148,5 +157,85 @@ describe("Segmented at large font sizes (J2-032)", () => {
     } finally {
       spy.mockRestore();
     }
+  });
+});
+
+describe("KPI labels never break inside a word (J2-033)", () => {
+  it("splits a label into words, and a word after its hyphen", () => {
+    expect(wordUnits("Jours-ouvriers")).toEqual([
+      { text: "Jours-", space: false },
+      { text: "ouvriers", space: false },
+    ]);
+    expect(wordUnits("Sur site aujourd'hui").map((u) => u.text)).toEqual([
+      "Sur",
+      "site",
+      "aujourd'hui",
+    ]);
+    expect(wordUnits("Sur site aujourd'hui").map((u) => u.space)).toEqual([
+      true,
+      true,
+      false,
+    ]);
+    expect(wordUnits("Main-d'œuvre totale")).toEqual([
+      { text: "Main-", space: false },
+      { text: "d'œuvre", space: true },
+      { text: "totale", space: false },
+    ]);
+    expect(wordUnits("  Ngày   công ")).toEqual([
+      { text: "Ngày", space: true },
+      { text: "công", space: false },
+    ]);
+  });
+
+  it("draws each unit on one line, shrinking a little rather than cutting, and is read once", async () => {
+    await render(
+      <WholeWords
+        testID="label"
+        label="Jours-ouvriers"
+        className="uppercase"
+      />,
+    );
+    const label = screen.getByTestId("label");
+    expect(label.props.accessible).toBe(true);
+    expect(label.props.accessibilityLabel).toBe("Jours-ouvriers");
+    const units = ["Jours-", "ouvriers"].map((text) => screen.getByText(text));
+    for (const unit of units) {
+      expect(unit.props.numberOfLines).toBe(1);
+      expect(unit.props.adjustsFontSizeToFit).toBe(true);
+      expect(unit.props.minimumFontScale).toBeGreaterThanOrEqual(0.7);
+    }
+    expect(screen.queryByText("Jours-ouvriers")).toBeNull();
+  });
+
+  describe("on the French Résumé", () => {
+    beforeAll(async () => {
+      await i18n.changeLanguage("fr");
+    });
+    afterAll(async () => {
+      await i18n.changeLanguage(DEFAULT_LOCALE);
+    });
+
+    it("draws « Jours-ouvriers » as « Jours- » and « ouvriers », never « Jours-ouvrier / s »", async () => {
+      mockGet.mockReset();
+      mockGet.mockImplementation(async (path: string) =>
+        path === "/api/v1/projects/{project_id}/labor-monthly-summary"
+          ? ok(LABOR_MONTHLY)
+          : ok({ rows: [] }),
+      );
+      await renderWithProviders(
+        <LaborOverview
+          projectId="p1"
+          workers={WORKERS}
+          payments={undefined}
+          colorOf={() => "#000"}
+          roleOf={() => null}
+        />,
+      );
+      const label = await screen.findByTestId("labor-overview-days-label");
+      expect(label.props.accessibilityLabel).toBe("Jours-ouvriers");
+      expect(screen.getByText("Jours-")).toBeTruthy();
+      expect(screen.getByText("ouvriers")).toBeTruthy();
+      expect(screen.queryByText("Jours-ouvriers")).toBeNull();
+    });
   });
 });

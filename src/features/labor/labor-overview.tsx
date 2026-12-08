@@ -13,7 +13,7 @@ import {
   useLaborMonthlySummary,
   useLaborSummary,
 } from "@/features/labor/labor-api";
-import { KpiRow } from "@/features/labor/kpi-row";
+import { KpiRow, WholeWords } from "@/features/labor/kpi-row";
 import { MonthClosurePanel } from "@/features/labor/month-closure";
 import type { Worker } from "@/features/labor/labor-types";
 import { kpiCardWidth } from "@/lib/dashboard/fit-figure";
@@ -139,13 +139,12 @@ function Kpi({
 }) {
   return (
     <Card radius={14} elevated className="flex-1 p-3">
-      {/* Long fr/vi labels wrap instead of shrinking to an unreadable size. */}
-      <Text
+      {/* Long fr/vi labels wrap between whole words, never inside one (J2-033). */}
+      <WholeWords
+        testID={`${testID}-label`}
+        label={label}
         className="font-sans text-[10.5px] uppercase tracking-[0.4px] text-muted"
-        numberOfLines={2}
-      >
-        {label}
-      </Text>
+      />
       <FitFigure
         testID={testID}
         text={value}
