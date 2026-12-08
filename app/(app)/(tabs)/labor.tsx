@@ -445,35 +445,40 @@ function LaborTabContent() {
             paddingBottom: chatEnabled ? CHAT_FAB_RESERVE : 24,
           }}
         >
-          <View className="flex-row items-end justify-between">
-            <View>
+          {/* J2-004: the month arrows are touch-size, so the pill shares the title's row and the
+              header line has the full width below; when both no longer fit (font 150 %), the
+              pill goes under the title, still at the right, instead of off the screen. */}
+          <View>
+            <View className="flex-row flex-wrap items-center justify-between gap-x-2 gap-y-1">
               <ScreenTitle testID="labor-title">{t("tabs.labor")}</ScreenTitle>
-              {/* J2-006: no "0 thợ" while the workers load; nothing if their read failed. */}
-              {workers.data !== undefined ? (
-                <Text className="mt-1 font-sans text-[12.5px] text-muted">
-                  {t("labor.headerSub", {
-                    count: activeCount,
-                    month: formatMonth(month),
-                  })}
-                </Text>
-              ) : workers.isError ? null : (
-                <Skeleton
-                  testID="labor-header-sub-loading"
-                  width={190}
-                  height={14}
-                  style={{ marginTop: 6 }}
-                />
-              )}
+              {/* The Summary has its own period (all history, a year, a month). */}
+              {segment !== "overview" ? (
+                <View className="ml-auto" testID="labor-month-slot">
+                  <MonthPicker
+                    testID="labor-month"
+                    value={month}
+                    onChange={setMonth}
+                    compact
+                  />
+                </View>
+              ) : null}
             </View>
-            {/* The Summary has its own period (all history, a year, a month). */}
-            {segment !== "overview" ? (
-              <MonthPicker
-                testID="labor-month"
-                value={month}
-                onChange={setMonth}
-                compact
+            {/* J2-006: no "0 thợ" while the workers load; nothing if their read failed. */}
+            {workers.data !== undefined ? (
+              <Text className="mt-1 font-sans text-[12.5px] text-muted">
+                {t("labor.headerSub", {
+                  count: activeCount,
+                  month: formatMonth(month),
+                })}
+              </Text>
+            ) : workers.isError ? null : (
+              <Skeleton
+                testID="labor-header-sub-loading"
+                width={190}
+                height={14}
+                style={{ marginTop: 6 }}
               />
-            ) : null}
+            )}
           </View>
           <Segmented<Segment>
             testID="labor-tab"

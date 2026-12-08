@@ -12,7 +12,7 @@ import { Pressable, ScrollView, Text, View } from "react-native";
 
 import { useAuth } from "@/auth/auth-context";
 import { isCompanyAdminOrManager } from "@/auth/permissions";
-import { Button } from "@/components/ui/button";
+import { BUTTON_MIN_HEIGHT, Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
@@ -571,6 +571,12 @@ type LogDayProps = {
   projectId?: string;
 };
 
+/** The supplement stepper's − and + at the touch minimum: 44 pt iOS, 48 dp Android (J2-004). */
+const STEPPER_TARGET = {
+  minWidth: BUTTON_MIN_HEIGHT.sm,
+  minHeight: BUTTON_MIN_HEIGHT.sm,
+};
+
 /**
  * Worker tiles for one day (L41 to L44): an accent-free search, the site's crew of the last
  * 7 days first, then the other workers; tap toggles, shift chip cycles full → half →
@@ -668,13 +674,20 @@ export const LogDaySheet = forwardRef<SheetHandle, LogDayProps>(
       return (
         <Card
           key={worker.id}
+          testID={`log-card-${worker.id}`}
+          padded={false}
           className={`mb-2 ${state.checked ? "border-primary bg-paper-2" : ""}`}
         >
           <View className="flex-row items-center">
+            {/* J2-004: the tick is the card's whole width and height (at least 48), not the
+                24 pt line of the name; the shift chip and the stepper stay their own controls. */}
             <Pressable
               testID={`log-tile-${worker.id}`}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: state.checked }}
+              accessibilityLabel={worker.name}
               onPress={() => update(worker.id, { checked: !state.checked })}
-              className="flex-1 flex-row items-center"
+              className={`min-h-[48px] flex-1 flex-row items-center pl-4 pr-2 active:opacity-70 ${state.checked ? "pb-2 pt-4" : "py-4"}`}
             >
               <View
                 className={`mr-3 h-5 w-5 items-center justify-center rounded border ${state.checked ? "border-primary bg-primary" : "border-border"}`}
@@ -703,8 +716,10 @@ export const LogDaySheet = forwardRef<SheetHandle, LogDayProps>(
                     shift_type: cycleShift(state.shift_type),
                   })
                 }
-                // J2-004: a 44 pt target with a 3:1 edge and the 12 radius of the controls.
-                className="min-h-[44px] items-center justify-center rounded-[12px] border border-line-strong px-3"
+                // J2-004: the touch minimum (44 pt iOS, 48 dp Android) with a 3:1 edge and the 12
+                // radius of the controls.
+                className="mr-4 items-center justify-center rounded-[12px] border border-line-strong px-3"
+                style={{ minHeight: BUTTON_MIN_HEIGHT.sm }}
               >
                 <Text className="font-sans text-[13px] text-ink">
                   {t(`labor.shift.${state.shift_type}`)}
@@ -713,7 +728,7 @@ export const LogDaySheet = forwardRef<SheetHandle, LogDayProps>(
             ) : null}
           </View>
           {state.checked ? (
-            <View className="mt-2 flex-row items-center">
+            <View className="flex-row items-center px-4 pb-4">
               <Text className="mr-2 min-w-0 flex-1 text-xs text-muted-foreground">
                 {t("labor.log.supplement")}
               </Text>
@@ -726,7 +741,8 @@ export const LogDaySheet = forwardRef<SheetHandle, LogDayProps>(
                     supplement_hours: Math.max(0, state.supplement_hours - 1),
                   })
                 }
-                className="h-11 w-11 items-center justify-center rounded-lg border border-border"
+                className="items-center justify-center rounded-lg border border-border"
+                style={STEPPER_TARGET}
               >
                 <Text className="text-lg text-primary">−</Text>
               </Pressable>
@@ -748,7 +764,8 @@ export const LogDaySheet = forwardRef<SheetHandle, LogDayProps>(
                     supplement_hours: Math.min(12, state.supplement_hours + 1),
                   })
                 }
-                className="h-11 w-11 items-center justify-center rounded-lg border border-border"
+                className="items-center justify-center rounded-lg border border-border"
+                style={STEPPER_TARGET}
               >
                 <Text className="text-lg text-primary">+</Text>
               </Pressable>

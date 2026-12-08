@@ -1,5 +1,7 @@
 import { Pressable, ScrollView, Text, View } from "react-native";
 
+import { BUTTON_MIN_HEIGHT } from "@/components/ui/button";
+
 /**
  * 2a filter chips: 34px pills, 1px line-2 when idle, ink fill + on-ink text when active.
  * Rendered in a horizontal scroller that bleeds 16px past the screen padding.
@@ -48,7 +50,12 @@ export function ChipRow<T extends string>({
   );
 }
 
-/** 2a segmented control: paper-2 track r12 p3, card thumb r10 with a 1px shadow. */
+/**
+ * 2a segmented control: paper-2 track r12 p3, card thumb r10 with a 1px shadow.
+ * J2-004: every segment is drawn at least the platform's touch minimum (44 pt iOS, 48 dp
+ * Android and the web build), as a minimum and never a fixed height: a label at font 150 %
+ * makes the segment taller instead of being cut.
+ */
 export function Segmented<T extends string>({
   options,
   value,
@@ -60,11 +67,11 @@ export function Segmented<T extends string>({
   value: T;
   onChange: (value: T) => void;
   testID?: string;
-  /** md = 36px items / r12 track (labor); sm = 32px items / r9 track (billing). */
+  /** md = r12 track (labor); sm = r9 track (billing). Both at least the touch minimum. */
   size?: "md" | "sm";
 }) {
   const track = size === "md" ? "rounded-xl" : "rounded-[9px]";
-  const thumb = size === "md" ? "h-9 rounded-[10px]" : "h-8 rounded-[7px]";
+  const thumb = size === "md" ? "rounded-[10px]" : "rounded-[7px]";
   return (
     <View className={`flex-row bg-paper-2 p-[3px] ${track}`} testID={testID}>
       {options.map((option) => {
@@ -75,10 +82,11 @@ export function Segmented<T extends string>({
             testID={testID ? `${testID}-${option.value}` : undefined}
             onPress={() => onChange(option.value)}
             accessibilityState={{ selected: active }}
-            className={`flex-1 items-center justify-center ${thumb} ${active ? "bg-card" : ""}`}
-            style={
-              active ? { boxShadow: "0 1px 2px rgba(26,26,26,0.08)" } : null
-            }
+            className={`flex-1 items-center justify-center px-1 ${thumb} ${active ? "bg-card" : ""}`}
+            style={[
+              { minHeight: BUTTON_MIN_HEIGHT.sm },
+              active ? { boxShadow: "0 1px 2px rgba(26,26,26,0.08)" } : null,
+            ]}
           >
             <Text
               className={`font-sans-medium text-[13px] ${active ? "text-ink" : "text-muted"}`}

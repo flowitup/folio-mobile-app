@@ -1,5 +1,6 @@
 import { Pressable, Text, View } from "react-native";
 
+import { BUTTON_MIN_HEIGHT } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import {
   capitalizeFirst,
@@ -26,7 +27,16 @@ type Props = {
   max?: string;
 };
 
-/** Month stepper pill (card bg, 1px line, 32px arrows) used by labor and invoice month views. */
+/**
+ * J2-004: each arrow is drawn at least the platform's touch minimum (44 pt iOS, 48 dp Android and
+ * the web build), not a 32 pt box widened by a hit slop.
+ */
+const ARROW_TARGET = {
+  minWidth: BUTTON_MIN_HEIGHT.sm,
+  minHeight: BUTTON_MIN_HEIGHT.sm,
+};
+
+/** Month stepper pill (card bg, 1px line, touch-size arrows) used by labor and invoice month views. */
 export function MonthPicker({
   value,
   onChange,
@@ -55,7 +65,8 @@ export function MonthPicker({
         accessibilityRole="button"
         accessibilityLabel={prevLabel}
         accessibilityState={{ disabled: prevDisabled }}
-        className={`h-8 w-8 items-center justify-center active:opacity-70 ${prevDisabled ? "opacity-30" : ""}`}
+        className={`items-center justify-center active:opacity-70 ${prevDisabled ? "opacity-30" : ""}`}
+        style={ARROW_TARGET}
         testID={testID ? `${testID}-prev` : undefined}
       >
         <Icon name="chevron-left" size={16} color={arrow} />
@@ -72,7 +83,8 @@ export function MonthPicker({
         accessibilityRole="button"
         accessibilityLabel={nextLabel}
         accessibilityState={{ disabled: nextDisabled }}
-        className={`h-8 w-8 items-center justify-center active:opacity-70 ${nextDisabled ? "opacity-30" : ""}`}
+        className={`items-center justify-center active:opacity-70 ${nextDisabled ? "opacity-30" : ""}`}
+        style={ARROW_TARGET}
         testID={testID ? `${testID}-next` : undefined}
       >
         <Icon name="chevron-right" size={16} color={arrow} />

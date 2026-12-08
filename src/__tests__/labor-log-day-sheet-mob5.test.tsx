@@ -1,6 +1,8 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { StyleSheet } from "react-native";
 
 import "@/i18n";
+import { BUTTON_MIN_HEIGHT } from "@/components/ui/button";
 import { LogDaySheet } from "@/features/labor/labor-sheets";
 import type { LaborEntry, Worker } from "@/features/labor/labor-types";
 import { ok, renderWithProviders } from "./helpers/release-qa-fixtures";
@@ -136,12 +138,15 @@ it("keeps a tick made before a search, sums the selection, and sends the same pa
   ]);
 });
 
-it("draws the shift chip as a 44 pt control that names its shift (J2-004)", async () => {
+it("draws the shift chip at the touch minimum, naming its shift (J2-004)", async () => {
   await renderSheet();
   await screen.findByTestId("log-group-recent");
   await fireEvent.press(screen.getByTestId("log-tile-w-an"));
   const chip = screen.getByTestId("log-shift-w-an");
-  expect(chip).toHaveProp("className", expect.stringContaining("min-h-[44px]"));
+  // 44 pt on iOS, 48 dp on Android (wave 6: the platform minimum, not 44 everywhere).
+  expect(StyleSheet.flatten(chip.props.style)).toMatchObject({
+    minHeight: BUTTON_MIN_HEIGHT.sm,
+  });
   expect(chip).toHaveProp("accessibilityLabel", "Ca: Cả ngày");
   await fireEvent.press(chip);
   expect(screen.getByTestId("log-shift-w-an")).toHaveProp(
