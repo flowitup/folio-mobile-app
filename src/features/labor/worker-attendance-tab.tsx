@@ -86,15 +86,19 @@ export function WorkerAttendanceTab() {
   const workers = useWorkers(projectId);
   const entries = useLaborEntries(projectId, range.from, range.to);
   const summary = useLaborSummary(projectId, range.from, range.to);
-  const roster = useRoster(projectId, selectedDay);
+  // B8 (po.md; PO 15:29Z, po-check-wave5 Q2): the crew block is today's crew, the people
+  // logged today on this site. On another day the server answers only the worker's own line,
+  // so the block is not drawn there (the day card shows the worker's own day): today's roster
+  // is the only one read.
+  const roster = useRoster(projectId, today);
   // `project:view_pay` gates seeing anyone else's rate/cost (D3) — the roster endpoint itself
   // never returns it, so pay comes from a single-day labor-summary call, fetched only when the
   // caller actually holds the permission (never issued otherwise).
   const canViewPay = can(user, "project:view_pay", project?.my_permissions);
   const dayPaySummary = useLaborSummary(
     canViewPay ? projectId : "",
-    selectedDay,
-    selectedDay,
+    today,
+    today,
   );
   const payByWorkerId = useMemo(() => {
     if (!canViewPay || !dayPaySummary.data) return undefined;
@@ -404,25 +408,23 @@ export function WorkerAttendanceTab() {
           </Card>
         ) : null}
 
-        <View className="gap-2">
-          <Text className="font-sans-medium text-[11px] uppercase tracking-[1.1px] text-muted">
-            {t("worker.roster.title", { date: formatDate(selectedDay) })}
-          </Text>
-          {/* D3: names, presence, hours, day type — never money (the roster endpoint never
-              returns rate/cost, whatever the caller's permissions); pay is layered in
-              separately via `payByWorkerId`, only fetched for a caller with view_pay. */}
-          <DayRoster
-            upcoming={selectedDay > today}
-            dayLabel={
-              selectedDay === today ? undefined : formatDate(selectedDay)
-            }
-            rows={roster.data}
-            loading={roster.isPending}
-            error={roster.isError}
-            onRetry={() => void roster.refetch()}
-            payByWorkerId={payByWorkerId}
-          />
-        </View>
+        {selectedDay === today ? (
+          <View className="gap-2" testID="worker-roster">
+            <Text className="font-sans-medium text-[11px] uppercase tracking-[1.1px] text-muted">
+              {t("worker.roster.title", { date: formatDate(today) })}
+            </Text>
+            {/* D3: names, presence, hours, day type — never money (the roster endpoint never
+                returns rate/cost, whatever the caller's permissions); pay is layered in
+                separately via `payByWorkerId`, only fetched for a caller with view_pay. */}
+            <DayRoster
+              rows={roster.data}
+              loading={roster.isPending}
+              error={roster.isError}
+              onRetry={() => void roster.refetch()}
+              payByWorkerId={payByWorkerId}
+            />
+          </View>
+        ) : null}
 
         <View className="flex-row gap-2">
           <Kpi
