@@ -313,3 +313,57 @@ describe("Who still opens on the months", () => {
     expect(callsTo(mockGet, OWED_PATH)).toHaveLength(0);
   });
 });
+
+describe("Default wage method (po.md §2.2)", () => {
+  const TRANSFER = {
+    id: "pm-transfer",
+    label: "Chuyển khoản",
+    is_active: true,
+  };
+
+  it("opens the pay sheet with the company's default selected", async () => {
+    mockParams = { id: "p1", worker: WORKER_MINH.id };
+    mockGet.mockImplementation(
+      answer(undefined, [
+        { id: "pm-cash", label: "Tiền mặt", is_active: true },
+        { ...TRANSFER, is_default: true },
+      ]),
+    );
+    await renderWithProviders(<ProjectSalariesSection />);
+
+    await fireEvent.press(await screen.findByTestId(`salary-pay-${MONTH}`));
+    await waitFor(() =>
+      expect(screen.getByTestId("salary-method")).toHaveTextContent(
+        containing("Chuyển khoản"),
+      ),
+    );
+  });
+
+  it("leaves the field empty, as today, when no default is set", async () => {
+    mockParams = { id: "p1", worker: WORKER_MINH.id };
+    mockGet.mockImplementation(answer(undefined, [TRANSFER]));
+    await renderWithProviders(<ProjectSalariesSection />);
+
+    await fireEvent.press(await screen.findByTestId(`salary-pay-${MONTH}`));
+    await waitFor(() =>
+      expect(screen.getByTestId("salary-method")).toHaveTextContent(
+        containing(i18n.t("salaries.noPaymentMethod")),
+      ),
+    );
+  });
+
+  it("ignores an archived default", async () => {
+    mockParams = { id: "p1", worker: WORKER_MINH.id };
+    mockGet.mockImplementation(
+      answer(undefined, [{ ...TRANSFER, is_active: false, is_default: true }]),
+    );
+    await renderWithProviders(<ProjectSalariesSection />);
+
+    await fireEvent.press(await screen.findByTestId(`salary-pay-${MONTH}`));
+    await waitFor(() =>
+      expect(screen.getByTestId("salary-method")).toHaveTextContent(
+        containing(i18n.t("salaries.noPaymentMethod")),
+      ),
+    );
+  });
+});

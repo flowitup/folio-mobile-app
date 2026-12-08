@@ -24,6 +24,7 @@ import {
 import { Select } from "@/components/ui/select";
 import { Sheet } from "@/components/ui/sheet";
 import { showToast } from "@/components/ui/toast";
+import { defaultWageMethodId } from "@/features/companies/payment-methods-api";
 import {
   useCreateInvoice,
   useDeleteInvoice,
@@ -141,6 +142,9 @@ export default function ProjectSalariesSection({
   function openPay(row: SalaryMonth) {
     setPaying(row);
     setAmount(formatAmountInput(Math.max(row.remaining, 0) || row.earned));
+    // The company's wage default opens selected (po.md §2.2); without one, the field is as today.
+    const fallback = defaultWageMethodId(paymentMethods.data);
+    if (fallback) setMethodId(fallback);
     paySheet.current?.present();
   }
 
