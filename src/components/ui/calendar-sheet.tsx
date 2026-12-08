@@ -93,7 +93,8 @@ export function CalendarSheet({
   });
 
   return (
-    <View testID={testID} className="rounded-t-[16px] bg-paper px-4 pb-4 pt-3">
+    // The sheet's box (rounded top, paper fill, bottom space) is the caller's: one box, not two.
+    <View testID={testID} className="px-4 pb-4 pt-3">
       <View className="flex-row items-center justify-between">
         <Pressable
           testID={`${testID}-prev`}
