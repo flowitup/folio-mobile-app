@@ -158,8 +158,15 @@ describe('R2: "Đăng nhập" and "Đăng xuất" are never cut to "Đăng"', ()
         // No one-line clamp: a label too long for the button wraps instead of being cut.
         expect(text.props.numberOfLines).toBeUndefined();
         expect(text.props.textBreakStrategy).toBe("simple");
-        // The label box spans the button, so it is laid out wider than its own text.
-        expect(flat(text)).toMatchObject({ flexGrow: 1, textAlign: "center" });
+        // The label box spans the button, so it is laid out wider than its own text: the button
+        // is a column that stretches it across, never a growing label (a growing label stretched
+        // the button itself on the phone, native-rootcause.md cause 2).
+        expect(flat(screen.getByTestId(id))).toMatchObject({
+          flexDirection: "column",
+          alignItems: "stretch",
+        });
+        expect(flat(text).flexGrow ?? 0).toBe(0);
+        expect(flat(text).textAlign).toBe("center");
       }
     },
   );

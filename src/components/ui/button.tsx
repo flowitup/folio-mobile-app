@@ -91,9 +91,15 @@ const RIPPLE = {
  * R2 / J2-035 ("Đăng" for "Đăng nhập" / "Đăng xuất" on Android, intermittent, Vietnamese):
  * Android drew the label a hair wider than it had measured it, so a label box sized to its
  * text wrapped the last word onto a second line that the one-line box hid. At rest the label
- * now spans the whole button and is centred, so it is laid out far wider than its text; a
- * label that really is too long wraps and the button grows (minimum heights only, here and at
- * the call sites). Android also uses the simple line breaker for it.
+ * spans the whole button and is centred, so it is laid out far wider than its text; a label
+ * that really is too long wraps and the button grows (minimum heights only, here and at the
+ * call sites). Android also uses the simple line breaker for it.
+ *
+ * Wave 7 (native-rootcause.md, cause 2): the label spans the button because the button is a
+ * column whose children stretch across it, never through `flexGrow` on the label. React
+ * Native's Yoga keeps the StretchFlexBasis erratum, so a growing label stretched the button
+ * itself to the whole row on the phone (Ghi chú "+", the devis-detail gap) and, in a `flex: 1`
+ * button, was measured at width 0 (Android: one character per line, ~380 dp buttons).
  */
 export function Button({
   ref,
@@ -126,8 +132,10 @@ export function Button({
       className={`${!android && !inactive ? "active:opacity-70" : ""} ${className ?? ""}`}
       style={[
         {
-          flexDirection: "row",
-          alignItems: "center",
+          // At rest a column: the label stretches across (R2) without growing (cause 2 above).
+          // Busy: the spinner, then the label, side by side and centred.
+          flexDirection: loading ? "row" : "column",
+          alignItems: loading ? "center" : "stretch",
           justifyContent: "center",
           gap: 8,
           minHeight: BUTTON_MIN_HEIGHT[size],
@@ -168,10 +176,9 @@ export function Button({
           fontFamily: "Inter_600SemiBold",
           color: colors.label,
           textAlign: "center",
-          // At rest the label spans the button (see above); busy, it sits right after the
-          // spinner and the pair is centred.
-          flexGrow: loading ? 0 : 1,
-          flexShrink: 1,
+          // Never flexGrow (cause 2 above). Busy, in the row, it may wrap next to the spinner;
+          // at rest, in the column, its height is never squeezed.
+          flexShrink: loading ? 1 : 0,
         }}
       >
         {label}
