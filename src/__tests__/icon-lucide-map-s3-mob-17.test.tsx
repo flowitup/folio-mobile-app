@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react-native";
-import { readdirSync, readFileSync, statSync } from "fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "fs";
 import { join, relative } from "path";
 
 import { Icon, ICONS } from "@/components/ui/icon";
@@ -164,6 +164,29 @@ describe("One icon file, the web's icons where the web shows the same thing", ()
         /from "lucide-react-native\/dist\/esm\/icons\/[a-z0-9-]+\.mjs";/g,
       ),
     ).toHaveLength(new Set(Object.values(MAP)).size);
+  });
+
+  it("every per-icon file icon.tsx imports exists in the ESM build the bundle reads", () => {
+    // Jest reads the CommonJS twins (package.json moduleNameMapper); Metro reads the
+    // .mjs files themselves. A file present in cjs/ and missing in esm/ would pass every
+    // other test here and break the bundle, so read esm/ on disk (TL should-fix 1).
+    const icon = read("src/components/ui/icon.tsx");
+    const imports = [
+      ...icon.matchAll(
+        /^import (\w+) from "lucide-react-native\/(dist\/esm\/icons\/[a-z0-9-]+\.mjs)";$/gm,
+      ),
+    ].map(([, local, file]) => ({ local, file }));
+    expect(imports).toHaveLength(new Set(Object.values(MAP)).size);
+    const pkg = join(ROOT, "node_modules", "lucide-react-native");
+    const broken = imports.filter(({ local, file }) => {
+      const path = join(pkg, file);
+      // The file's default export is the component the import names.
+      return (
+        !existsSync(path) ||
+        !readFileSync(path, "utf8").includes(`export { ${local} as default };`)
+      );
+    });
+    expect(broken).toEqual([]);
   });
 
   it("a meaning with a twin on the web has its own name (PO §11.1, Q-1 to Q-6)", () => {
