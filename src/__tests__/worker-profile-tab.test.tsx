@@ -64,6 +64,7 @@ jest.mock("expo-router", () => ({
   }),
   useLocalSearchParams: () => ({}),
   useFocusEffect: () => undefined,
+  usePathname: () => "/",
 }));
 
 jest.mock("@/auth/auth-context", () => ({

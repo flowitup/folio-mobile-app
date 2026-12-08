@@ -35,3 +35,18 @@ export function sectionTabOf(
   if (head === "planning") return "planning";
   return null;
 }
+
+/**
+ * `sectionTabOf` for a URL path (`/projects/<id>/<section>/…`); `null` for any other path.
+ * The bar reads the path, not the nested stack state: that state does not exist yet on the
+ * first render after a push from a tab (the section stack mounts later, and is dropped on blur),
+ * so an expense opened from Chi phí or "Chi phí mới" opened from Tổng quan lit "Menu".
+ */
+export function sectionTabOfPath(
+  pathname: string | undefined,
+): "expenses" | "labor" | "planning" | null {
+  if (!pathname) return null;
+  const segments = pathname.split(/[?#]/)[0].split("/").filter(Boolean);
+  if (segments[0] !== "projects" || segments.length < 3) return null;
+  return sectionTabOf(segments.slice(2).join("/"));
+}

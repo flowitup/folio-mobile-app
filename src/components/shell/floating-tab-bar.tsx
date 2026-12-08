@@ -1,3 +1,4 @@
+import { usePathname } from "expo-router";
 import type { Tabs } from "expo-router";
 import type { ComponentProps } from "react";
 import { useTranslation } from "react-i18next";
@@ -5,7 +6,7 @@ import { Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useShell } from "@/components/shell/shell-context";
-import { sectionTabOf } from "@/components/shell/tabs-config";
+import { sectionTabOfPath } from "@/components/shell/tabs-config";
 import { useWorkerMode } from "@/features/labor/use-worker-mode";
 import { Icon } from "@/components/ui/icon";
 import type { IconName } from "@/components/ui/icon";
@@ -63,18 +64,15 @@ export function FloatingTabBar({ state, navigation }: TabBarProps) {
   const insets = useSafeAreaInsets();
   const { sheet, toggleSheet, closeSheet, setTabBarHeight } = useShell();
   const { workerMode } = useWorkerMode();
+  const pathname = usePathname();
 
   const currentRoute = state.routes[state.index];
   const currentName = currentRoute?.name ?? "index";
   const tabs: readonly ProjectTab[] = workerMode ? WORKER_TABS : PROJECT_TABS;
-  // A project section keeps its tab lit: read the section from the nested stack state.
-  const nested = currentRoute?.state;
+  // A project section keeps its tab lit: read the section from the path, which is known on the
+  // first render after a push or a deep link (the nested stack state is not).
   const sectionTab =
-    currentName === "projects/[id]"
-      ? sectionTabOf(
-          nested?.routes[nested.index ?? nested.routes.length - 1]?.name,
-        )
-      : null;
+    currentName === "projects/[id]" ? sectionTabOfPath(pathname) : null;
   const litTab = (tabs as readonly string[]).includes(currentName)
     ? currentName
     : sectionTab;
