@@ -124,11 +124,22 @@ export function ChiffrageDashboard({ tree }: { tree: ChiffrageTree }) {
       ) : null}
       {tree.postes.length > 0 ? (
         <Card className="mb-3" testID="chiffrage-section-bars">
-          <Text className="mb-2 text-xs uppercase text-muted-foreground">
-            {t("chiffrage.dashBySection")}
-          </Text>
+          {/* The figure beside each section is the gap on what was bought, not
+              a spend: name its column, as the summary above names the total. */}
+          <View className="mb-2 flex-row justify-between gap-3">
+            <Text className="text-xs uppercase text-muted-foreground">
+              {t("chiffrage.dashBySection")}
+            </Text>
+            <Text
+              testID="chiffrage-section-gap-label"
+              className="flex-shrink text-right text-xs uppercase text-muted-foreground"
+            >
+              {t("chiffrage.dashGapLabel")}
+            </Text>
+          </View>
           {tree.postes.map((p) => {
             const pg = p.articles.reduce((s, a) => s + gapOf(a), 0);
+            const figure = (p.purchased_count ?? 0) > 0 ? signed(pg) : "—";
             return (
               <View key={p.id} className="mb-2">
                 <View className="flex-row justify-between">
@@ -136,9 +147,11 @@ export function ChiffrageDashboard({ tree }: { tree: ChiffrageTree }) {
                     {p.name}
                   </Text>
                   <Text
+                    testID={`chiffrage-section-gap-${p.id}`}
+                    accessibilityLabel={`${t("chiffrage.dashGapLabel")}: ${figure}`}
                     className={`text-sm ${(p.purchased_count ?? 0) > 0 ? gapColor(pg) : "text-muted-foreground"}`}
                   >
-                    {(p.purchased_count ?? 0) > 0 ? signed(pg) : "—"}
+                    {figure}
                   </Text>
                 </View>
                 <View

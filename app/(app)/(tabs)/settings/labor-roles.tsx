@@ -156,7 +156,6 @@ export default function LaborRolesScreen() {
             <ListRow
               testID={`role-${role.id}`}
               title={laborRoleLabel(role, t)}
-              subtitle={role.color}
               right={
                 <View
                   style={{

@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react-native";
+import { screen, within } from "@testing-library/react-native";
 
 import { ChiffrageDashboard } from "@/features/chiffrage/chiffrage-dashboard";
 import type {
@@ -93,6 +93,36 @@ describe("ChiffrageDashboard", () => {
     expect(screen.getByText("Item 2: no price yet")).toBeTruthy();
     expect(screen.getByText(/Item 1: over estimate by/)).toBeTruthy();
     expect(screen.getByText("Chauffage: nothing bought yet")).toBeTruthy();
+  });
+
+  it("names the figure beside each section as the gap on what was bought", async () => {
+    // J1-012 / D3-031: "0,00 €" beside a full "Thực chi" bar read as "spent nothing".
+    await renderWithProviders(
+      <ChiffrageDashboard
+        tree={tree([
+          poste("a", "Doublage", [
+            art("1", {
+              purchased: true,
+              purchased_quantity: 10,
+              actual_ttc: 130,
+            }),
+          ]),
+          poste("b", "Chauffage", [art("2")]),
+        ])}
+      />,
+    );
+    const bars = screen.getByTestId("chiffrage-section-bars");
+    expect(
+      within(bars).getByTestId("chiffrage-section-gap-label"),
+    ).toHaveTextContent("Gap on items bought");
+    const bought = screen.getByTestId("chiffrage-section-gap-a");
+    expect(bought).toHaveTextContent(/^\+/);
+    expect(bought.props.accessibilityLabel).toBe(
+      `Gap on items bought: ${bought.props.children}`,
+    );
+    expect(screen.getByTestId("chiffrage-section-gap-b")).toHaveTextContent(
+      "—",
+    );
   });
 
   it("shows nothing about spend before a purchase and a clean attention list", async () => {

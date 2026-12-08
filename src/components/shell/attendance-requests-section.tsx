@@ -18,7 +18,8 @@ type Shift = AttendancePending["shift_type"] | undefined;
 /**
  * Bell section for managers: worker-submitted days waiting for validation
  * (`attendance_pending`) and proposed edits on already validated days
- * (`attendance_change`, shown as "current → requested"). Validate / Apply settles
+ * (`attendance_change`, shown as "current → requested"), each followed by what the
+ * worker wrote (" — reason"), as the web bell does. Validate / Apply settles
  * immediately; Reject / Refuse asks for confirmation first.
  */
 export function AttendanceRequestsSection({
@@ -39,6 +40,9 @@ export function AttendanceRequestsSection({
   };
   const isChange = (item: AttendancePending) =>
     item.kind === "attendance_change";
+  /** What the worker wrote: the reason of a change, the note of a new day. */
+  const reason = (item: AttendancePending) =>
+    (isChange(item) ? item.proposed_note : item.note)?.trim() || null;
   const ids = (item: AttendancePending) => ({
     projectId: item.project_id,
     entryId: item.entry_id,
@@ -97,7 +101,7 @@ export function AttendanceRequestsSection({
               </Text>
               <Text
                 className="font-sans text-[11.5px] text-muted"
-                numberOfLines={2}
+                numberOfLines={3}
               >
                 {item.project_name} ·{" "}
                 {isChange(item)
@@ -115,6 +119,7 @@ export function AttendanceRequestsSection({
                       },
                     )}`
                   : shiftLabel(item.shift_type, item.supplement_hours)}
+                {reason(item) ? ` — ${reason(item)}` : ""}
               </Text>
               <View className="flex-row gap-2">
                 <Pressable
