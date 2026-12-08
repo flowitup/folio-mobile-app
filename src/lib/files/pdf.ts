@@ -161,7 +161,7 @@ export function buildPdfJsHtml(
   .page canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   #password { display: none; flex-direction: column; gap: 12px; padding: 32px 20px; font: 16px sans-serif; color: #2b2b2b; }
   #password input { font: 16px sans-serif; padding: 10px 12px; border: 1px solid #b9b2a5; border-radius: 8px; }
-  #password button { font: 600 16px sans-serif; padding: 10px 12px; border: 0; border-radius: 8px; background: #5a7a4a; color: #fff; }
+  #password button { font: 600 16px sans-serif; padding: 10px 12px; border: 0; border-radius: 8px; background: #3f5e36; color: #fff; }
 </style>
 </head>
 <body>

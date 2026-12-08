@@ -78,6 +78,9 @@ describe("buildPdfJsHtml", () => {
     expect(html).not.toMatch(/https?:\/\/(?!folio)/);
     expect(html).toContain("isEvalSupported: false");
     expect(html).toContain("background: #efe9de");
+    // The password button is interface: the P1 bar colour, white on it 7.33:1 (S3-MOB-16).
+    expect(html).toContain("background: #3f5e36; color: #fff;");
+    expect(html).not.toContain("#5a7a4a");
     // Classic script + dynamic import: parses on WebViews without top-level await.
     expect(html).not.toContain('type="module"');
     expect(html).toContain('addEventListener("unhandledrejection"');

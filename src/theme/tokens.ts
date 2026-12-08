@@ -226,6 +226,8 @@ export function workerColor(
   index: number,
 ): string {
   if (roleColor) return roleColor;
+  // `tokens === DARK` holds because useTokens() returns the LIGHT and DARK objects themselves;
+  // a spread copy of DARK would fall to the light list without a sign.
   const palette = tokens === DARK ? WORKER_COLORS.dark : WORKER_COLORS.light;
   return palette[((index % palette.length) + palette.length) % palette.length];
 }
