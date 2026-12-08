@@ -29,9 +29,10 @@ import { TickRow } from "@/features/labor/pay-month-sheet";
 import { TAB_BAR } from "@/theme/tokens";
 import { SAFE_AREA_METRICS, tabBarProps } from "./helpers/release-qa-fixtures";
 
+let mockScheme: "light" | "dark" = "light";
 jest.mock("nativewind", () => ({
   ...jest.requireActual("nativewind"),
-  useColorScheme: () => ({ colorScheme: "light" }),
+  useColorScheme: () => ({ colorScheme: mockScheme }),
 }));
 jest.mock("expo-router", () => ({
   usePathname: () => "/",
@@ -69,6 +70,7 @@ const flat = (testID: string) =>
 
 afterEach(async () => {
   mockWorkerMode = false;
+  mockScheme = "light";
   await i18n.changeLanguage("vi");
 });
 
@@ -112,6 +114,20 @@ describe("on the phone (css-interop as on a device)", () => {
     }
     expect(flat("tab-index").backgroundColor).toBe(TAB_BAR.light.activePill);
     expect(flat("tab-expenses").backgroundColor).toBeUndefined();
+  });
+
+  it("tab bar in dark (owner's card 5 = A): the active item sits on the dark pill", async () => {
+    mockScheme = "dark";
+    await render(
+      <SafeAreaProvider initialMetrics={SAFE_AREA_METRICS}>
+        <FloatingTabBar {...tabBarProps(undefined, 2)} />
+      </SafeAreaProvider>,
+    );
+    for (const key of ["index", "expenses", "labor", "planning", "menu"]) {
+      expect(flat(`tab-${key}`)).toMatchObject({ flexGrow: 1, height: 48 });
+    }
+    expect(flat("tab-labor").backgroundColor).toBe(TAB_BAR.dark.activePill);
+    expect(flat("tab-index").backgroundColor).toBeUndefined();
   });
 
   it("worker tab bar: the four items too", async () => {
