@@ -1196,8 +1196,7 @@
       "summary": {
         "refundedTotal": "Tổng đã hoàn",
         "refundedByCompany": "Bởi công ty",
-        "refundedByBank": "Bởi ngân hàng",
-        "toRefund": "Cần hoàn"
+        "refundedByBank": "Bởi ngân hàng"
       },
       "status": {
         "refundable": "Có thể hoàn",

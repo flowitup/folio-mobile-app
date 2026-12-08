@@ -1196,8 +1196,7 @@
       "summary": {
         "refundedTotal": "Total refunded",
         "refundedByCompany": "By company",
-        "refundedByBank": "By bank",
-        "toRefund": "To refund"
+        "refundedByBank": "By bank"
       },
       "status": {
         "refundable": "Refundable",

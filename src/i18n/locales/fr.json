@@ -1196,8 +1196,7 @@
       "summary": {
         "refundedTotal": "Total remboursé",
         "refundedByCompany": "Par l'entreprise",
-        "refundedByBank": "Par la banque",
-        "toRefund": "À rembourser"
+        "refundedByBank": "Par la banque"
       },
       "status": {
         "refundable": "Remboursable",

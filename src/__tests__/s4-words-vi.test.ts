@@ -98,7 +98,9 @@ describe('S4-W-1 [D4] the refunds page is "Hoàn tiền", like its menu row', ()
 describe("S4-W-1 the refunds summary keeps no unused share keys (TL, tl-plan §8)", () => {
   it("drops companyShare, bothShare and bankShare in the three languages", () => {
     // The split bar under the summary reads s4h3RefundShare.* (S4-H-3,
-    // "43 %" through the shared format); nothing reads these three any more.
+    // "43 %" through the shared format); nothing reads these three any more,
+    // nor "toRefund" since S4-H-3 replaced its tile with the two pending
+    // figures (TL note, sprint-4 tl-requests.md, wave 2).
     for (const locale of [vi, fr, en]) {
       const summary = at(locale, "billing.refundable.summary") as Record<
         string,
@@ -108,7 +110,6 @@ describe("S4-W-1 the refunds summary keeps no unused share keys (TL, tl-plan §8
         "refundedTotal",
         "refundedByCompany",
         "refundedByBank",
-        "toRefund",
       ]);
     }
   });
