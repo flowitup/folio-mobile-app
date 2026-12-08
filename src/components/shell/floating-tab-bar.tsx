@@ -1,5 +1,6 @@
 import { usePathname } from "expo-router";
 import type { Tabs } from "expo-router";
+import { useColorScheme } from "nativewind";
 import { useEffect, useState } from "react";
 import type { ComponentProps } from "react";
 import { useTranslation } from "react-i18next";
@@ -11,7 +12,7 @@ import { sectionTabOfPath } from "@/components/shell/tabs-config";
 import { useWorkerMode } from "@/features/labor/use-worker-mode";
 import { Icon } from "@/components/ui/icon";
 import type { IconName } from "@/components/ui/icon";
-import { useTokens } from "@/theme/tokens";
+import { TAB_BAR } from "@/theme/tokens";
 import { interceptLeave } from "@/lib/navigation/leave-guard";
 
 /** The four project tabs, in tab-bar order; every other route in the navigator is a hidden Menu screen. */
@@ -83,7 +84,8 @@ function useKeyboardShown(): boolean {
 /**
  * 2a floating tab bar: positive pill, 48px items, active item white with icon + 12/600 label
  * (flex 2.8 vs 1, room for 'Main-d'œuvre'). The Menu item toggles the Menu sheet instead of navigating and stays active
- * while the sheet is open or a hidden (Menu-reached) screen is showing.
+ * while the sheet is open or a hidden (Menu-reached) screen is showing. In dark mode the pill is
+ * the deep sage tint with ink marks and an ink active tab (`TAB_BAR`, L0-13).
  *
  * While the keyboard is up the pill is hidden (invisible, untouchable, out of the screen-reader
  * order): on iOS the sage bar showed through the keyboard and tinted it. Its space is kept, so
@@ -92,7 +94,8 @@ function useKeyboardShown(): boolean {
  */
 export function FloatingTabBar({ state, navigation }: TabBarProps) {
   const { t } = useTranslation();
-  const tokens = useTokens();
+  const colors =
+    TAB_BAR[useColorScheme().colorScheme === "dark" ? "dark" : "light"];
   const insets = useSafeAreaInsets();
   const { sheet, toggleSheet, closeSheet, setTabBarHeight } = useShell();
   const { workerMode } = useWorkerMode();
@@ -170,8 +173,9 @@ export function FloatingTabBar({ state, navigation }: TabBarProps) {
         importantForAccessibility={
           keyboardShown ? "no-hide-descendants" : "auto"
         }
-        className="flex-row rounded-full bg-positive p-1.5"
+        className="flex-row rounded-full p-1.5"
         style={{
+          backgroundColor: colors.bar,
           boxShadow: "0 14px 30px -12px rgba(90,122,74,0.6)",
           opacity: keyboardShown ? 0 : 1,
         }}
@@ -184,17 +188,21 @@ export function FloatingTabBar({ state, navigation }: TabBarProps) {
             accessibilityState={{ selected: item.active }}
             accessibilityLabel={t(labelOf(item.key))}
             onPress={item.onPress}
-            className={`h-12 min-w-0 flex-row items-center justify-center gap-1.5 rounded-full px-1.5 ${item.active ? "bg-white" : ""}`}
-            style={{ flex: item.active ? 2.8 : 1 }}
+            className="h-12 min-w-0 flex-row items-center justify-center gap-1.5 rounded-full px-1.5"
+            style={{
+              flex: item.active ? 2.8 : 1,
+              backgroundColor: item.active ? colors.activePill : undefined,
+            }}
           >
             <Icon
               name={iconOf(item.key)}
               size={22}
-              color={item.active ? tokens.positive : "rgba(255,255,255,0.78)"}
+              color={item.active ? colors.activeMark : colors.mark}
             />
             {item.active ? (
               <Text
-                className="font-sans-semibold text-xs text-positive"
+                className="font-sans-semibold text-xs"
+                style={{ color: colors.activeMark }}
                 numberOfLines={1}
               >
                 {t(labelOf(item.key))}

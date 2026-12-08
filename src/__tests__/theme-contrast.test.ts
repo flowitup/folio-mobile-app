@@ -8,7 +8,7 @@
  */
 
 import { AA_TEXT, contrastRatio, readableTextOn } from "@/theme/contrast";
-import { DARK, INK_BLOCK, LIGHT } from "@/theme/tokens";
+import { DARK, INK_BLOCK, LIGHT, TAB_BAR } from "@/theme/tokens";
 import type { Tokens } from "@/theme/tokens";
 
 function ratio(fg: string, bg: string): number {
@@ -118,5 +118,39 @@ describe("readableTextOn (labels on a coloured fill)", () => {
     expect(readableTextOn("#7a7a7a")).toBe("#ffffff");
     // The other way round: a violet role colour, white 3.96:1, ink 4.40:1.
     expect(readableTextOn("#a855f7")).toBe("#1a1a1a");
+  });
+});
+
+describe("floating tab bar (L0-13)", () => {
+  it("reads at least AA in dark mode: marks on the bar, the label on the active tab", () => {
+    const dark = TAB_BAR.dark;
+    expect(dark).toEqual({
+      bar: "#26301f",
+      mark: "#f1ece3",
+      activePill: "#f1ece3",
+      activeMark: "#26301f",
+    });
+    // The four inactive icons on the bar, and the active icon and label on its pill.
+    expect(ratio(dark.mark, dark.bar)).toBeGreaterThanOrEqual(AA_TEXT);
+    expect(ratio(dark.activeMark, dark.activePill)).toBeGreaterThanOrEqual(
+      AA_TEXT,
+    );
+    expect(ratio(dark.mark, dark.bar)).toBeCloseTo(11.7, 1);
+    expect(ratio(dark.activeMark, dark.activePill)).toBeCloseTo(11.7, 1);
+  });
+
+  it("no longer puts the sage label on the white tab in dark mode (2.43:1)", () => {
+    expect(ratio(DARK.positive, "#ffffff")).toBeCloseTo(2.43, 2);
+    expect(TAB_BAR.dark.activeMark).not.toBe(DARK.positive);
+    expect(TAB_BAR.dark.activePill).not.toBe("#ffffff");
+  });
+
+  it("leaves light mode as it was", () => {
+    expect(TAB_BAR.light).toEqual({
+      bar: "#5a7a4a",
+      mark: "rgba(255,255,255,0.78)",
+      activePill: "#ffffff",
+      activeMark: "#5a7a4a",
+    });
   });
 });

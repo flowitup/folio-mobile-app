@@ -84,6 +84,27 @@ export const INK_BLOCK = {
   negative: DARK.negative,
 } as const;
 
+/**
+ * Floating tab bar colours per scheme. Light is the 2a sage pill with a white active tab, as
+ * before. Dark (L0-13, interim until the owner picks a bar): white marks on the light sage pill
+ * and the sage label on the white active tab read 2.43:1, so the bar takes the deep sage tint and
+ * every mark the dark-scheme ink, 11.70:1 both ways (`theme-contrast.test.ts`).
+ */
+export const TAB_BAR = {
+  light: {
+    bar: LIGHT.positive,
+    mark: "rgba(255,255,255,0.78)",
+    activePill: "#ffffff",
+    activeMark: LIGHT.positive,
+  },
+  dark: {
+    bar: DARK.positiveTint,
+    mark: DARK.ink,
+    activePill: DARK.ink,
+    activeMark: DARK.positiveTint,
+  },
+} as const;
+
 /** Maps the camelCase token name to the `--kebab` variable declared in global.css. */
 export const CSS_VARIABLE_NAMES: Record<keyof Tokens, string> = {
   paper: "--paper",
