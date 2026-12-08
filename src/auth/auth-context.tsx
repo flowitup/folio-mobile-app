@@ -125,6 +125,16 @@ type LoginPayload = components["schemas"]["LoginResponse"];
  */
 export type AdoptableSession = components["schemas"]["AcceptInviteResponse"];
 
+/**
+ * What `applyLoginPayload` reads from a sign-in: the two tokens and the user. The OTP flows
+ * send the full user (`companies` included); an accepted invitation sends identity only.
+ */
+type SessionPayload = {
+  access_token: string;
+  refresh_token: string;
+  user: LoginPayload["user"] | AdoptableSession["user"];
+};
+
 function authError(
   flow: AuthFlow,
   error: unknown,
@@ -245,18 +255,36 @@ export function AuthProvider({ children }: PropsWithChildren) {
     return () => setSessionExpiredHandler(null);
   }, [signOutLocally, restoreSession]);
 
-  // Shared post-login step for both OTP flows (sign-in and sign-up). Their responses embed
-  // a `user` snapshot that carries `companies` in normal operation; only fall back to a
-  // `/auth/me` round trip when a payload omits it (older backend build).
-  const applyLoginPayload = useCallback(async (data: LoginPayload) => {
+  // Shared post-login step for both OTP flows (sign-in and sign-up) and an accepted invitation.
+  // The OTP responses embed a `user` snapshot that carries `companies` in normal operation; an
+  // invitation's user is identity only, and an older backend build may omit `companies` too:
+  // then `/auth/me` completes the user. When it cannot answer, the tokens are kept and the retry
+  // screen shows, as at launch (`restoreSession`), instead of signing in a user without
+  // companies or permissions.
+  const applyLoginPayload = useCallback(async (data: SessionPayload) => {
     await setStoredTokens(data.access_token, data.refresh_token);
-    if (data.user.companies) {
+    if ("companies" in data.user && data.user.companies) {
       setUser(data.user);
-    } else {
-      const { data: me } = await api.GET("/api/v1/auth/me");
-      setUser(me ?? data.user);
+      setStatus("signedIn");
+      return;
     }
-    setStatus("signedIn");
+    try {
+      const { data: me, response } = await api.GET("/api/v1/auth/me");
+      if (me) {
+        setUser(me);
+        setStatus("signedIn");
+        return;
+      }
+      setUnavailableRetryAfter(
+        response.status === 429
+          ? Number(response.headers?.get("Retry-After")) || 0
+          : null,
+      );
+    } catch {
+      // Offline: openapi-fetch rethrows the network error.
+      setUnavailableRetryAfter(null);
+    }
+    setStatus("unavailable");
   }, []);
 
   // Role/grant changes apply on the backend's next request but the app caches `user` in
@@ -353,7 +381,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       // Identity only — no companies or permissions, which the backend resolves
       // per request — so applyLoginPayload takes its /auth/me path and fills in
       // the rest before the app renders.
-      await applyLoginPayload(session as unknown as LoginPayload);
+      await applyLoginPayload(session);
     },
     [applyLoginPayload],
   );
