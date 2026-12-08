@@ -95,6 +95,22 @@ it("a worker (member in worker mode): neither list in Cài đặt, and their cou
   expect(callsTo(mockGet, ROLES_PATH)).toHaveLength(0);
 });
 
+it("a worker granted Xem lương người khác (view_pay) has neither list either (PO Q3)", async () => {
+  const member = persona("member");
+  // A D8 grant on this site only: in `my_permissions`, not in the company-wide matrix.
+  await renderHub({
+    ...member,
+    scoped: [...member.scoped, "project:view_pay"],
+  });
+
+  await waitFor(() =>
+    expect(screen.queryByTestId("settings-payment-methods")).toBeNull(),
+  );
+  expect(screen.queryByTestId("settings-labor-roles")).toBeNull();
+  expect(callsTo(mockGet, METHODS_PATH)).toHaveLength(0);
+  expect(callsTo(mockGet, ROLES_PATH)).toHaveLength(0);
+});
+
 it("a member not linked to a worker row of the site (normal shell) keeps both rows", async () => {
   await renderHub(persona("member"), [WORKER_TUAN]);
 

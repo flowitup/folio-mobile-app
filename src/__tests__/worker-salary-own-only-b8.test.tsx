@@ -12,10 +12,10 @@ import type { Worker } from "@/features/labor/labor-types";
 /**
  * B8 (po.md: "besides their own days and pay…"; worker pickers are not reachable in worker
  * mode). Worker mode · Lương reuses the salaries section, whose worker picker listed every row
- * of `GET /projects/<id>/workers`. The server narrows that list to the worker's own row for a
- * plain worker, but not for a worker it gives the whole labor view (a D8 `project:view_pay`
- * grant): the picker then listed the site's whole crew. In worker mode the section now keeps
- * only the row linked to this account and draws no picker; the months read are the worker's.
+ * of `GET /projects/<id>/workers`. A plain worker now gets his own row only and no picker; the
+ * months read are his. A worker an administrator gave "Xem lương người khác"
+ * (`project:view_pay`) keeps the picker and the crew, as the server answers him (PO Q3, wave 6:
+ * the grant is not overridden on the phone).
  */
 const PROJECT_ID = "p1";
 
@@ -136,7 +136,7 @@ function invoiceWorkerIds(): unknown[] {
   );
 }
 
-it("a worker the server gives the whole labor view (D8 view_pay): own pay only, no worker picker", async () => {
+it("a worker granted Xem lương người khác (view_pay) keeps the worker picker and the crew", async () => {
   mockScoped = [
     "project:read",
     "project:log_own_attendance",
@@ -148,12 +148,11 @@ it("a worker the server gives the whole labor view (D8 view_pay): own pay only, 
   await renderWithProviders(<ExpensesTab />);
 
   expect(await screen.findByTestId("worker-salary-title")).toBeTruthy();
-  expect(await screen.findByTestId("salaries-totals")).toBeTruthy();
-  expect(screen.queryByTestId("salaries-worker")).toBeNull();
-  expect(screen.queryByText(/Tuan Colleague/)).toBeNull();
-  // The months shown are the worker's own, never the colleague's (listed first by the server).
-  await waitFor(() => expect(invoiceWorkerIds()).toContain(OWN.id));
-  expect(invoiceWorkerIds()).not.toContain(COLLEAGUE.id);
+  // The picker stays and opens, as before, on the first active row: the colleague.
+  expect(await screen.findByTestId("salaries-worker")).toHaveTextContent(
+    /Tuan Colleague/,
+  );
+  await waitFor(() => expect(invoiceWorkerIds()).toContain(COLLEAGUE.id));
 });
 
 it("a plain worker (the server lists only their row): no worker picker either", async () => {

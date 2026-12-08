@@ -94,12 +94,13 @@ export default function ProjectSalariesSection({
   const project = useProject(id);
   // Deactivated workers can still be owed wages.
   const workers = useWorkers(id, true, true);
-  // Worker mode (the `projectId` prop) is the worker's own pay, with no worker picker (po.md
-  // B8: "besides their own days and pay"; pickers are not reachable in worker mode): only the
-  // row linked to this account. The server narrows a plain worker's list to that row already,
-  // but not a caller it gives the whole labor view (a D8 `project:view_pay` grant), whose
-  // picker listed the site's whole crew here.
-  const ownOnly = projectId !== undefined;
+  const fullLaborView = hasFullLaborView(project.data, user);
+  // Worker mode (the `projectId` prop) without the full labor view is the worker's own pay,
+  // with no worker picker (po.md B8: "besides their own days and pay"; pickers are not
+  // reachable in worker mode): only the row linked to this account. A worker an administrator
+  // gave "Xem lương người khác" (`project:view_pay`) keeps the picker and the crew, as the
+  // server answers him (PO Q3, wave 6).
+  const ownOnly = projectId !== undefined && !fullLaborView;
   const rows = useMemo(
     () =>
       ownOnly && workers.data
@@ -116,7 +117,6 @@ export default function ProjectSalariesSection({
     (rows ?? []).find((w) => w.id === workerId) ??
     (rows ?? []).find((w) => w.is_active) ??
     rows?.[0];
-  const fullLaborView = hasFullLaborView(project.data, user);
   // The owed list is the route's first screen for whoever sees every worker (C4).
   const listFirst = projectId === undefined && !params.worker;
   const listMode = listFirst && (project.isPending || fullLaborView);
@@ -274,7 +274,7 @@ export default function ProjectSalariesSection({
           />
         ) : null}
         {rows && rows.length === 0 ? (
-          fullLaborView && !ownOnly ? (
+          fullLaborView ? (
             <EmptyState message={t("salaries.noWorkers")} />
           ) : (
             // Without labor or pay access the backend lists only the worker linked to this
