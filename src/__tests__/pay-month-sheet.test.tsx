@@ -119,6 +119,21 @@ function conflict(body: Record<string, unknown>) {
 }
 
 const dismiss = jest.spyOn(BottomSheetModal.prototype, "dismiss");
+// Every modal the sheets render, to read the props the shared Sheet gives gorhom.
+const modalRender = jest.spyOn(BottomSheetModal.prototype, "render");
+
+/** How many open modals the user cannot swipe down right now (the shared Sheet's `locked`). */
+function lockedSheets(): number {
+  // The mock is a class component: each render's `this` is a modal with its props.
+  const modals = new Set(
+    modalRender.mock.contexts as unknown as {
+      props: { enablePanDownToClose?: boolean };
+    }[],
+  );
+  return [...modals].filter(
+    (modal) => modal.props.enablePanDownToClose === false,
+  ).length;
+}
 
 beforeEach(() => {
   mockCurrent = persona("manager");
@@ -128,6 +143,7 @@ beforeEach(() => {
   mockPost.mockReset();
   mockShowToast.mockReset();
   dismiss.mockClear();
+  modalRender.mockClear();
 });
 
 afterAll(() => i18n.changeLanguage("vi"));
@@ -321,6 +337,108 @@ describe("Trả cả tháng: the sheet (C2)", () => {
         "success",
       ),
     );
+  });
+
+  it("409 idempotency_key_reused: the month is read again under a new key, which the next confirm sends", async () => {
+    mockPost
+      .mockResolvedValueOnce(
+        conflict({ error: "idempotency_key_reused", message: "reused" }),
+      )
+      .mockResolvedValueOnce(created(2, "0.30"));
+    await renderWithProviders(<PayMonth projectId="p1" month={MONTH} />);
+    await openSheet();
+    const readsBefore = callsTo(mockGet, OWED_PATH).length;
+    // Meanwhile Minh was paid (the timed-out first send went through): the fresh read says so.
+    owedAnswer = async () =>
+      ok({
+        as_of: "2026-12-08",
+        total_owed: "0.30",
+        workers: [line(WORKER_TUAN, "0.10"), line(WORKER_AN, "0.20")],
+      });
+
+    await fireEvent.press(screen.getByTestId("pay-month-submit"));
+    expect(await screen.findByTestId("pay-month-stale")).toHaveTextContent(
+      "Số liệu vừa thay đổi. Hãy xem lại.",
+    );
+    const firstKey = lastBody().idempotency_key;
+    await waitFor(() =>
+      expect(
+        screen.queryByTestId(`pay-month-row-${WORKER_MINH.id}`),
+      ).toBeNull(),
+    );
+    expect(callsTo(mockGet, OWED_PATH).length).toBeGreaterThan(readsBefore);
+    expect(
+      screen.getAllByTestId(/^pay-month-row-/).map((r) => r.props.testID),
+    ).toEqual([
+      `pay-month-row-${WORKER_AN.id}`,
+      `pay-month-row-${WORKER_TUAN.id}`,
+    ]);
+    expect(screen.getByTestId("pay-month-submit")).toHaveTextContent(
+      containing(`Trả 2 thợ · ${formatMoney("0.30")}`),
+    );
+    expect(mockShowToast).not.toHaveBeenCalled();
+    expect(dismiss).not.toHaveBeenCalled();
+
+    await fireEvent.press(screen.getByTestId("pay-month-submit"));
+    await waitFor(() => expect(callsTo(mockPost, BULK_PATH)).toHaveLength(2));
+    const second = lastBody();
+    expect(second.idempotency_key).toMatch(UUID_V4);
+    expect(second.idempotency_key).not.toBe(firstKey);
+    expect(second.expected).toEqual([
+      expect.objectContaining({ worker_id: WORKER_AN.id, amount: "0.20" }),
+      expect.objectContaining({ worker_id: WORKER_TUAN.id, amount: "0.10" }),
+    ]);
+  });
+
+  it("200 replayed (the first send had gone through): the same toast as 201, once", async () => {
+    mockPost.mockResolvedValue({
+      data: { ...created(3, "1200.30").data, replayed: true },
+      response: { status: 200, statusText: "OK" },
+    });
+    await renderWithProviders(<PayMonth projectId="p1" month={MONTH} />);
+    await openSheet();
+
+    await fireEvent.press(screen.getByTestId("pay-month-submit"));
+    await waitFor(() => expect(mockShowToast).toHaveBeenCalled());
+    expect(mockShowToast).toHaveBeenCalledTimes(1);
+    expect(mockShowToast).toHaveBeenCalledWith(
+      `Đã ghi 3 khoản trả lương tháng 11 · ${formatMoney("1200.30")}`,
+      "success",
+    );
+    expect(dismiss).toHaveBeenCalled();
+    expect(callsTo(mockPost, BULK_PATH)).toHaveLength(1);
+  });
+
+  it("while the payment is sent the sheet cannot be closed: no swipe down, 'Hủy' and the button wait", async () => {
+    let answerPost: (value: unknown) => void = () => undefined;
+    mockPost.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          answerPost = resolve;
+        }),
+    );
+    await renderWithProviders(<PayMonth projectId="p1" month={MONTH} />);
+    await openSheet();
+    expect(lockedSheets()).toBe(0);
+
+    await fireEvent.press(screen.getByTestId("pay-month-submit"));
+    await waitFor(() => expect(callsTo(mockPost, BULK_PATH)).toHaveLength(1));
+    await waitFor(() => expect(lockedSheets()).toBe(1));
+    expect(screen.getByTestId("pay-month-cancel")).toBeDisabled();
+    // A second press while the first is out sends nothing.
+    await fireEvent.press(screen.getByTestId("pay-month-submit"));
+    expect(callsTo(mockPost, BULK_PATH)).toHaveLength(1);
+    expect(dismiss).not.toHaveBeenCalled();
+
+    answerPost(created(3, "1200.30"));
+    await waitFor(() =>
+      expect(mockShowToast).toHaveBeenCalledWith(
+        `Đã ghi 3 khoản trả lương tháng 11 · ${formatMoney("1200.30")}`,
+        "success",
+      ),
+    );
+    expect(dismiss).toHaveBeenCalled();
+    await waitFor(() => expect(lockedSheets()).toBe(0));
   });
 
   it("a refusal keeps the sheet open with 'Chưa trả được. Không khoản nào được ghi.'", async () => {

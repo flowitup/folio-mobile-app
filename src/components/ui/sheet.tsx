@@ -54,6 +54,12 @@ type Props = PropsWithChildren<{
   snapPoints?: (string | number)[];
   /** Called once the sheet has closed, however it was closed (swipe, backdrop, dismiss()). */
   onDismiss?: () => void;
+  /**
+   * While true the user cannot close the sheet: no swipe down, no backdrop tap, and Android
+   * Back is spent without closing it. For a sheet whose request is still running, so its
+   * answer (or its failure) is still shown in it. `dismiss()` from code still closes it.
+   */
+  locked?: boolean;
 }>;
 
 /**
@@ -90,7 +96,13 @@ function useKeyboardOverlap(): number {
  * another one (a Select in a form) is the one that closes.
  */
 export const Sheet = forwardRef<BottomSheetModal, Props>(function Sheet(
-  { title, snapPoints = DEFAULT_SNAP_POINTS, onDismiss, children },
+  {
+    title,
+    snapPoints = DEFAULT_SNAP_POINTS,
+    onDismiss,
+    locked = false,
+    children,
+  },
   ref,
 ) {
   const insets = useSafeAreaInsets();
@@ -120,12 +132,18 @@ export const Sheet = forwardRef<BottomSheetModal, Props>(function Sheet(
     countOpenSheet(1);
     return () => countOpenSheet(-1);
   }, [open]);
+  // Read by the Back handler without subscribing it again: a new subscription would put this
+  // sheet's handler before the one of a sheet opened over it.
+  const lockedRef = useRef(locked);
+  useEffect(() => {
+    lockedRef.current = locked;
+  }, [locked]);
   useEffect(() => {
     if (!open) return;
     const subscription = BackHandler.addEventListener(
       "hardwareBackPress",
       () => {
-        modal.current?.dismiss();
+        if (!lockedRef.current) modal.current?.dismiss();
         return true;
       },
     );
@@ -137,12 +155,12 @@ export const Sheet = forwardRef<BottomSheetModal, Props>(function Sheet(
         {...props}
         appearsOnIndex={0}
         disappearsOnIndex={-1}
-        pressBehavior="close"
+        pressBehavior={locked ? "none" : "close"}
         style={[props.style, { backgroundColor: tokens.scrim }]}
         opacity={1}
       />
     ),
-    [tokens.scrim],
+    [tokens.scrim, locked],
   );
 
   return (
@@ -152,6 +170,7 @@ export const Sheet = forwardRef<BottomSheetModal, Props>(function Sheet(
       onAnimate={handleAnimate}
       onChange={handleChange}
       onDismiss={handleDismiss}
+      enablePanDownToClose={!locked}
       backdropComponent={renderBackdrop}
       enableDynamicSizing={false}
       // Design spec §3.4: top radius 16, grab handle 36 × 5 in `lineStrong` at 60 %.

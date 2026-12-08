@@ -1,7 +1,7 @@
 import type { BottomSheetModal } from "@gorhom/bottom-sheet";
 import { act, render } from "@testing-library/react-native";
 import { createRef } from "react";
-import type { RefObject } from "react";
+import type { ReactElement, RefObject } from "react";
 import { BackHandler, Text } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import type { Metrics } from "react-native-safe-area-context";
@@ -19,7 +19,13 @@ type MockModalProps = {
   onAnimate?: (from: number, to: number) => void;
   onChange?: (index: number) => void;
   onDismiss?: () => void;
+  enablePanDownToClose?: boolean;
+  backdropComponent?: (props: { style?: unknown }) => ReactElement<{
+    pressBehavior?: unknown;
+  }>;
 };
+// The props the sheet last gave gorhom's modal.
+let mockModalProps: MockModalProps = {};
 jest.mock("@gorhom/bottom-sheet", () => {
   const { Component } = jest.requireActual<typeof import("react")>("react");
   class MockBottomSheetModal extends Component<MockModalProps> {
@@ -32,6 +38,7 @@ jest.mock("@gorhom/bottom-sheet", () => {
       this.props.onDismiss?.();
     }
     render() {
+      mockModalProps = this.props;
       return this.props.children as never;
     }
   }
@@ -163,6 +170,41 @@ describe("Android Back and the shared Sheet (T-27)", () => {
     expect(await pressBack()).toBe(true);
     expect(closeForm).toHaveBeenCalledTimes(1);
     expect(handlers).toHaveLength(0);
+  });
+
+  it("a locked sheet stays open: Back is spent, no swipe down, the backdrop does nothing", async () => {
+    const ref = createRef<BottomSheetModal>();
+    const onDismiss = jest.fn();
+    const sheet = (locked: boolean) => (
+      <SafeAreaProvider initialMetrics={SAFE_AREA_METRICS}>
+        <Sheet ref={ref} title="Pay" locked={locked} onDismiss={onDismiss}>
+          <Text>body</Text>
+        </Sheet>
+      </SafeAreaProvider>
+    );
+    const view = await render(sheet(false));
+    await present(ref);
+    const dismiss = jest.spyOn(ref.current!, "dismiss");
+    const backdropPress = () =>
+      mockModalProps.backdropComponent?.({}).props.pressBehavior;
+    expect(mockModalProps.enablePanDownToClose).toBe(true);
+    expect(backdropPress()).toBe("close");
+
+    await view.rerender(sheet(true));
+    expect(mockModalProps.enablePanDownToClose).toBe(false);
+    expect(backdropPress()).toBe("none");
+    // Spent, so the screen behind never sees it, and the sheet stays open.
+    expect(await pressBack()).toBe(true);
+    expect(dismiss).not.toHaveBeenCalled();
+    expect(onDismiss).not.toHaveBeenCalled();
+
+    // Unlocked: the same handler (not subscribed again) closes it as before.
+    await view.rerender(sheet(false));
+    expect(handlers).toHaveLength(1);
+    expect(mockModalProps.enablePanDownToClose).toBe(true);
+    expect(await pressBack()).toBe(true);
+    expect(dismiss).toHaveBeenCalledTimes(1);
+    expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 
   it("removes the handler when an open sheet unmounts", async () => {

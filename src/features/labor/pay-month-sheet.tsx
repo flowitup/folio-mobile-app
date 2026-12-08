@@ -353,6 +353,8 @@ export function PayMonth({
           site: project.data?.name ?? "",
         })}
         snapPoints={["90%"]}
+        // While the payment is sent the sheet stays: its answer, or "Chưa trả được…", is shown here.
+        locked={pay.isPending}
         onDismiss={() => setOpening(null)}
       >
         <View className="p-4" testID="pay-month-sheet">
