@@ -80,10 +80,15 @@ export function PurseCard({
       className={`rounded-[14px] border border-ink-block-line p-3 ${stacked ? "" : "flex-1"}`}
       testID={testID}
     >
-      <View className="flex-row justify-between gap-2">
+      {/* Wave 7, item 6: at font 150 % "chưa được cấp vốn" took the whole row and the name
+          was cut to one letter. The status now goes under the name when both do not fit. */}
+      <View
+        testID={`${testID}-head`}
+        className="flex-row flex-wrap justify-between gap-x-2 gap-y-0.5"
+      >
         <Text
           testID={`${testID}-label`}
-          className="min-w-0 flex-1 font-sans text-[11px] leading-[14px] text-ink-block-muted"
+          className="shrink grow font-sans text-[11px] leading-[14px] text-ink-block-muted"
           numberOfLines={2}
         >
           {label}

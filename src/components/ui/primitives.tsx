@@ -115,10 +115,16 @@ export function ListRow({
       className={`flex-row items-center gap-3 ${grouped ? "border-b border-line px-3.5 py-[13px]" : "mb-2 rounded-xl border border-line bg-card px-3.5 py-3"} ${onPress ? "active:opacity-70" : ""}`}
     >
       {left}
-      <View className="flex-1">
+      {/* Wave 7, item 6: at font 150 % the value took the row and cut the title to "Công t…",
+          "Phương thức thanh toá…". Title and value now share the room by their own widths
+          (basis auto, both shrink): the title wraps to a second line, the value ends in "…". */}
+      <View
+        className="shrink grow"
+        testID={testID ? `${testID}-title-box` : undefined}
+      >
         <Text
           className="font-sans-medium text-[14px] text-ink"
-          numberOfLines={1}
+          numberOfLines={2}
         >
           {title}
         </Text>
@@ -132,7 +138,13 @@ export function ListRow({
         ) : null}
       </View>
       {value ? (
-        <Text className="font-sans text-[13px] text-muted">{value}</Text>
+        <Text
+          testID={testID ? `${testID}-value` : undefined}
+          className="shrink text-right font-sans text-[13px] text-muted"
+          numberOfLines={1}
+        >
+          {value}
+        </Text>
       ) : null}
       {right}
       {chevron ? <RowChevron /> : null}

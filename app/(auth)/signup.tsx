@@ -232,7 +232,10 @@ export default function SignupScreen() {
                 setStep("name");
               }}
             />
-            <View className="mt-[18px] flex-row items-center justify-between">
+            <View
+              testID="signup-code-actions"
+              className="mt-[18px] flex-row flex-wrap items-center justify-between gap-x-3 gap-y-1"
+            >
               <Pressable
                 testID="signup-resend"
                 accessibilityRole="button"

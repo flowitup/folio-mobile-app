@@ -160,7 +160,10 @@ export function ChangePhoneForm({ onDone }: { onDone: () => void }) {
           t("login.codeDigit", { position, total: CODE_LENGTH })
         }
       />
-      <View className="mb-[18px] mt-3 flex-row items-center justify-between">
+      <View
+        testID="change-phone-code-timers"
+        className="mb-[18px] mt-3 flex-row flex-wrap items-center justify-between gap-x-3 gap-y-1"
+      >
         <Pressable
           testID="change-phone-resend"
           accessibilityRole="button"
