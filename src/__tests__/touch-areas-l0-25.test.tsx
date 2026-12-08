@@ -1,4 +1,5 @@
 import { screen } from "@testing-library/react-native";
+import { StyleSheet } from "react-native";
 
 import i18n from "@/i18n";
 import PlanningTab from "../../app/(app)/(tabs)/planning";
@@ -7,6 +8,7 @@ import {
   ATTENDANCE_ACTION_HIT_SLOP,
   AttendanceRequestsSection,
 } from "@/components/shell/attendance-requests-section";
+import { BUTTON_MIN_HEIGHT } from "@/components/ui/button";
 import type { AttendancePending } from "@/features/notes/notes-api";
 import {
   answerGet,
@@ -78,6 +80,11 @@ const slopOf = (testID: string) =>
   (screen.getByTestId(testID).props.hitSlop ?? {}) as Slop;
 const classOf = (testID: string) =>
   screen.getByTestId(testID).props.className as string;
+const styleOf = (testID: string) =>
+  StyleSheet.flatten(screen.getByTestId(testID).props.style) as Record<
+    string,
+    unknown
+  >;
 
 const REM = 14;
 const IOS_MIN = 44;
@@ -155,11 +162,14 @@ describe("bell: 'Duyệt' and 'Từ chối'", () => {
 });
 
 describe("Ghi chú: '＋'", () => {
-  /** Button `sm` is `h-10 px-3`; the search field beside it is `h-12`. */
-  const BUTTON = 2.5 * REM;
-  const ROW = 3 * REM;
+  /**
+   * Button `sm` is at least 44 pt (iOS) or 48 dp (Android) high with 12 at each side (S3-MOB-2,
+   * T-38); the search field beside it is at least 48. Jest runs as iOS: the smaller case.
+   */
+  const BUTTON = BUTTON_MIN_HEIGHT.sm;
+  const ROW = 48;
   /** The fullwidth plus is about 1 em of the 13 px label; count three quarters of it. */
-  const WIDTH = 2 * 0.75 * REM + 0.75 * 13;
+  const WIDTH = 2 * 12 + 0.75 * 13;
   /** `gap-2` to the search field; the screen's `p-4` right of the button. */
   const GAP = 0.5 * REM;
   const PADDING = REM;
@@ -171,8 +181,11 @@ describe("Ghi chú: '＋'", () => {
 
   it("keeps the layout the slop is computed for", async () => {
     await renderNotes();
-    expect(classOf("notes-create")).toMatch(/\bh-10 px-3\b/);
-    expect(classOf("notes-search")).toMatch(/\bh-12\b/);
+    expect(styleOf("notes-create")).toMatchObject({
+      minHeight: BUTTON,
+      paddingHorizontal: 12,
+    });
+    expect(classOf("notes-search")).toMatch(/\bmin-h-\[48px\]/);
     expect(classOf("notes-toolbar")).toMatch(/\bgap-2\b/);
     expect(classOf("notes-toolbar")).toMatch(/\bitems-center\b/);
   });

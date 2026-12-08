@@ -47,16 +47,17 @@ export function Card({
 }
 
 type BadgeTone = "neutral" | "success" | "warning" | "danger" | "accent";
-// Text on the accent and warning tints is ink: their text colours stay under 4.5:1 there.
+// Text on the accent and warning tints is ink. Success and danger use the text tokens
+// (`positiveInk`, `negativeInk`, AA on their tints): `positive` and `negative` are fills.
 const BADGE_TONE: Record<BadgeTone, { box: string; text: string }> = {
   neutral: { box: "bg-paper-2", text: "text-muted" },
-  success: { box: "bg-positive-tint", text: "text-positive" },
+  success: { box: "bg-positive-tint", text: "text-positive-ink" },
   warning: { box: "bg-warning-tint", text: "text-ink" },
-  danger: { box: "bg-negative-tint", text: "text-negative" },
+  danger: { box: "bg-negative-tint", text: "text-negative-ink" },
   accent: { box: "bg-accent-tint", text: "text-ink" },
 };
 
-/** Tinted pill chip (11.5px/500) — shift chips, payment states, statuses. */
+/** Tinted pill chip (12 / 500, type step 1) — shift chips, payment states, statuses. */
 export function Badge({
   label,
   tone = "neutral",
@@ -72,7 +73,7 @@ export function Badge({
       className={`self-start rounded-full px-2.5 py-1 ${BADGE_TONE[tone].box}`}
     >
       <Text
-        className={`font-sans-medium text-[11.5px] ${BADGE_TONE[tone].text}`}
+        className={`font-sans-medium text-[12px] leading-[16px] ${BADGE_TONE[tone].text}`}
       >
         {label}
       </Text>

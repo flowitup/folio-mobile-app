@@ -154,11 +154,13 @@ export const Sheet = forwardRef<BottomSheetModal, Props>(function Sheet(
       onDismiss={handleDismiss}
       backdropComponent={renderBackdrop}
       enableDynamicSizing={false}
-      backgroundStyle={{ backgroundColor: tokens.paper, borderRadius: 20 }}
+      // Design spec §3.4: top radius 16, grab handle 36 × 5 in `lineStrong` at 60 %.
+      backgroundStyle={{ backgroundColor: tokens.paper, borderRadius: 16 }}
       handleIndicatorStyle={{
-        backgroundColor: tokens.line2,
+        backgroundColor: tokens.lineStrong,
+        opacity: 0.6,
         width: 36,
-        height: 4,
+        height: 5,
       }}
       // A sheet opened from inside another sheet (Select in a form) stacks instead of replacing it.
       stackBehavior="push"
@@ -172,7 +174,19 @@ export const Sheet = forwardRef<BottomSheetModal, Props>(function Sheet(
       >
         {title ? (
           <View className="border-b border-line px-4 pb-3">
-            <Text className="font-sans-semibold text-lg text-ink">{title}</Text>
+            {/* Sheet titles are 18 / 600 (type step 4); `text-lg` drew 15.75 on a phone. */}
+            <Text
+              testID="sheet-title"
+              accessibilityRole="header"
+              style={{
+                fontFamily: "Inter_600SemiBold",
+                fontSize: 18,
+                lineHeight: 24,
+                color: tokens.ink,
+              }}
+            >
+              {title}
+            </Text>
           </View>
         ) : null}
         {children}

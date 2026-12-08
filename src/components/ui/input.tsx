@@ -19,7 +19,11 @@ type Props = TextInputProps & {
   onNext?: () => void;
 };
 
-/** 2a text field: eyebrow label, 48px card-colored input, 1px line-2 border, r10, 16px text. */
+/**
+ * Text field (design spec §1.1, §1.4, L8): label above, card-coloured field at least 48 high, a
+ * 1 px `lineStrong` edge (a control's edge is at least 3:1; `line-2` was not), radius 12, 16 sp
+ * text, `muted` placeholder. Sizes are in px: rem classes draw 14/16 of their size on a phone.
+ */
 export function Input({
   label,
   error,
@@ -37,8 +41,8 @@ export function Input({
       <TextInput
         multiline={multiline}
         textAlignVertical={multiline ? "top" : "center"}
-        placeholderTextColor={tokens.muted2}
-        className={`rounded-[10px] border bg-card px-3.5 font-sans text-base text-ink ${error ? "border-negative" : "border-line-2"} ${multiline ? "min-h-24 py-3" : "h-12"} ${className ?? ""}`}
+        placeholderTextColor={tokens.muted}
+        className={`rounded-[12px] border bg-card px-[14px] font-sans text-[16px] text-ink ${error ? "border-negative" : "border-line-strong"} ${multiline ? "min-h-[96px] py-[12px]" : "min-h-[48px]"} ${className ?? ""}`}
         // A multiline field keeps its return key for new lines.
         returnKeyType={multiline ? undefined : onNext ? "next" : "done"}
         submitBehavior={onNext && !multiline ? "submit" : undefined}
@@ -56,9 +60,13 @@ export function Input({
         accessibilityLabel={rest.accessibilityLabel ?? label}
       />
       {error ? (
-        <Text className="mt-1 font-sans text-xs text-negative">{error}</Text>
+        <Text className="mt-[4px] font-sans text-[13px] leading-[18px] text-negative-ink">
+          {error}
+        </Text>
       ) : hint ? (
-        <Text className="mt-1 font-sans text-xs text-muted">{hint}</Text>
+        <Text className="mt-[4px] font-sans text-[13px] leading-[18px] text-muted">
+          {hint}
+        </Text>
       ) : null}
     </View>
   );
@@ -89,8 +97,8 @@ export function useFocusChain() {
 
 /**
  * Search / filter field laid out in a row or above a list: the same look as `Input` (app font,
- * theme placeholder colour, line-2 border, card background, 48px) without the label and the
- * bottom margin, so the caller places it with `className` (`flex-1`, `mb-3`…).
+ * `muted` placeholder, `lineStrong` edge, card background, at least 48) without the label and
+ * the bottom margin, so the caller places it with `className` (`flex-1`, `mb-3`…).
  */
 export function SearchInput({
   className,
@@ -99,8 +107,8 @@ export function SearchInput({
   const tokens = useTokens();
   return (
     <TextInput
-      placeholderTextColor={tokens.muted2}
-      className={`h-12 rounded-[10px] border border-line-2 bg-card px-3.5 font-sans text-base text-ink ${className ?? ""}`}
+      placeholderTextColor={tokens.muted}
+      className={`min-h-[48px] rounded-[12px] border border-line-strong bg-card px-[14px] font-sans text-[16px] text-ink ${className ?? ""}`}
       {...rest}
     />
   );
