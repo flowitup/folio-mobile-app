@@ -13,6 +13,7 @@ import { useAuth } from "@/auth/auth-context";
 import { useChatFabReserve } from "@/components/shell/chat-fab";
 import { ProjectTopBar } from "@/components/shell/project-top-bar";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { EdgeFadeScrollView } from "@/components/ui/edge-fade-scroll-view";
 import { Icon } from "@/components/ui/icon";
 import { Card, EmptyState, ErrorState } from "@/components/ui/primitives";
 import { showToast } from "@/components/ui/toast";
@@ -175,11 +176,14 @@ export default function PlanningTab() {
           ) : null}
         </View>
 
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          className="-mx-4 max-h-11 border-b border-line"
+        {/* Five lanes do not fit a phone: the cut edge fades so "Bị chặn" and "Xong" read as
+            further along the row, not as missing. */}
+        <EdgeFadeScrollView
+          testID="planning-lanes"
+          className="-mx-4 border-b border-line"
+          scrollClassName="max-h-11"
           contentContainerClassName="flex-row gap-[18px] px-4"
+          fadeColor={tokens.paper}
         >
           {BOARD_COLUMNS.map((value) => {
             const active = lane === value;
@@ -203,7 +207,7 @@ export default function PlanningTab() {
               </Pressable>
             );
           })}
-        </ScrollView>
+        </EdgeFadeScrollView>
 
         {!projectId ? <EmptyState message={t("dashboard.noProjects")} /> : null}
         {/* isLoading, not isPending: without a project the query is disabled and

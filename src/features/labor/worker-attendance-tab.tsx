@@ -214,8 +214,13 @@ export function WorkerAttendanceTab() {
         // The last row must clear the floating chat button.
         contentContainerStyle={{ gap: 16, paddingBottom: bottomPadding }}
       >
-        <View className="flex-row items-end justify-between">
-          <View className="min-w-0 flex-1">
+        {/* The month pill moves under the title when both do not fit one line (Vietnamese
+            at 360 dp), instead of squeezing the title onto two lines and cutting the month. */}
+        <View
+          testID="worker-attendance-header"
+          className="flex-row flex-wrap items-end justify-between gap-x-3 gap-y-2.5"
+        >
+          <View className="max-w-full">
             <ScreenTitle testID="worker-attendance-title">
               {t("worker.attendanceTitle")}
             </ScreenTitle>
