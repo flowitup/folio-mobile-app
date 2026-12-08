@@ -8,8 +8,16 @@ import { useChatChannels, useChatEnabled } from "@/features/chat/chat-api";
 import { useSelectedProject } from "@/features/projects/selected-project";
 import { useTokens } from "@/theme/tokens";
 
-/** The four project tab paths; the chat button only floats over these. */
-const PROJECT_TAB_PATHS = new Set(["/", "/expenses", "/labor", "/planning"]);
+/**
+ * The four project tab paths; the chat button only floats over these, so every screen any role
+ * gets on them reserves its room (`useChatFabReserve`).
+ */
+export const PROJECT_TAB_PATHS: ReadonlySet<string> = new Set([
+  "/",
+  "/expenses",
+  "/labor",
+  "/planning",
+]);
 
 /** Diameter of the button below — keep in step with its `h-[52px] w-[52px]`. */
 const SIZE = 52;

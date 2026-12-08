@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Pressable, Text, View } from "react-native";
 
 import { useAuth } from "@/auth/auth-context";
+import { useChatFabReserve } from "@/components/shell/chat-fab";
 import { ProjectTopBar } from "@/components/shell/project-top-bar";
 import { Icon } from "@/components/ui/icon";
 import { Card, EmptyState } from "@/components/ui/primitives";
@@ -34,6 +35,8 @@ export function WorkerSalaryTab() {
   const notLinked = workers.isSuccess && !ownWorker;
   const tokens = useTokens();
   const exportSheet = useRef<BottomSheetModal>(null);
+  // This tab sits under the chat button: the last month card must scroll clear of it.
+  const bottomPadding = useChatFabReserve(48);
 
   if (!isPending && !project)
     return (
@@ -77,7 +80,11 @@ export function WorkerSalaryTab() {
           </Card>
         </View>
       ) : projectId ? (
-        <ProjectSalariesSection key={projectId} projectId={projectId} />
+        <ProjectSalariesSection
+          key={projectId}
+          projectId={projectId}
+          bottomPadding={bottomPadding}
+        />
       ) : null}
       {ownWorker ? (
         <LaborExportSheet

@@ -70,9 +70,12 @@ const STATUS_TONE = {
  */
 export default function ProjectSalariesSection({
   projectId,
+  bottomPadding,
 }: {
   /** Worker mode renders this section as a tab for the selected project instead of a route. */
   projectId?: string;
+  /** End padding of the list when it is that tab, which the chat button floats over. */
+  bottomPadding?: number;
 }) {
   const { t } = useTranslation();
   const params = useLocalSearchParams<{ id: string }>();
@@ -187,7 +190,14 @@ export default function ProjectSalariesSection({
     <View className="flex-1 bg-paper">
       <ScrollView
         refreshControl={pullToRefresh}
-        contentContainerClassName="p-4 pb-12"
+        contentContainerClassName={
+          bottomPadding === undefined ? "p-4 pb-12" : "p-4"
+        }
+        contentContainerStyle={
+          bottomPadding === undefined
+            ? undefined
+            : { paddingBottom: bottomPadding }
+        }
       >
         {(workers.isError && !workers.data) ||
         (monthly.isError && !monthly.data) ? (
