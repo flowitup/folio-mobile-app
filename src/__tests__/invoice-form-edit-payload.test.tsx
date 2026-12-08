@@ -193,11 +193,7 @@ describe("InvoiceForm prefill and cash advance", () => {
     const onSubmit = await renderForm(
       invoice({ type: "released_funds", is_cash_advance: false }),
     );
-    await fireEvent(
-      screen.getByTestId("invoice-cash-advance"),
-      "valueChange",
-      true,
-    );
+    await fireEvent.press(screen.getByTestId("invoice-cash-advance"));
     await fireEvent.press(screen.getByTestId("invoice-submit"));
     expect(onSubmit.mock.calls[0][0]).toMatchObject({
       type: "released_funds",

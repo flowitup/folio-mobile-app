@@ -1,6 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, ScrollView, Switch, Text, View } from "react-native";
+import {
+  Platform,
+  Pressable,
+  ScrollView,
+  Switch,
+  Text,
+  View,
+} from "react-native";
 
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
@@ -32,7 +39,9 @@ import type {
   SettledVia,
 } from "./invoice-types";
 import { useProjectCan } from "@/features/projects/use-project-can";
+import { useTokens } from "@/theme/tokens";
 
+import { SwitchLook } from "./detail/bank-switch-row";
 import { useInvoices, usePaymentMethods, useWorkers } from "./invoices-api";
 import { partyLabelKeys } from "./party-labels";
 import { workerRoleLabel } from "@/lib/labor/labor-role-label";
@@ -438,40 +447,22 @@ export function InvoiceForm({
         onChange={setType}
       />
       {type === "released_funds" ? (
-        <View className="mb-4 flex-row items-center gap-3">
-          <View className="flex-1">
-            <Text className="text-sm font-medium text-ink">
-              {t("invoices.form.cashAdvance")}
-            </Text>
-            <Text className="mt-0.5 text-xs text-muted-foreground">
-              {t("invoices.form.cashAdvanceHint")}
-            </Text>
-          </View>
-          <Switch
-            testID="invoice-cash-advance"
-            accessibilityLabel={t("invoices.form.cashAdvance")}
-            value={isCashAdvance}
-            onValueChange={setIsCashAdvance}
-          />
-        </View>
+        <FormSwitchRow
+          testID="invoice-cash-advance"
+          label={t("invoices.form.cashAdvance")}
+          hint={t("invoices.form.cashAdvanceHint")}
+          value={isCashAdvance}
+          onValueChange={setIsCashAdvance}
+        />
       ) : null}
       {type === "released_funds" && !isCashAdvance ? (
-        <View className="mb-4 flex-row items-center gap-3">
-          <View className="flex-1">
-            <Text className="text-sm font-medium text-ink">
-              {t("notBankMoney.label")}
-            </Text>
-            <Text className="mt-0.5 text-xs text-muted-foreground">
-              {t("notBankMoney.help")}
-            </Text>
-          </View>
-          <Switch
-            testID="invoice-not-bank-money"
-            accessibilityLabel={t("notBankMoney.label")}
-            value={notBankMoney}
-            onValueChange={setNotBankMoney}
-          />
-        </View>
+        <FormSwitchRow
+          testID="invoice-not-bank-money"
+          label={t("notBankMoney.label")}
+          hint={t("notBankMoney.help")}
+          value={notBankMoney}
+          onValueChange={setNotBankMoney}
+        />
       ) : null}
       <View onLayout={trackY("issueDate")}>
         <DatePicker
@@ -838,5 +829,59 @@ export function InvoiceForm({
         onPress={submit}
       />
     </ScrollView>
+  );
+}
+
+/**
+ * One yes/no row of the form ("Tiền mặt công ty ứng trước", "Không phải tiền NH"). As on the
+ * invoice's detail (`BankSwitchRow`), the whole row is the control, at least 48 pt high, and
+ * the switch only shows the state: a bare switch is 31 pt high (TL should-fix, 14:50Z). The
+ * web build draws the switch, so the row holds no second focusable control.
+ */
+function FormSwitchRow({
+  testID,
+  label,
+  hint,
+  value,
+  onValueChange,
+}: {
+  testID: string;
+  label: string;
+  hint: string;
+  value: boolean;
+  onValueChange: (next: boolean) => void;
+}) {
+  const tokens = useTokens();
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole="switch"
+      accessibilityLabel={label}
+      accessibilityHint={hint}
+      aria-checked={value}
+      onPress={() => onValueChange(!value)}
+      className="mb-4 min-h-[48px] flex-row items-center gap-3 active:opacity-70"
+    >
+      <View className="flex-1">
+        <Text className="text-sm font-medium text-ink">{label}</Text>
+        <Text className="mt-0.5 text-xs text-muted-foreground">{hint}</Text>
+      </View>
+      <View
+        pointerEvents="none"
+        aria-hidden
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+      >
+        {Platform.OS === "web" ? (
+          <SwitchLook testID={`${testID}-switch`} on={value} dimmed={false} />
+        ) : (
+          <Switch
+            testID={`${testID}-switch`}
+            value={value}
+            trackColor={{ true: tokens.accent, false: tokens.lineStrong }}
+          />
+        )}
+      </View>
+    </Pressable>
   );
 }

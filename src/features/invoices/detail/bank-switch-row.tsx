@@ -122,9 +122,10 @@ export function BankSwitchRow({
 /**
  * The web build draws the switch: react-native-web's Switch is an `<input>` that takes the Tab
  * key and has no name, a second control inside the row. The row is the control on every
- * platform; this only shows the state (off track: `lineStrong`, 3:1 against the card).
+ * platform; this only shows the state (off track: `lineStrong`, 3:1 against the card). The
+ * invoice form's two yes/no rows use it too.
  */
-function SwitchLook({
+export function SwitchLook({
   testID,
   on,
   dimmed,
