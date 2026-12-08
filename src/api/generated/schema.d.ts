@@ -3708,7 +3708,9 @@ export interface paths {
     };
     get: {
       parameters: {
-        query?: never;
+        query?: {
+          locale?: "vi" | "fr" | "en";
+        };
         header?: never;
         path?: never;
         cookie?: never;

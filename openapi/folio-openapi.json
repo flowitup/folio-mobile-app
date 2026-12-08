@@ -6732,6 +6732,19 @@
     },
     "/api/v1/notifications": {
       "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "locale",
+            "required": false,
+            "schema": {
+              "default": "vi",
+              "enum": ["vi", "fr", "en"],
+              "title": "Locale",
+              "type": "string"
+            }
+          }
+        ],
         "responses": { "200": { "description": "Success" } },
         "security": [{ "bearerAuth": [] }],
         "tags": ["notifications"]
