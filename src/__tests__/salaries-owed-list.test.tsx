@@ -249,6 +249,16 @@ describe("Lương opens on who is still owed (C4)", () => {
     expect(await screen.findByTestId("owed-total")).toBeTruthy();
   });
 
+  it("treats an answer without the figures as an error, never as 'nobody is owed'", async () => {
+    mockGet.mockImplementation(answer(async () => ok({ as_of: "2026-12-08" })));
+    await renderWithProviders(<ProjectSalariesSection />);
+
+    expect(
+      await screen.findByText(i18n.t("owedWorkers.loadError")),
+    ).toBeTruthy();
+    expect(screen.queryByText(i18n.t("owedWorkers.empty"))).toBeNull();
+  });
+
   it("says nobody is owed, and still offers everyone under 'Đã trả đủ'", async () => {
     mockGet.mockImplementation(
       answer(async () => ok({ ...OWED, total_owed: "0.00", workers: [] })),

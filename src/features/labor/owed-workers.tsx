@@ -145,8 +145,7 @@ export function OwedWorkersList({
       .sort((a, b) => a.name.localeCompare(b.name, "vi"));
   }, [rows, workers]);
 
-  const inactive = (name: string) =>
-    `${name} (${t("labor.workers.inactive", { defaultValue: "inactive" })})`;
+  const inactive = (name: string) => `${name} (${t("labor.workers.inactive")})`;
 
   if (owed.isError && !owed.data)
     return (

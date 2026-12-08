@@ -67,10 +67,16 @@ export function useOwedWorkers(projectId: string, enabled = true) {
           params: { path: { project_id: projectId } },
         }),
       );
+      // A figure is never built from a default: an answer without the list or its total is
+      // an error ("Thử lại"), not "nobody is owed".
+      if (!Array.isArray(body.workers) || typeof body.total_owed !== "string")
+        throw new Error(
+          "labor-owed-workers: answer without workers or total_owed",
+        );
       return {
         as_of: body.as_of ?? "",
-        workers: body.workers ?? [],
-        total_owed: body.total_owed ?? "0.00",
+        workers: body.workers,
+        total_owed: body.total_owed,
       } satisfies OwedWorkersResponse;
     },
   });
