@@ -1197,10 +1197,7 @@
         "refundedTotal": "Total remboursé",
         "refundedByCompany": "Par l'entreprise",
         "refundedByBank": "Par la banque",
-        "toRefund": "À rembourser",
-        "companyShare": "{{percent}}% entreprise",
-        "bothShare": "{{percent}}% les deux",
-        "bankShare": "{{percent}}% banque"
+        "toRefund": "À rembourser"
       },
       "status": {
         "refundable": "Remboursable",

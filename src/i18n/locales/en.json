@@ -1197,10 +1197,7 @@
         "refundedTotal": "Total refunded",
         "refundedByCompany": "By company",
         "refundedByBank": "By bank",
-        "toRefund": "To refund",
-        "companyShare": "{{percent}}% company",
-        "bothShare": "{{percent}}% both",
-        "bankShare": "{{percent}}% bank"
+        "toRefund": "To refund"
       },
       "status": {
         "refundable": "Refundable",

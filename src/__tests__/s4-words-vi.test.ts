@@ -1,10 +1,12 @@
 /**
  * S4-W-1 (Sprint 4 words, owner 2026-12-08 20:26Z): the Vietnamese values each
  * row changes, and the ones it must leave alone. Table: sprint-4/dev/words.md.
- * Keys are never renamed and en/fr are not touched, so this file reads vi only.
+ * Keys are never renamed and en/fr values are not touched, so the rows read vi;
+ * the last block checks that three unused keys left all three languages.
  */
 import { helpCatalogueVi } from "../content/help/vi";
 import en from "../i18n/locales/en.json";
+import fr from "../i18n/locales/fr.json";
 import vi from "../i18n/locales/vi.json";
 
 /** Walk a dot-path into a nested object and return the leaf value. */
@@ -90,5 +92,24 @@ describe('S4-W-1 [D4] the refunds page is "Hoàn tiền", like its menu row', ()
     const help = JSON.stringify(helpCatalogueVi);
     expect(help).toContain("“Hoàn tiền” theo dõi các chi phí công trình đang chờ hoàn");
     expect(help).not.toContain("“Chi phí hoàn lại”");
+  });
+});
+
+describe("S4-W-1 the refunds summary keeps no unused share keys (TL, tl-plan §8)", () => {
+  it("drops companyShare, bothShare and bankShare in the three languages", () => {
+    // The split bar under the summary reads s4h3RefundShare.* (S4-H-3,
+    // "43 %" through the shared format); nothing reads these three any more.
+    for (const locale of [vi, fr, en]) {
+      const summary = at(locale, "billing.refundable.summary") as Record<
+        string,
+        unknown
+      >;
+      expect(Object.keys(summary)).toEqual([
+        "refundedTotal",
+        "refundedByCompany",
+        "refundedByBank",
+        "toRefund",
+      ]);
+    }
   });
 });

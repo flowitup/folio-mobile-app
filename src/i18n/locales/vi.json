@@ -1197,10 +1197,7 @@
         "refundedTotal": "Tổng đã hoàn",
         "refundedByCompany": "Bởi công ty",
         "refundedByBank": "Bởi ngân hàng",
-        "toRefund": "Cần hoàn",
-        "companyShare": "{{percent}}% công ty",
-        "bothShare": "{{percent}}% cả hai",
-        "bankShare": "{{percent}}% ngân hàng"
+        "toRefund": "Cần hoàn"
       },
       "status": {
         "refundable": "Có thể hoàn",
