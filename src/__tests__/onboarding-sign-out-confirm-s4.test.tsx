@@ -153,3 +153,25 @@ it("asks in French on the onboarding hub too", async () => {
   expect(screen.getByText("Se déconnecter ?")).toBeTruthy();
   expect(mockSignOut).not.toHaveBeenCalled();
 });
+
+it("two fast taps on the dialog's 'Đăng xuất' sign out once", async () => {
+  await renderScreen(OnboardingScreen);
+
+  await fireEvent.press(screen.getByTestId("onboarding-sign-out"));
+  const ok = screen.getByTestId("confirm-ok");
+  await fireEvent.press(ok);
+  await fireEvent.press(ok);
+
+  expect(mockSignOut).toHaveBeenCalledTimes(1);
+});
+
+it("on 'Nhập mã tham gia', cancelling keeps the typed code", async () => {
+  await renderScreen(JoinCompanyScreen);
+
+  await fireEvent.changeText(screen.getByTestId("join-code"), "K7Q2-M9XR");
+  await fireEvent.press(screen.getByTestId("join-sign-out"));
+  await fireEvent.press(screen.getByTestId("confirm-cancel"));
+
+  expect(screen.getByTestId("join-code").props.value).toBe("K7Q2-M9XR");
+  expect(mockSignOut).not.toHaveBeenCalled();
+});
