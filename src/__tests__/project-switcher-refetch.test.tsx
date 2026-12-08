@@ -1,4 +1,4 @@
-import { render } from "@testing-library/react-native";
+import { render, within } from "@testing-library/react-native";
 
 import "@/i18n";
 import { ProjectSwitcherSheet } from "@/components/shell/project-switcher-sheet";
@@ -71,14 +71,36 @@ describe("project switcher sheet", () => {
       { id: "c2", legal_name: "Beta Rénovation", role: "admin" },
     ];
     mockProjects = [
-      { id: "p1", name: "Chantier A", company_id: "c1", budget: 100, spent: 10, user_count: 1 },
-      { id: "p2", name: "Chantier B", company_id: "c2", budget: 100, spent: 10, user_count: 1 },
+      {
+        id: "p1",
+        name: "Chantier A",
+        company_id: "c1",
+        budget: 100,
+        spent: 10,
+        user_count: 1,
+      },
+      {
+        id: "p2",
+        name: "Chantier B",
+        company_id: "c2",
+        budget: 100,
+        spent: 10,
+        user_count: 1,
+      },
     ];
     const view = await render(<ProjectSwitcherSheet />);
 
     expect(view.getByText("Chantier A")).toBeTruthy();
     expect(view.queryByTestId("switcher-company-p1")).toBeNull();
-    expect(view.queryByText("Alpha BTP")).toBeNull();
-    expect(view.queryByText("Beta Rénovation")).toBeNull();
+    // L33 (design-spec §3.4): with sites in two companies, each name is said once, as the
+    // heading of its group, and never inside a project's row.
+    expect(view.getAllByText("Alpha BTP")).toHaveLength(1);
+    expect(view.getAllByText("Beta Rénovation")).toHaveLength(1);
+    expect(view.getByTestId("switcher-company-c1")).toHaveTextContent(
+      "Alpha BTP",
+    );
+    expect(
+      within(view.getByTestId("switcher-project-p1")).queryByText("Alpha BTP"),
+    ).toBeNull();
   });
 });

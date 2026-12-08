@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useAuth } from "@/auth/auth-context";
 import { userDisplayName } from "@/lib/auth/user-display-name";
+import { projectInitial } from "@/components/shell/project-switcher-sheet";
 import { useShell } from "@/components/shell/shell-context";
 import { Avatar } from "@/components/ui/avatar";
 import { Icon } from "@/components/ui/icon";
@@ -55,6 +56,9 @@ export function ProjectTopBar({ tone = "paper" }: Props) {
   const pendingCount = bellCount(notifications.data);
   const ink = tone === "ink";
   useInkStatusBar(ink);
+  // J2-018: the site's tile shows a letter, as in the switcher, not a house number.
+  const tileName = project ? projectDisplayName(project) : "F";
+  const tileInitial = projectInitial(tileName);
 
   return (
     <View
@@ -71,18 +75,15 @@ export function ProjectTopBar({ tone = "paper" }: Props) {
       >
         {ink ? (
           <Avatar
-            name={project ? projectDisplayName(project) : "F"}
+            name={tileName}
+            initial={tileInitial}
             size={30}
             square
             color={INK_BLOCK.text}
             textColor={INK_BLOCK.bg}
           />
         ) : (
-          <Avatar
-            name={project ? projectDisplayName(project) : "F"}
-            size={28}
-            square
-          />
+          <Avatar name={tileName} initial={tileInitial} size={28} square />
         )}
         <View className="min-w-0 flex-1">
           <Text
@@ -99,7 +100,7 @@ export function ProjectTopBar({ tone = "paper" }: Props) {
           </Text>
           <View className="flex-row items-center gap-1">
             <Text
-              className={`shrink font-sans text-[11px] ${ink ? "text-ink-block-muted" : "text-muted"}`}
+              className={`shrink font-sans text-[12px] ${ink ? "text-ink-block-muted" : "text-muted"}`}
               numberOfLines={1}
             >
               {t("shell.switchProject")}

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, Text, View } from "react-native";
 
@@ -7,6 +7,7 @@ import { can, isCompanyAdminAnywhere } from "@/auth/permissions";
 import { useShell } from "@/components/shell/shell-context";
 import { ShellSheet, ShellSheetScroll } from "@/components/shell/shell-sheet";
 import { Avatar } from "@/components/ui/avatar";
+import { SearchInput } from "@/components/ui/input";
 import { Eyebrow } from "@/components/ui/typography";
 import { useMyCompanies } from "@/features/companies/companies-api";
 import { ProjectFormSheet } from "@/features/projects/project-form-sheet";
@@ -17,8 +18,56 @@ import { useSelectedProject } from "@/features/projects/selected-project";
 import { formatMoney } from "@/lib/format/money";
 import {
   projectDisplayName,
+  projectMatchesSearch,
   projectSecondaryLabel,
 } from "@/lib/projects/project-display-name";
+
+/**
+ * J2-018: the letter on a site's tile. A site named after its address ("4 allée des Tilleuls")
+ * drew its house number; the tile now takes the first letter of the name.
+ */
+export function projectInitial(name: string): string {
+  const letter = Array.from(name).find((character) => /\p{L}/u.test(character));
+  return letter ? letter.toLocaleUpperCase() : "?";
+}
+
+export type SwitcherSection = {
+  key: string;
+  /** Company name above the group; null in a flat list. */
+  title: string | null;
+  projects: Project[];
+};
+
+/**
+ * L33 / J3-007 (design-spec §3.4, L2-M5): the switcher groups sites under their company only
+ * for a user with sites in two or more companies; everyone else keeps today's flat list. Groups
+ * follow the user's companies (primary first, then oldest), each name shown once; a site keeps
+ * its place inside its group.
+ */
+export function switcherSections(
+  all: readonly Project[],
+  visible: readonly Project[],
+  companies: readonly { id: string; legal_name?: string | null }[],
+): SwitcherSection[] {
+  const companyIds = new Set(all.map((project) => project.company_id ?? ""));
+  if (companyIds.size < 2)
+    return visible.length > 0
+      ? [{ key: "all", title: null, projects: [...visible] }]
+      : [];
+  const order = [
+    ...companies.map((company) => company.id),
+    ...[...companyIds].filter(
+      (id) => !companies.some((company) => company.id === id),
+    ),
+  ];
+  return order
+    .map((id) => ({
+      key: id || "none",
+      title: companies.find((company) => company.id === id)?.legal_name ?? "—",
+      projects: visible.filter((project) => (project.company_id ?? "") === id),
+    }))
+    .filter((section) => section.projects.length > 0);
+}
 
 /**
  * Second line of a switcher row: members · budget state (README "Đổi công trình"); the
@@ -121,8 +170,12 @@ export function ProjectSwitcherSheet() {
   // The list is cached for the whole session: a project the user was assigned to since the
   // last fetch would stay missing until the app came back to the foreground.
   const open = sheet === "switcher";
+  const [query, setQuery] = useState("");
   useEffect(() => {
     if (open) refetch();
+    // A search typed last time does not hide sites the next time the sheet opens.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reset on open, by design
+    if (open) setQuery("");
     // eslint-disable-next-line react-hooks/exhaustive-deps -- refetch is rebuilt every render
   }, [open]);
   const createProject = useCreateProject();
@@ -148,6 +201,17 @@ export function ProjectSwitcherSheet() {
     adminCompanies.find((c) => c.is_primary)?.id ??
     adminCompanies[0]?.id ??
     null;
+  // Search folds accents and case ("vitry" finds "Vitry", "nha" finds "Nhà"), on the name and
+  // the address. Shown from two sites on.
+  const showSearch = projects.length > 1;
+  const visible = projects.filter((project) =>
+    projectMatchesSearch(project, query),
+  );
+  const sections = switcherSections(
+    projects,
+    visible,
+    companies.data ?? user?.companies ?? [],
+  );
 
   return (
     <>
@@ -155,80 +219,128 @@ export function ProjectSwitcherSheet() {
         <Eyebrow className="mb-2">
           {t("shell.projectsCount", { count: projects.length })}
         </Eyebrow>
+        {showSearch ? (
+          <SearchInput
+            testID="switcher-search"
+            value={query}
+            onChangeText={setQuery}
+            placeholder={t("project.searchPlaceholder")}
+            accessibilityLabel={t("project.searchPlaceholder")}
+            autoCorrect={false}
+            autoCapitalize="none"
+            returnKeyType="search"
+            clearButtonMode="while-editing"
+            className="mb-2"
+          />
+        ) : null}
         {/* The list takes the room the panel has (11 sites do not fit) and scrolls; "+ new"
             stays pinned under it behind a rule, never over a half-cut row. */}
         <View className="shrink overflow-hidden rounded-xl border border-line bg-card">
           <ShellSheetScroll testID="switcher-sheet-scroll">
-            {projects.map((project, index) => {
-              const row = projectRowMeta(
-                project,
-                t,
-                projectCan(project, "project:view_budget", user?.permissions) ||
-                  projectCan(
+            {sections.length === 0 && query.trim() ? (
+              <Text
+                testID="switcher-no-match"
+                className="px-3.5 py-4 font-sans text-[14px] text-muted"
+              >
+                {t("shellSheets.noProjectMatch", { q: query.trim() })}
+              </Text>
+            ) : null}
+            {sections.map((section) => (
+              <View key={section.key}>
+                {section.title ? (
+                  <Text
+                    testID={`switcher-company-${section.key}`}
+                    accessibilityRole="header"
+                    className="border-b border-line bg-paper-2 px-3.5 pb-1.5 pt-2.5 font-sans-medium text-[13px] text-muted"
+                  >
+                    {section.title}
+                  </Text>
+                ) : null}
+                {section.projects.map((project, index) => {
+                  const row = projectRowMeta(
                     project,
-                    "project:manage_invoices",
-                    user?.permissions,
-                  ),
-              );
-              const current = project.id === projectId;
-              // The footer's rule (or the card's border) closes the list.
-              const last = index === projects.length - 1;
-              return (
-                <Pressable
-                  key={project.id}
-                  testID={`switcher-project-${project.id}`}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: current }}
-                  onPress={() => {
-                    select(project.id);
-                    closeSheet();
-                  }}
-                  className={`flex-row items-center gap-3 px-3.5 py-3 active:opacity-70 ${last ? "" : "border-b border-line"} ${current ? "bg-paper-2" : ""}`}
-                >
-                  <Avatar name={projectDisplayName(project)} size={34} square />
-                  <View className="min-w-0 flex-1">
-                    <View className="flex-row items-center justify-between">
-                      <Text
-                        className="min-w-0 flex-1 font-sans-medium text-[14px] text-ink"
-                        numberOfLines={1}
-                      >
-                        {projectDisplayName(project)}
-                      </Text>
-                      {row.remain ? (
-                        <Text
-                          className={`ml-2 font-mono text-[14px] ${REMAIN_CLASS[row.tone]}`}
-                        >
-                          {row.remain}
-                        </Text>
-                      ) : null}
-                    </View>
-                    {projectSecondaryLabel(project) ? (
-                      <Text
-                        testID={`switcher-project-address-${project.id}`}
-                        className="font-sans text-[12px] text-muted"
-                        numberOfLines={1}
-                      >
-                        {projectSecondaryLabel(project)}
-                      </Text>
-                    ) : null}
-                    {row.pct !== null ? (
-                      <View className="mt-[5px] h-[3px] overflow-hidden rounded-sm bg-paper-2">
-                        <View
-                          className={`h-[3px] ${row.tone === "negative" ? "bg-negative" : "bg-ink"}`}
-                          style={{ width: `${row.pct}%` }}
-                        />
-                      </View>
-                    ) : null}
-                    <Text
-                      className="mt-1 font-sans text-[11px] text-muted"
-                      numberOfLines={1}
+                    t,
+                    projectCan(
+                      project,
+                      "project:view_budget",
+                      user?.permissions,
+                    ) ||
+                      projectCan(
+                        project,
+                        "project:manage_invoices",
+                        user?.permissions,
+                      ),
+                  );
+                  const current = project.id === projectId;
+                  // The footer's rule (or the card's border), or the next company's heading,
+                  // closes a group.
+                  const last = index === section.projects.length - 1;
+                  const name = projectDisplayName(project);
+                  return (
+                    <Pressable
+                      key={project.id}
+                      testID={`switcher-project-${project.id}`}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: current }}
+                      onPress={() => {
+                        select(project.id);
+                        closeSheet();
+                      }}
+                      className={`min-h-[56px] flex-row items-center gap-3 px-3.5 py-3 active:opacity-70 ${last ? "" : "border-b border-line"} ${current ? "bg-paper-2" : ""}`}
                     >
-                      {row.meta}
-                    </Text>
-                  </View>
-                </Pressable>
-              );
-            })}
+                      <Avatar
+                        name={name}
+                        initial={projectInitial(name)}
+                        size={34}
+                        square
+                      />
+                      <View className="min-w-0 flex-1">
+                        <View className="flex-row items-start justify-between">
+                          {/* J2-018: a long site name wraps once instead of being cut. */}
+                          <Text
+                            className="min-w-0 flex-1 font-sans-medium text-[15px] leading-[20px] text-ink"
+                            numberOfLines={2}
+                          >
+                            {name}
+                          </Text>
+                          {row.remain ? (
+                            <Text
+                              className={`ml-2 font-sans-semibold text-[14px] leading-[20px] ${REMAIN_CLASS[row.tone]}`}
+                              style={{ fontVariant: ["tabular-nums"] }}
+                            >
+                              {row.remain}
+                            </Text>
+                          ) : null}
+                        </View>
+                        {projectSecondaryLabel(project) ? (
+                          <Text
+                            testID={`switcher-project-address-${project.id}`}
+                            className="font-sans text-[13px] leading-[18px] text-muted"
+                            numberOfLines={1}
+                          >
+                            {projectSecondaryLabel(project)}
+                          </Text>
+                        ) : null}
+                        {row.pct !== null ? (
+                          <View className="mt-[5px] h-[3px] overflow-hidden rounded-sm bg-paper-2">
+                            <View
+                              className={`h-[3px] ${row.tone === "negative" ? "bg-negative" : "bg-ink"}`}
+                              style={{ width: `${row.pct}%` }}
+                            />
+                          </View>
+                        ) : null}
+                        <Text
+                          className="mt-1 font-sans text-[12px] leading-[16px] text-muted"
+                          numberOfLines={1}
+                        >
+                          {row.meta}
+                        </Text>
+                      </View>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ))}
           </ShellSheetScroll>
           {canCreate ? (
             <Pressable

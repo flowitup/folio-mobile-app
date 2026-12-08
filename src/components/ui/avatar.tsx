@@ -12,6 +12,8 @@ type Props = {
   textColor?: string;
   /** Square tile with the Fraunces initial (project switcher) instead of a round Inter avatar. */
   square?: boolean;
+  /** The letter to draw instead of the name's first character (a site's, J2-018). */
+  initial?: string;
   testID?: string;
 };
 
@@ -22,6 +24,7 @@ export function Avatar({
   color,
   textColor: textColorProp,
   square = false,
+  initial,
   testID,
 }: Props) {
   const tokens = useTokens();
@@ -49,7 +52,7 @@ export function Avatar({
           fontSize: square ? Math.round(size * 0.52) : Math.round(size * 0.38),
         }}
       >
-        {initialOf(name)}
+        {initial ?? initialOf(name)}
       </Text>
     </View>
   );
