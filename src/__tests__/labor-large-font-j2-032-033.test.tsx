@@ -1,9 +1,4 @@
-import {
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from "@testing-library/react-native";
+import { fireEvent, render, screen } from "@testing-library/react-native";
 import { ScrollView, StyleSheet } from "react-native";
 
 import { Segmented } from "@/components/ui/chip";
@@ -113,7 +108,7 @@ describe("Segmented at large font sizes (J2-032)", () => {
     expect(onChange).toHaveBeenCalledWith("payments");
   });
 
-  it("brings the selected segment into view when it sits past the track's edge", async () => {
+  it("wraps the segments onto a second line inside the track once their whole widths do not fit (wave 9)", async () => {
     const scrollTo = jest.fn();
     const spy = jest
       .spyOn(
@@ -130,17 +125,34 @@ describe("Segmented at large font sizes (J2-032)", () => {
           options={[...TABS]}
         />,
       );
+      // 360 dp at 150 %: 86 + 107 + 100 + 104 + 4 × 8 + 6 = 435 > 328. Android round 4 saw
+      // "Thanh toán" cut at the edge (411 dp) or hidden past it (360 dp) while the row scrolled.
       await measure(328, [86, 107, 100, 104]);
-      const at = [3, 97, 212, 320];
+      const content = flat({
+        props: {
+          style:
+            screen.getByTestId("labor-tab-scroll").props.contentContainerStyle,
+        },
+      });
+      expect(content).toMatchObject({ flexWrap: "wrap", width: 328 });
+      for (const tab of TABS) {
+        expect(screen.getByText(tab.label).props.numberOfLines).toBe(1);
+        expect(
+          flat(screen.getByTestId(`labor-tab-${tab.value}`)),
+        ).toMatchObject({ minWidth: 0, flexGrow: 1 });
+      }
+      // Wrapped, every segment is in the track: selecting the last one scrolls nothing.
+      const at = [
+        { x: 3, y: 3 },
+        { x: 97, y: 3 },
+        { x: 212, y: 3 },
+        { x: 3, y: 51 },
+      ];
       for (const [index, tab] of TABS.entries())
         await fireEvent(
           screen.getByTestId(`labor-tab-${tab.value}`),
           "layout",
-          {
-            nativeEvent: {
-              layout: { x: at[index], width: 112, height: 48, y: 3 },
-            },
-          },
+          { nativeEvent: { layout: { ...at[index], width: 112, height: 48 } } },
         );
       scrollTo.mockClear();
       await rerender(
@@ -151,12 +163,24 @@ describe("Segmented at large font sizes (J2-032)", () => {
           options={[...TABS]}
         />,
       );
-      await waitFor(() => expect(scrollTo).toHaveBeenCalled());
-      // The last segment ends at 320 + 112 + 3 = 435: scrolled by 435 − 328 = 107.
-      expect(scrollTo).toHaveBeenLastCalledWith({ x: 107, animated: true });
+      expect(scrollTo).not.toHaveBeenCalled();
     } finally {
       spy.mockRestore();
     }
+  });
+
+  it("stays on one line, nothing wrapped, while the whole widths fit the track (360 dp, font 100 %)", async () => {
+    await renderTabs();
+    // 360 dp at 100 %: 57 + 71 + 67 + 70 + 4 × 8 + 6 = 303 ≤ 328.
+    await measure(328, [57, 71, 67, 70]);
+    const content = flat({
+      props: {
+        style:
+          screen.getByTestId("labor-tab-scroll").props.contentContainerStyle,
+      },
+    });
+    expect(content.flexWrap).toBeUndefined();
+    expect(content.width).toBeUndefined();
   });
 });
 

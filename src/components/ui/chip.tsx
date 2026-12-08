@@ -81,9 +81,10 @@ const SEGMENT_PAD_X = 4;
  * Android and the web build), as a minimum and never a fixed height.
  * J2-032 / J2-033: a label is never cut and never broken inside a word: it stays on one line.
  * The segments share the track equally while every label fits its share (as drawn); otherwise
- * each keeps its label's width and the rest of the track is shared out, and when even that does
- * not fit (font 150 %, a long French word) the row scrolls sideways, the selected segment
- * brought into view.
+ * each keeps its label's width and the rest of the track is shared out. Wave 9: when even that
+ * does not fit (font 150 %, Larger Text, a long French word), the segments wrap onto a second
+ * line inside the track instead of scrolling sideways, so no tab is cut at the edge or hidden
+ * past it (Android round 4: "Thanh toán" cut at 411 dp, only three tabs at 360 dp).
  */
 export function Segmented<T extends string>({
   options,
@@ -114,17 +115,26 @@ export function Segmented<T extends string>({
   const equal = options.every(
     (option) => (labelWidths[option.value] ?? 0) + 2 * SEGMENT_PAD_X <= share,
   );
+  // Wave 9: every label measured, and their whole widths side by side are wider than the track.
+  const wrap =
+    trackWidth > 0 &&
+    options.every((option) => labelWidths[option.value] !== undefined) &&
+    options.reduce(
+      (sum, option) =>
+        sum + (labelWidths[option.value] ?? 0) + 2 * SEGMENT_PAD_X,
+      2 * TRACK_PAD,
+    ) > trackWidth;
 
   const reveal = useCallback(() => {
     const item = layouts.current.get(value);
-    if (!item || trackWidth <= 0) return;
+    if (!item || trackWidth <= 0 || wrap) return;
     const left = item.x - TRACK_PAD;
     const right = item.x + item.width + TRACK_PAD;
     if (left < offset.current)
       scroll.current?.scrollTo({ x: Math.max(0, left), animated: true });
     else if (right > offset.current + trackWidth)
       scroll.current?.scrollTo({ x: right - trackWidth, animated: true });
-  }, [value, trackWidth]);
+  }, [value, trackWidth, wrap]);
   useEffect(() => reveal(), [reveal]);
 
   return (
@@ -146,7 +156,16 @@ export function Segmented<T extends string>({
         onScroll={(event) => {
           offset.current = event.nativeEvent.contentOffset.x;
         }}
-        contentContainerStyle={{ flexGrow: 1, padding: TRACK_PAD }}
+        contentContainerStyle={
+          wrap
+            ? {
+                flexGrow: 1,
+                padding: TRACK_PAD,
+                flexWrap: "wrap",
+                width: trackWidth,
+              }
+            : { flexGrow: 1, padding: TRACK_PAD }
+        }
       >
         {options.map((option) => {
           const active = option.value === value;
