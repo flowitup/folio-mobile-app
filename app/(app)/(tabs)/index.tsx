@@ -30,8 +30,9 @@ import { useSelectedProject } from "@/features/projects/selected-project";
 import { useProjectCan } from "@/features/projects/use-project-can";
 import { useTasks } from "@/features/tasks/tasks-api";
 import {
+  bankCreditDrawnTotal,
   computeBankReleaseMetrics,
-  computeClientPaid,
+  computeClientPayments,
 } from "@/lib/dashboard/bank-release-metrics";
 import { countWorkersOnSite } from "@/lib/dashboard/weather";
 import { groupAgendaTasks } from "@/lib/dashboard/overview-agenda";
@@ -100,12 +101,12 @@ function OverviewTabContent() {
     () => countWorkersOnSite(todayEntries.data, todayIso),
     [todayEntries.data, todayIso],
   );
-  const rows = useMemo(() => invoices.data?.invoices ?? [], [invoices.data]);
-  const fundsReleased = invoices.data?.funds_released_total ?? 0;
+  const list = invoices.data;
+  const rows = useMemo(() => list?.invoices ?? [], [list]);
+  const fundsReleased = list?.funds_released_total ?? 0;
   const budgetValue = project?.budget == null ? null : Number(project.budget);
   const metrics = useMemo(() => {
     const spentTotal = computeSpentTotal(rows);
-    const clientPaid = computeClientPaid(rows);
     const series = buildMonthlySpendSeries(rows, 6, referenceDate);
     return {
       spentTotal,
@@ -122,14 +123,15 @@ function OverviewTabContent() {
       laborUnassigned: rows
         .filter((row) => row.type === "labor" && !row.worker_id)
         .reduce((sum, row) => sum + row.total_amount, 0),
-      // A client's payment on a facture is booked as a release and counts against the bank
-      // credit like every other release (owner's call, 2026-11-24; same as web and the API).
-      // The hero still says it apart on its own "client paid" line.
-      clientPaid,
-      bank: computeBankReleaseMetrics(budgetValue, fundsReleased),
+      // Every client payment on a facture, ticked or not: the hero's "Khách đã trả" line.
+      clientPayments: computeClientPayments(list, rows),
+      // "Chưa giải ngân", rule A (owner, 2026-12-08, po.md §14): the bank credit minus what the
+      // server counts as drawn (manual releases, bank refunds, client payments ticked "Ngân hàng
+      // đã hoàn cho khách"). Read from the API like the web, never summed here.
+      bank: computeBankReleaseMetrics(budgetValue, bankCreditDrawnTotal(list)),
       buckets: buildTypeMonthlyBuckets(rows, 6, referenceDate),
     };
-  }, [rows, budgetValue, fundsReleased, referenceDate]);
+  }, [list, rows, budgetValue, fundsReleased, referenceDate]);
   const agenda = useMemo(
     () => groupAgendaTasks(tasks.data ?? [], referenceDate),
     [tasks.data, referenceDate],
@@ -196,7 +198,9 @@ function OverviewTabContent() {
             ? metrics.bank.remaining
             : null
         }
-        clientPaid={canViewBudget ? metrics.clientPaid : 0}
+        clientPaid={canViewBudget ? metrics.clientPayments.total : 0}
+        // "Khách đã trả" opens the Chi phí list on the releases, where the client payments are.
+        onOpenClientPayments={() => openExpenses({ type: "released_funds" })}
         onAddInvoice={() => router.push(`/projects/${projectId}/invoices/new`)}
         onAddRelease={() =>
           router.push({

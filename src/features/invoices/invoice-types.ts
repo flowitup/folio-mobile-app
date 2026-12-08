@@ -139,7 +139,34 @@ export interface Invoice {
    * under "others" (see ledgerTypeOf). Absent on older backends.
    */
   is_cash_advance?: boolean;
+  /**
+   * Bank credit, rule A (po.md §14, S3-BE-6 contract): what this release is for the bank
+   * figure. Set on released_funds rows that are not cash advances; null on every other row.
+   * Absent on backends older than S3-BE-6.
+   */
+  bank_credit_kind?: BankCreditKind | null;
+  /**
+   * True when the row counts against the bank credit (the server applies rule A: manual and
+   * bank-refund releases, and client payments with the tick). Absent on older backends.
+   */
+  bank_credit_drawn?: boolean;
+  /**
+   * When "Ngân hàng đã hoàn cho khách" was ticked (ISO 8601, UTC). Null = not ticked. Only
+   * ever set on client payments. Present (null or not) on every row from S3-BE-6 on.
+   */
+  bank_refunded_client_at?: string | null;
+  /** Who ticked it; can become null when that user is deleted while the tick stays. */
+  bank_refunded_client_by?: string | null;
+  /** That user's display name for the caption; null leaves the caption without a name. */
+  bank_refunded_client_by_name?: string | null;
 }
+
+/**
+ * Kind of a release for the bank credit (S3-BE-6): "manual" is a "Giải ngân" typed by a user
+ * (or an automatic row whose source is gone), "bank_refund" the automatic row of an expense the
+ * bank refunded, "client_payment" the automatic row of a paid facture.
+ */
+export type BankCreditKind = "manual" | "bank_refund" | "client_payment";
 
 export interface CreateInvoicePayload {
   type: InvoiceType;

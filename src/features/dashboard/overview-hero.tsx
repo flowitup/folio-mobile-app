@@ -13,10 +13,15 @@ type Props = {
   spentTotal: number;
   spentByCredits: number;
   spentPersonal: number;
-  /** Bank credit not yet released (credit − draws); null when the project has no bank credit. */
+  /**
+   * "Chưa giải ngân": the bank credit not yet released, credit − what the server counts as drawn
+   * (rule A, po.md §14). Null when the project has no bank credit. Below 0 reads "Vượt quá".
+   */
   bankRemaining: number | null;
-  /** Paid by the client on factures (releases generated from them); 0 hides the line. */
+  /** Paid by the client on factures (every client payment, ticked or not); 0 hides the line. */
   clientPaid?: number;
+  /** Opens the Chi phí list on the client payments; absent leaves the line as plain text. */
+  onOpenClientPayments?: () => void;
   /**
    * Whether the caller holds `project:view_budget`. False swaps the headline
    * from "remaining to spend" (budget − spent) to plain total spent and drops
@@ -56,6 +61,7 @@ export function OverviewHero({
   spentPersonal,
   bankRemaining,
   clientPaid = 0,
+  onOpenClientPayments,
   onAddInvoice,
   onAddRelease,
   onPayLabor,
@@ -115,22 +121,21 @@ export function OverviewHero({
                 className="mt-0.5 font-sans text-[12.5px] leading-[17px] text-ink-block-muted"
                 testID="overview-figure-bank"
               >
-                {t("dashboard.overview.bankRemaining")}{" "}
+                {/* Drawn above the credit: "Vượt quá" and the amount over, as the web's card. */}
+                {bankRemaining < 0
+                  ? t("dashboard.bankRelease.overDrawn")
+                  : t("dashboard.overview.bankRemaining")}{" "}
                 <Text className="font-mono text-on-ink-block">
-                  {formatMoney(bankRemaining)}
+                  {formatMoney(Math.abs(bankRemaining))}
                 </Text>
               </Text>
             ) : null}
             {clientPaid > 0 ? (
-              <Text
-                className="mt-0.5 font-sans text-[12.5px] leading-[17px] text-ink-block-muted"
-                testID="overview-figure-client-paid"
-              >
-                {t("dashboard.overview.clientPaid")}{" "}
-                <Text className="font-mono text-on-ink-block">
-                  {formatMoney(clientPaid)}
-                </Text>
-              </Text>
+              <ClientPaidLine
+                label={t("dashboard.overview.clientPaid")}
+                amount={formatMoney(clientPaid)}
+                onPress={onOpenClientPayments}
+              />
             ) : null}
           </View>
           {canViewBudget ? (
@@ -208,5 +213,42 @@ export function OverviewHero({
         ) : null}
       </View>
     </View>
+  );
+}
+
+/**
+ * "Khách đã trả {amount}" (po.md §14.4, phone): opens the Chi phí list on the client payments.
+ * The line keeps its text height; the hit slop gives it a 44 pt touch area.
+ */
+function ClientPaidLine({
+  label,
+  amount,
+  onPress,
+}: {
+  label: string;
+  amount: string;
+  onPress?: () => void;
+}) {
+  const text = (
+    <Text
+      className="font-sans text-[12.5px] leading-[17px] text-ink-block-muted"
+      testID="overview-figure-client-paid"
+    >
+      {label} <Text className="font-mono text-on-ink-block">{amount}</Text>
+      {onPress ? " ›" : null}
+    </Text>
+  );
+  if (!onPress) return <View className="mt-0.5">{text}</View>;
+  return (
+    <Pressable
+      testID="overview-client-paid-link"
+      accessibilityRole="link"
+      accessibilityLabel={`${label}, ${amount}`}
+      hitSlop={{ top: 14, bottom: 14 }}
+      onPress={onPress}
+      className="mt-0.5 self-start active:opacity-70"
+    >
+      {text}
+    </Pressable>
   );
 }

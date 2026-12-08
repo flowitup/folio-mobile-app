@@ -325,7 +325,16 @@ describe("overview tab · admin", () => {
     });
   });
 
-  it("counts a client's facture payment against the bank credit and still says it apart", async () => {
+  /**
+   * The invoice list as the server answers it, changed by `patch` (S3-BE-6 contract: the
+   * bank_credit_* meta beside funds_released_total). The fixtures' release of 20 000 is manual.
+   */
+  function withInvoiceList(
+    patch: (data: {
+      invoices: Invoice[];
+      funds_released_total: number;
+    }) => object,
+  ) {
     const answer = answerGet(() => mockPersona);
     mockGet.mockImplementation(async (path: string, options?: unknown) => {
       const result = await answer(path, options as never);
@@ -334,38 +343,125 @@ describe("overview tab · admin", () => {
         invoices: Invoice[];
         funds_released_total: number;
       };
-      return {
-        ...result,
-        data: {
-          ...data,
-          invoices: [
-            ...data.invoices,
-            {
-              ...INVOICE_MATERIALS,
-              id: "rel-client",
-              type: "released_funds",
-              total_amount: 8169,
-              source_billing_document_id: "bd-1",
-              is_auto_generated: true,
-            },
-          ],
-          funds_released_total: data.funds_released_total + 8169,
-        },
-      };
+      return { ...result, data: { ...data, ...patch(data) } };
     });
+  }
+  const clientPayment = (ticked: boolean): Invoice => ({
+    ...INVOICE_MATERIALS,
+    id: "rel-client",
+    type: "released_funds",
+    total_amount: 8169,
+    source_billing_document_id: "bd-1",
+    is_auto_generated: true,
+    paid_by_personal: false,
+    bank_credit_kind: "client_payment",
+    bank_credit_drawn: ticked,
+    bank_refunded_client_at: ticked ? "2026-12-08T12:30:05+00:00" : null,
+    bank_refunded_client_by: ticked ? "u-admin" : null,
+    bank_refunded_client_by_name: ticked ? "Admin" : null,
+  });
+  /** Rule A meta for the fixtures plus one client payment of 8 169 (po.md §14). */
+  const ruleA = (ticked: boolean) =>
+    withInvoiceList((data) => ({
+      invoices: [...data.invoices, clientPayment(ticked)],
+      funds_released_total: data.funds_released_total + 8169,
+      bank_credit_drawn_total: 20000 + (ticked ? 8169 : 0),
+      bank_credit_drawn_count: ticked ? 2 : 1,
+      bank_credit_manual_total: 20000,
+      bank_credit_manual_count: 1,
+      bank_credit_bank_refund_total: 0,
+      bank_credit_bank_refund_count: 0,
+      bank_credit_client_payments_total: 8169,
+      bank_credit_client_payments_count: 1,
+      bank_credit_client_payments_refunded_total: ticked ? 8169 : 0,
+      bank_credit_client_payments_refunded_count: ticked ? 1 : 0,
+    }));
+
+  it("rule A: an unticked client payment leaves the bank figure alone and is still said apart", async () => {
+    ruleA(false);
     await renderWithProviders(<OverviewTab />);
     await screen.findByTestId("overview-headline");
 
-    // Owner's call (2026-11-24), as on web and in the API: credit − ALL released funds,
-    // so 60 000 − (20 000 + the client's 8 169).
+    // Owner, 2026-12-08 (po.md §14): credit − bank_credit_drawn_total, 60 000 − 20 000. The
+    // client's 8 169 is not drawn until "Ngân hàng đã hoàn cho khách" is ticked.
+    await waitFor(() =>
+      expect(screen.getByTestId("overview-figure-bank")).toHaveTextContent(
+        containing(formatMoney(40000)),
+      ),
+    );
+    expect(screen.getByTestId("overview-figure-bank")).toHaveTextContent(
+      containing(i18n.t("dashboard.overview.bankRemaining")),
+    );
+    expect(screen.getByTestId("overview-figure-client-paid")).toHaveTextContent(
+      containing(formatMoney(8169)),
+    );
+  });
+
+  it("rule A: a ticked client payment is drawn, to the cent", async () => {
+    ruleA(true);
+    await renderWithProviders(<OverviewTab />);
+    await screen.findByTestId("overview-headline");
+
     await waitFor(() =>
       expect(screen.getByTestId("overview-figure-bank")).toHaveTextContent(
         containing(formatMoney(31831)),
       ),
     );
+    // "Khách đã trả" keeps every client payment, ticked or not.
     expect(screen.getByTestId("overview-figure-client-paid")).toHaveTextContent(
       containing(formatMoney(8169)),
     );
+  });
+
+  it("keeps an older backend's own rule when it sends no bank_credit fields", async () => {
+    withInvoiceList((data) => ({
+      invoices: [
+        ...data.invoices,
+        {
+          ...INVOICE_MATERIALS,
+          id: "rel-client",
+          type: "released_funds",
+          total_amount: 8169,
+          source_billing_document_id: "bd-1",
+          is_auto_generated: true,
+        },
+      ],
+      funds_released_total: data.funds_released_total + 8169,
+    }));
+    await renderWithProviders(<OverviewTab />);
+    await screen.findByTestId("overview-headline");
+
+    await waitFor(() =>
+      expect(screen.getByTestId("overview-figure-bank")).toHaveTextContent(
+        containing(formatMoney(31831)),
+      ),
+    );
+  });
+
+  it('reads "Vượt quá" with the amount over when the draws pass the credit (G8)', async () => {
+    withInvoiceList(() => ({ bank_credit_drawn_total: 62000 }));
+    await renderWithProviders(<OverviewTab />);
+    await screen.findByTestId("overview-headline");
+
+    await waitFor(() =>
+      expect(screen.getByTestId("overview-figure-bank")).toHaveTextContent(
+        containing(
+          `${i18n.t("dashboard.bankRelease.overDrawn")} ${formatMoney(2000)}`,
+        ),
+      ),
+    );
+  });
+
+  it('opens the Chi phí list on the releases from "Khách đã trả"', async () => {
+    ruleA(false);
+    await renderWithProviders(<OverviewTab />);
+    await screen.findByTestId("overview-client-paid-link");
+
+    await fireEvent.press(screen.getByTestId("overview-client-paid-link"));
+    expect(mockRouter.navigate).toHaveBeenCalledWith({
+      pathname: "/(app)/(tabs)/expenses",
+      params: expect.objectContaining({ type: "released_funds" }),
+    });
   });
 
   it("opens the refund list of the project's company for pending refunds", async () => {

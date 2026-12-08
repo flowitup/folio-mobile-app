@@ -38,6 +38,27 @@ export type InvoiceListResponse = {
    * it to its spend, as on the web. Absent on older backends.
    */
   company_cash_advanced_total?: number;
+} & BankCreditMeta;
+
+/**
+ * Bank credit, rule A (po.md §14): the list meta of the S3-BE-6 contract, beside
+ * funds_released_total. All 0 for a caller without `project:view_budget`; absent on older
+ * backends. "Chưa giải ngân" = budget − bank_credit_drawn_total: the server applies the rule,
+ * the phone never rebuilds it from rows.
+ */
+export type BankCreditMeta = {
+  bank_credit_drawn_total?: number;
+  bank_credit_drawn_count?: number;
+  bank_credit_manual_total?: number;
+  bank_credit_manual_count?: number;
+  bank_credit_bank_refund_total?: number;
+  bank_credit_bank_refund_count?: number;
+  /** Every client payment, ticked or not ("Khách đã trả"). */
+  bank_credit_client_payments_total?: number;
+  bank_credit_client_payments_count?: number;
+  /** The ticked ones ("ngân hàng đã hoàn cho khách"). */
+  bank_credit_client_payments_refunded_total?: number;
+  bank_credit_client_payments_refunded_count?: number;
 };
 
 export type InvoiceListFilters = {
