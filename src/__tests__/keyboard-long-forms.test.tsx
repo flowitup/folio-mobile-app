@@ -8,7 +8,7 @@
  */
 
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
-import { Keyboard, StyleSheet, TextInput } from "react-native";
+import { AppState, Keyboard, StyleSheet, TextInput } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import "@/i18n";
@@ -53,10 +53,13 @@ type KeyboardEvent = Parameters<KeyboardListener>[0];
 /** Keyboard listeners the components registered, by event name. */
 let listeners: Record<string, KeyboardListener[]> = {};
 let keyboardUp = false;
+/** App-state listeners ("change"): the tab bar asks the keyboard again when the app is back. */
+let appStateListeners: ((status: string) => void)[] = [];
 
 beforeEach(() => {
   listeners = {};
   keyboardUp = false;
+  appStateListeners = [];
   jest.spyOn(Keyboard, "addListener").mockImplementation((event, listener) => {
     (listeners[event] ??= []).push(listener);
     return { remove: jest.fn() } as unknown as ReturnType<
@@ -64,6 +67,14 @@ beforeEach(() => {
     >;
   });
   jest.spyOn(Keyboard, "isVisible").mockImplementation(() => keyboardUp);
+  jest
+    .spyOn(AppState, "addEventListener")
+    .mockImplementation((_event, listener) => {
+      appStateListeners.push(listener as (status: string) => void);
+      return { remove: jest.fn() } as unknown as ReturnType<
+        typeof AppState.addEventListener
+      >;
+    });
 });
 afterEach(() => jest.restoreAllMocks());
 
@@ -78,6 +89,12 @@ const KEYBOARD = {
 async function emit(event: string) {
   await act(async () => {
     for (const listener of listeners[event] ?? []) listener(KEYBOARD);
+  });
+}
+
+async function appBecomes(status: "active" | "background" | "inactive") {
+  await act(async () => {
+    for (const listener of appStateListeners) listener(status);
   });
 }
 
@@ -134,6 +151,25 @@ describe("floating tab bar and the keyboard", () => {
   it("starts hidden when it mounts with the keyboard already up", async () => {
     keyboardUp = true;
     await renderTabBar();
+    expectPillHidden(true);
+  });
+
+  it("asks the keyboard again when the app is active, so a missed hide event cannot keep the bar hidden", async () => {
+    await renderTabBar();
+    await emit("keyboardDidShow");
+    expectPillHidden(true);
+
+    // The app went to the background with the keyboard up; the keyboard left, its hide event never came.
+    keyboardUp = false;
+    await appBecomes("background");
+    expectPillHidden(true);
+    await appBecomes("active");
+    expectPillHidden(false);
+
+    // Back with the keyboard still up: the bar stays hidden.
+    await emit("keyboardDidShow");
+    keyboardUp = true;
+    await appBecomes("active");
     expectPillHidden(true);
   });
 });
