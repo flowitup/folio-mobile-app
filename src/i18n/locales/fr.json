@@ -2294,5 +2294,17 @@
     "selected_other": "{{count}} sélectionnés",
     "extraHours_one": "+{{count}} h",
     "extraHours_other": "+{{count}} h"
+  },
+  "notBankMoney": {
+    "label": "Pas l'argent de la banque",
+    "help": "Une fois coché, ce montant n'est pas déduit du crédit bancaire restant. La caisse ne change pas.",
+    "flaggedBy": "Coché par {{name}} · {{date}}",
+    "flaggedOn": "Coché · {{date}}",
+    "flaggedToast": "Coché : pas l'argent de la banque.",
+    "unflaggedToast": "Coche retirée.",
+    "saveError": "Non enregistré.",
+    "stamp": "Pas la banque",
+    "breakdown_one": "Pas l'argent de la banque : {{amount}} · {{count}} versement",
+    "breakdown_other": "Pas l'argent de la banque : {{amount}} · {{count}} versements"
   }
 }

@@ -2294,5 +2294,17 @@
     "selected_other": "Đã chọn {{count}}",
     "extraHours_one": "+{{count}} h",
     "extraHours_other": "+{{count}} h"
+  },
+  "notBankMoney": {
+    "label": "Không phải tiền NH",
+    "help": "Khi đánh dấu, khoản này không trừ vào “Chưa giải ngân”. Quỹ không đổi.",
+    "flaggedBy": "Đã đánh dấu bởi {{name}} · {{date}}",
+    "flaggedOn": "Đã đánh dấu · {{date}}",
+    "flaggedToast": "Đã đánh dấu: không phải tiền NH.",
+    "unflaggedToast": "Đã bỏ đánh dấu.",
+    "saveError": "Chưa lưu được.",
+    "stamp": "Không phải tiền NH",
+    "breakdown_one": "Không phải tiền NH: {{amount}} · {{count}} khoản",
+    "breakdown_other": "Không phải tiền NH: {{amount}} · {{count}} khoản"
   }
 }

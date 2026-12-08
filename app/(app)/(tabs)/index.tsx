@@ -33,6 +33,7 @@ import {
   bankCreditDrawnTotal,
   computeBankReleaseMetrics,
   computeClientPayments,
+  computeNotBankMoney,
 } from "@/lib/dashboard/bank-release-metrics";
 import { countWorkersOnSite } from "@/lib/dashboard/weather";
 import { groupAgendaTasks } from "@/lib/dashboard/overview-agenda";
@@ -125,6 +126,8 @@ function OverviewTabContent() {
         .reduce((sum, row) => sum + row.total_amount, 0),
       // Every client payment on a facture, ticked or not: the hero's "Khách đã trả" line.
       clientPayments: computeClientPayments(list, rows),
+      // Manual "Giải ngân" rows flagged "Không phải tiền NH" (po.md §14.8): apart, not deducted.
+      notBankMoney: computeNotBankMoney(list, rows),
       // "Chưa giải ngân", rule A (owner, 2026-12-08, po.md §14): the bank credit minus what the
       // server counts as drawn (manual releases, bank refunds, client payments ticked "Ngân hàng
       // đã hoàn cho khách"). Read from the API like the web, never summed here.
@@ -201,6 +204,9 @@ function OverviewTabContent() {
         clientPaid={canViewBudget ? metrics.clientPayments.total : 0}
         // "Khách đã trả" opens the Chi phí list on the releases, where the client payments are.
         onOpenClientPayments={() => openExpenses({ type: "released_funds" })}
+        notBankMoney={
+          canViewBudget ? metrics.notBankMoney : { total: 0, count: 0 }
+        }
         onAddInvoice={() => router.push(`/projects/${projectId}/invoices/new`)}
         onAddRelease={() =>
           router.push({

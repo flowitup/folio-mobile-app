@@ -9,6 +9,7 @@ import {
   shortDayMonth,
 } from "@/features/dashboard/overview-cards";
 import type { Invoice, InvoiceType } from "@/features/invoices/invoice-types";
+import { isNotBankMoney } from "@/lib/dashboard/bank-release-metrics";
 import { capitalizeFirst } from "@/lib/format/date";
 import { formatMoney } from "@/lib/format/money";
 import { ledgerTypeOf } from "@/lib/invoices/group-invoices-by-month";
@@ -186,11 +187,14 @@ export function invoiceTva(items: Invoice["items"]): number {
   return invoiceTotals(items).tva;
 }
 
-/** Row badge: refund state (warning while pending), avoir settlement, or "auto". */
+/**
+ * Row badge: refund state (warning while pending), avoir settlement, "auto", or the stamp
+ * "Không phải tiền NH" on a flagged manual "Giải ngân" (po.md §14.8: ink on tint, not orange).
+ */
 export function invoiceBadge(
   invoice: Invoice,
   t: (key: string) => string,
-): { label: string; tone: "warning" | "muted" } | null {
+): { label: string; tone: "warning" | "muted" | "stamp" } | null {
   if (invoice.refundable_status)
     return {
       label: t(`invoices.refund.${invoice.refundable_status}`),
@@ -202,6 +206,8 @@ export function invoiceBadge(
     return { label: t("invoices.auto"), tone: "muted" };
   if (invoice.type === "released_funds" && invoice.is_cash_advance)
     return { label: t("invoices.cashAdvance"), tone: "muted" };
+  if (isNotBankMoney(invoice))
+    return { label: t("notBankMoney.stamp"), tone: "stamp" };
   return null;
 }
 
@@ -273,7 +279,14 @@ export function ExpenseRow({
           {released && invoice.total_amount > 0 ? "+" : ""}
           {formatMoney(invoice.total_amount)}
         </Text>
-        {badge ? (
+        {badge?.tone === "stamp" ? (
+          <Text
+            testID={`invoice-row-stamp-${invoice.id}`}
+            className="mt-0.5 overflow-hidden rounded bg-paper-2 px-1.5 py-px font-sans-medium text-[10.5px] text-ink"
+          >
+            {badge.label}
+          </Text>
+        ) : badge ? (
           <Text
             className={`mt-0.5 font-sans-medium text-[10.5px] ${badge.tone === "warning" ? "text-accent-ink" : "text-muted"}`}
           >

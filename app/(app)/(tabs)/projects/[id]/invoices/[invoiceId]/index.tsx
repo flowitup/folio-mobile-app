@@ -27,6 +27,10 @@ import {
 } from "@/features/invoices/detail/invoice-detail-hero";
 import { InvoiceInfoCard } from "@/features/invoices/detail/invoice-detail-info-card";
 import { InvoiceLinesCard } from "@/features/invoices/detail/invoice-detail-lines-card";
+import {
+  NotBankMoneyRow,
+  showsNotBankMoney,
+} from "@/features/invoices/detail/not-bank-money-row";
 import { InvoiceHighlightRow } from "@/features/invoices/detail/invoice-highlight-row";
 import { partyLabelKeys } from "@/features/invoices/party-labels";
 import {
@@ -239,6 +243,11 @@ export default function InvoiceDetailScreen() {
             invoice={data}
             canTick={canManage}
           />
+        ) : null}
+        {/* "Không phải tiền NH" (po.md §14.8): set by whoever may edit this release today (the
+            edit right and the budget); a budget reader sees its state, read only. */}
+        {canViewBudget && showsNotBankMoney(data) ? (
+          <NotBankMoneyRow projectId={id} invoice={data} canSet={canEdit} />
         ) : null}
         <InvoiceLinesCard items={data.items} />
         <InvoiceInfoCard invoice={data} />

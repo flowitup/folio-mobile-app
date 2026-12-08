@@ -161,6 +161,10 @@ export function InvoiceForm({
   const [isCashAdvance, setIsCashAdvance] = useState(
     initial?.is_cash_advance ?? false,
   );
+  // "Không phải tiền NH" (po.md §14.8): a manual "Giải ngân" only, not ticked on a new row.
+  const [notBankMoney, setNotBankMoney] = useState(
+    initial?.not_bank_money ?? false,
+  );
   const [error, setError] = useState<string | null>(null);
   // Errors next to their field, and where each field sits, to scroll to the first one.
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -198,6 +202,7 @@ export function InvoiceForm({
     highlight,
     lines,
     isCashAdvance,
+    notBankMoney,
   ]);
   const [openedWith] = useState(snapshot);
   const dirty = snapshot !== openedWith;
@@ -379,7 +384,13 @@ export function InvoiceForm({
       payment_method_id: paymentMethodId,
       highlight_color: highlight,
       // Only a release can be a cash advance (the API refuses the flag elsewhere).
-      ...(type === "released_funds" ? { is_cash_advance: isCashAdvance } : {}),
+      ...(type === "released_funds"
+        ? {
+            is_cash_advance: isCashAdvance,
+            // A cash advance cannot carry the flag: it goes as false (the API refuses true).
+            not_bank_money: !isCashAdvance && notBankMoney,
+          }
+        : {}),
       ...(type === "return"
         ? {
             refunds_invoice_id: refundsInvoiceId,
@@ -441,6 +452,24 @@ export function InvoiceForm({
             accessibilityLabel={t("invoices.form.cashAdvance")}
             value={isCashAdvance}
             onValueChange={setIsCashAdvance}
+          />
+        </View>
+      ) : null}
+      {type === "released_funds" && !isCashAdvance ? (
+        <View className="mb-4 flex-row items-center gap-3">
+          <View className="flex-1">
+            <Text className="text-sm font-medium text-ink">
+              {t("notBankMoney.label")}
+            </Text>
+            <Text className="mt-0.5 text-xs text-muted-foreground">
+              {t("notBankMoney.help")}
+            </Text>
+          </View>
+          <Switch
+            testID="invoice-not-bank-money"
+            accessibilityLabel={t("notBankMoney.label")}
+            value={notBankMoney}
+            onValueChange={setNotBankMoney}
           />
         </View>
       ) : null}

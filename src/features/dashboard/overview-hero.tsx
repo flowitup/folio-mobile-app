@@ -23,6 +23,12 @@ type Props = {
   /** Opens the Chi phí list on the client payments; absent leaves the line as plain text. */
   onOpenClientPayments?: () => void;
   /**
+   * Manual "Giải ngân" rows flagged "Không phải tiền NH" (po.md §14.8): one more line of the
+   * bank figure's breakdown, apart and not deducted, shown only when count is 1 or more. It opens
+   * the same list as "Khách đã trả" (the Chi phí list on the type "Giải ngân").
+   */
+  notBankMoney?: { total: number; count: number };
+  /**
    * Whether the caller holds `project:view_budget`. False swaps the headline
    * from "remaining to spend" (budget − spent) to plain total spent and drops
    * everything measured against the project's financing: the ring gauge and its
@@ -61,6 +67,7 @@ export function OverviewHero({
   spentPersonal,
   bankRemaining,
   clientPaid = 0,
+  notBankMoney,
   onOpenClientPayments,
   onAddInvoice,
   onAddRelease,
@@ -134,6 +141,17 @@ export function OverviewHero({
               <ClientPaidLine
                 label={t("dashboard.overview.clientPaid")}
                 amount={formatMoney(clientPaid)}
+                onPress={onOpenClientPayments}
+              />
+            ) : null}
+            {bankRemaining !== null &&
+            notBankMoney &&
+            notBankMoney.count > 0 ? (
+              <NotBankMoneyLine
+                text={t("notBankMoney.breakdown", {
+                  amount: formatMoney(notBankMoney.total),
+                  count: notBankMoney.count,
+                })}
                 onPress={onOpenClientPayments}
               />
             ) : null}
@@ -213,6 +231,41 @@ export function OverviewHero({
         ) : null}
       </View>
     </View>
+  );
+}
+
+/**
+ * "Không phải tiền NH: {amount} · {count} khoản" (po.md §14.8, phone): under "Khách đã trả", the
+ * manual "Giải ngân" rows that are not the bank's money. It opens the Chi phí list on "Giải ngân".
+ */
+function NotBankMoneyLine({
+  text,
+  onPress,
+}: {
+  text: string;
+  onPress?: () => void;
+}) {
+  const line = (
+    <Text
+      className="font-sans text-[12.5px] leading-[17px] text-ink-block-muted"
+      testID="overview-figure-not-bank-money"
+    >
+      {text}
+      {onPress ? " ›" : null}
+    </Text>
+  );
+  if (!onPress) return <View className="mt-0.5">{line}</View>;
+  return (
+    <Pressable
+      testID="overview-not-bank-money-link"
+      accessibilityRole="link"
+      accessibilityLabel={text}
+      hitSlop={{ top: 14, bottom: 14 }}
+      onPress={onPress}
+      className="mt-0.5 self-start active:opacity-70"
+    >
+      {line}
+    </Pressable>
   );
 }
 
