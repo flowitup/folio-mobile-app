@@ -2323,5 +2323,11 @@
     "company": "{{percent}} entreprise",
     "both": "{{percent}} les deux",
     "bank": "{{percent}} banque"
+  },
+  "explainer": {
+    "title": "Comment ce chiffre est calculé",
+    "readAs": "Se lit :",
+    "errorTitle": "Chargement impossible",
+    "errorBody": "Il manque des chiffres pour afficher ce calcul."
   }
 }
