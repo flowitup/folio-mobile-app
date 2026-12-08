@@ -83,7 +83,7 @@ export function ScreenHeader({ title, back = false, onBack, right }: Props) {
           className="active:opacity-70"
           style={BACK_TOUCH}
         >
-          <Icon name="chevron-left" size={22} color={tokens.ink} />
+          <Icon name="arrow-left" size={22} color={tokens.ink} />
         </Pressable>
       ) : null}
       <Text

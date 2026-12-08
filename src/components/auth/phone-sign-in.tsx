@@ -277,7 +277,7 @@ export function PhoneSignIn({ signup }: { signup: boolean }) {
           testID="login-change-phone"
           accessibilityLabel={t("login.changePhone")}
         >
-          <Icon name="chevron-left" size={18} color={INK_BLOCK.text} />
+          <Icon name="arrow-left" size={18} color={INK_BLOCK.text} />
           <Text className="font-sans-medium text-[14px] text-on-ink-block">
             {t("login.changePhone")}
           </Text>

@@ -143,7 +143,7 @@ export function ChatComposer({
     <>
       {file ? (
         <View className="flex-row items-center gap-2 border-t border-line bg-paper px-4 py-2">
-          <Icon name="image" size={16} color={tokens.muted} />
+          <Icon name="image-plus" size={16} color={tokens.muted} />
           <Text
             className="flex-1 font-mono-regular text-[11px] text-muted"
             numberOfLines={1}

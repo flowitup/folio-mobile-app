@@ -240,14 +240,13 @@ describe("ChatScreen conversation list", () => {
   it("draws the list in Folio colours and keeps the thread's Messenger blue (iOS 2 / R7)", async () => {
     await i18n.changeLanguage("vi");
     await renderChatScreen();
+    // The back arrow is a Lucide drawing (S3-MOB-17): its colour is the stroke of the svg
+    // inside the box that carries the test id.
     const color = (testID: string) =>
-      (
-        StyleSheet.flatten(screen.getByTestId(testID).props.style) as {
-          color?: string;
-        }
-      ).color;
+      (screen.getByTestId(testID).children[0] as { props: { stroke?: string } })
+        .props.stroke;
 
-    // The list: an ink back chevron and a 10 dp accent unread dot, no blue.
+    // The list: an ink back arrow and a 10 dp accent unread dot, no blue.
     expect(color("chat-close-icon")).toBe(LIGHT.ink);
     expect(
       StyleSheet.flatten(
@@ -260,7 +259,7 @@ describe("ChatScreen conversation list", () => {
       backgroundColor: LIGHT.accent,
     });
 
-    // A thread keeps the Messenger look: its back chevron stays blue.
+    // A thread keeps the Messenger look: its back arrow stays blue.
     await fireEvent.press(screen.getByTestId("chat-channel-project:p1"));
     expect(color("chat-close-icon")).toBe("#0084ff");
   });

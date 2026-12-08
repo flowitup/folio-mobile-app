@@ -35,9 +35,9 @@ type TabBarProps = Parameters<
 
 const TAB_ICONS: Record<ProjectTab | "menu", IconName> = {
   index: "home",
-  expenses: "file-text",
+  expenses: "receipt-euro",
   labor: "users",
-  planning: "calendar",
+  planning: "square-kanban",
   menu: "grid",
 };
 
@@ -53,7 +53,7 @@ const WORKER_TAB_ICONS: Record<(typeof WORKER_TABS)[number], IconName> = {
   index: "calendar",
   expenses: "credit-card",
   labor: "user",
-  planning: "check-square",
+  planning: "square-kanban",
 };
 const WORKER_TAB_LABEL_KEYS: Record<(typeof WORKER_TABS)[number], string> = {
   index: "tabs.attendance",
