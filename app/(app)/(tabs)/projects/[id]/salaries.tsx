@@ -94,13 +94,28 @@ export default function ProjectSalariesSection({
   const project = useProject(id);
   // Deactivated workers can still be owed wages.
   const workers = useWorkers(id, true, true);
+  // Worker mode (the `projectId` prop) is the worker's own pay, with no worker picker (po.md
+  // B8: "besides their own days and pay"; pickers are not reachable in worker mode): only the
+  // row linked to this account. The server narrows a plain worker's list to that row already,
+  // but not a caller it gives the whole labor view (a D8 `project:view_pay` grant), whose
+  // picker listed the site's whole crew here.
+  const ownOnly = projectId !== undefined;
+  const rows = useMemo(
+    () =>
+      ownOnly && workers.data
+        ? workers.data.filter(
+            (row) => Boolean(row.user_id) && row.user_id === user?.id,
+          )
+        : workers.data,
+    [ownOnly, workers.data, user?.id],
+  );
   const [workerId, setWorkerId] = useState<string | null>(
     projectId === undefined ? (params.worker ?? null) : null,
   );
   const worker =
-    (workers.data ?? []).find((w) => w.id === workerId) ??
-    (workers.data ?? []).find((w) => w.is_active) ??
-    workers.data?.[0];
+    (rows ?? []).find((w) => w.id === workerId) ??
+    (rows ?? []).find((w) => w.is_active) ??
+    rows?.[0];
   const fullLaborView = hasFullLaborView(project.data, user);
   // The owed list is the route's first screen for whoever sees every worker (C4).
   const listFirst = projectId === undefined && !params.worker;
@@ -258,8 +273,8 @@ export default function ProjectSalariesSection({
             }}
           />
         ) : null}
-        {workers.data && workers.data.length === 0 ? (
-          fullLaborView ? (
+        {rows && rows.length === 0 ? (
+          fullLaborView && !ownOnly ? (
             <EmptyState message={t("salaries.noWorkers")} />
           ) : (
             // Without labor or pay access the backend lists only the worker linked to this
@@ -267,12 +282,12 @@ export default function ProjectSalariesSection({
             <RestrictedNotice message={t("labor.restricted.salaries")} />
           )
         ) : null}
-        {(workers.data?.length ?? 0) > 0 ? (
+        {!ownOnly && (rows?.length ?? 0) > 0 ? (
           <Select
             testID="salaries-worker"
             label={t("salaries.worker")}
             value={worker?.id ?? null}
-            options={(workers.data ?? []).map((w) => ({
+            options={(rows ?? []).map((w) => ({
               value: w.id,
               label: w.is_active
                 ? w.name
@@ -283,7 +298,7 @@ export default function ProjectSalariesSection({
         ) : null}
         {loading ? <ActivityIndicator className="mt-4" /> : null}
         {worker && !loading ? (
-          <Card className="mb-3">
+          <Card className="mb-3" testID="salaries-totals">
             <View className="flex-row justify-between">
               <Text className="text-sm text-muted-foreground">
                 {t("salaries.totalEarned")}

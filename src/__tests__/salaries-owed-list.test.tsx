@@ -315,12 +315,16 @@ describe("Who still opens on the months", () => {
   });
 
   it("worker mode (the Lương tab) opens on the months, as before", async () => {
+    // Worker mode is an account linked to a worker row: the member, linked to Minh.
+    mockCurrent = persona("member");
     await renderWithProviders(<ProjectSalariesSection projectId="p1" />);
 
     await waitFor(() =>
       expect(screen.getByTestId("salaries-outstanding")).toBeTruthy(),
     );
     expect(callsTo(mockGet, OWED_PATH)).toHaveLength(0);
+    // Their own months, with no worker picker (B8).
+    expect(screen.queryByTestId("salaries-worker")).toBeNull();
   });
 });
 
