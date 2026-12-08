@@ -603,8 +603,9 @@ describe("overview tab · the two 'chờ hoàn' rows (L36)", () => {
     await renderWithProviders(<OverviewTab />);
     await screen.findByTestId("overview-needs-action");
 
+    // The bank row's figure appears once the expense list is in, which can land after the card.
     expect(
-      screen.getByTestId("overview-figure-bank-pending"),
+      await screen.findByTestId("overview-figure-bank-pending"),
     ).toHaveTextContent(containing(formatMoney(0)));
     expect(screen.queryByTestId("overview-bank-refunds")).toBeNull();
   });
