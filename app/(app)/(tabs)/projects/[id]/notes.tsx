@@ -10,7 +10,7 @@ import {
   View,
 } from "react-native";
 
-import { Button } from "@/components/ui/button";
+import { BUTTON_MIN_HEIGHT, Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input, SearchInput } from "@/components/ui/input";
 import {
@@ -60,6 +60,24 @@ const NOTES_CREATE_HIT_SLOP = {
   right: 7,
 } as const;
 const NOTES_TOOLBAR_HIT_SLOP = { top: 1, bottom: 1, right: 7 } as const;
+
+/**
+ * Wave 9 (Android round 4, uiautomator bounds): the category chips were 22 dp tall and a note's
+ * "Đánh dấu xong / Xóa" 18 dp. Each is now a frame of at least the platform's touch minimum
+ * (44 pt iOS, 48 dp Android and the web build) with its drawn chip or word inside it, unchanged.
+ * Object styles, never a function (css-interop). The chip scroller does not grow (`flexGrow: 0`
+ * instead of `max-h-11`), so it is as tall as its frames.
+ */
+const NOTES_CHIP_TOUCH = {
+  minHeight: BUTTON_MIN_HEIGHT.sm,
+  justifyContent: "center",
+} as const;
+const NOTES_CHIP_SCROLL = { flexGrow: 0 } as const;
+const NOTES_ACTION_TOUCH = {
+  minHeight: BUTTON_MIN_HEIGHT.sm,
+  minWidth: BUTTON_MIN_HEIGHT.sm,
+  justifyContent: "center",
+} as const;
 
 function noteDraft(note: Note): NoteDraft {
   return {
@@ -188,7 +206,9 @@ function ProjectNotes({ id }: { id: string }) {
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
-        className="max-h-11 border-b border-border"
+        testID="notes-categories"
+        className="border-b border-border"
+        style={NOTES_CHIP_SCROLL}
         contentContainerClassName="px-2 items-center"
       >
         {(["all", ...NOTE_CATEGORIES] as const).map((value) => (
@@ -196,19 +216,25 @@ function ProjectNotes({ id }: { id: string }) {
             key={value}
             testID={`notes-cat-${value}`}
             onPress={() => setCategory(value)}
-            className={`mr-2 rounded-full border px-3 py-1 ${category === value ? "border-primary bg-primary" : "border-border"}`}
+            className="mr-2"
+            style={NOTES_CHIP_TOUCH}
           >
-            <Text
-              className={
-                category === value
-                  ? "text-xs text-primary-foreground"
-                  : "text-xs text-primary"
-              }
+            <View
+              testID={`notes-cat-${value}-pill`}
+              className={`rounded-full border px-3 py-1 ${category === value ? "border-primary bg-primary" : "border-border"}`}
             >
-              {value === "all"
-                ? t("invoices.all")
-                : t(`notes.categories.${value}`)}
-            </Text>
+              <Text
+                className={
+                  category === value
+                    ? "text-xs text-primary-foreground"
+                    : "text-xs text-primary"
+                }
+              >
+                {value === "all"
+                  ? t("invoices.all")
+                  : t(`notes.categories.${value}`)}
+              </Text>
+            </View>
           </Pressable>
         ))}
       </ScrollView>
@@ -277,9 +303,10 @@ function ProjectNotes({ id }: { id: string }) {
                     </Text>
                   ) : null}
                   {canWrite ? (
-                    <View className="mt-2 flex-row gap-4">
+                    <View className="flex-row gap-4">
                       <Pressable
                         testID={`note-toggle-${note.id}`}
+                        style={NOTES_ACTION_TOUCH}
                         onPress={() =>
                           update.mutate({
                             noteId: note.id,
@@ -295,6 +322,7 @@ function ProjectNotes({ id }: { id: string }) {
                       </Pressable>
                       <Pressable
                         testID={`note-delete-${note.id}`}
+                        style={NOTES_ACTION_TOUCH}
                         onPress={() => setDeleting(note)}
                       >
                         <Text className="text-sm text-danger">
