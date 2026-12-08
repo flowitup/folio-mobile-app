@@ -2320,6 +2320,7 @@
     "doneToast_one": "Đã ghi {{count}} khoản trả lương tháng {{month}} · {{amount}}",
     "doneToast_other": "Đã ghi {{count}} khoản trả lương tháng {{month}} · {{amount}}",
     "failed": "Chưa trả được. Không khoản nào được ghi.",
+    "failedUnsure": "Chưa trả được.",
     "stale": "Số liệu vừa thay đổi. Hãy xem lại."
   }
 }

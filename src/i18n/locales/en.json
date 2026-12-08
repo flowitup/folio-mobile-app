@@ -2320,6 +2320,7 @@
     "doneToast_one": "Recorded {{count}} wage payment for {{monthName}} · {{amount}}",
     "doneToast_other": "Recorded {{count}} wage payments for {{monthName}} · {{amount}}",
     "failed": "Could not pay. No payment was recorded.",
+    "failedUnsure": "Could not pay.",
     "stale": "The figures just changed. Please check them again."
   }
 }

@@ -441,21 +441,89 @@ describe("Trả cả tháng: the sheet (C2)", () => {
     await waitFor(() => expect(lockedSheets()).toBe(0));
   });
 
-  it("a refusal keeps the sheet open with 'Chưa trả được. Không khoản nào được ghi.'", async () => {
-    mockPost.mockResolvedValue({
-      error: { error: "InternalServerError", message: "boom" },
-      response: { status: 500, statusText: "ERROR" },
-    });
+  it.each([
+    [500, { error: "InternalServerError", message: "boom" }],
+    [422, { error: "ValidationError", message: "issue_date: invalid" }],
+  ])(
+    "a %i from Folio keeps the sheet open with 'Chưa trả được. Không khoản nào được ghi.'",
+    async (status, body) => {
+      mockPost.mockResolvedValue({
+        error: body,
+        response: { status, statusText: "ERROR" },
+      });
+      await renderWithProviders(<PayMonth projectId="p1" month={MONTH} />);
+      await openSheet();
+
+      await fireEvent.press(screen.getByTestId("pay-month-submit"));
+      expect(await screen.findByTestId("pay-month-failed")).toHaveTextContent(
+        containing("Chưa trả được. Không khoản nào được ghi."),
+      );
+      expect(dismiss).not.toHaveBeenCalled();
+      expect(mockShowToast).not.toHaveBeenCalled();
+    },
+  );
+
+  it("a 504 (maybe a gateway, after the set was written): 'Chưa trả được.' alone; Thử lại sends the same body and key", async () => {
+    mockPost
+      .mockResolvedValueOnce({
+        error: { error: "GatewayTimeout", message: "upstream timed out" },
+        response: { status: 504, statusText: "GATEWAY TIMEOUT" },
+      })
+      .mockResolvedValueOnce({
+        data: { ...created(3, "1200.30").data, replayed: true },
+        response: { status: 200, statusText: "OK" },
+      });
     await renderWithProviders(<PayMonth projectId="p1" month={MONTH} />);
     await openSheet();
 
     await fireEvent.press(screen.getByTestId("pay-month-submit"));
-    expect(await screen.findByTestId("pay-month-failed")).toHaveTextContent(
-      containing("Chưa trả được. Không khoản nào được ghi."),
+    expect(
+      await screen.findByTestId("pay-month-failed-message"),
+    ).toHaveTextContent(/^Chưa trả được\.$/);
+    expect(
+      screen.queryByText(containing("Không khoản nào được ghi.")),
+    ).toBeNull();
+    expect(screen.getByTestId("pay-month-failed-retry")).toHaveTextContent(
+      "Thử lại",
     );
+    const first = lastBody();
     expect(dismiss).not.toHaveBeenCalled();
-    expect(mockShowToast).not.toHaveBeenCalled();
+
+    await fireEvent.press(screen.getByTestId("pay-month-failed-retry"));
+    await waitFor(() => expect(callsTo(mockPost, BULK_PATH)).toHaveLength(2));
+    expect(lastBody()).toEqual(first);
+    await waitFor(() =>
+      expect(mockShowToast).toHaveBeenCalledWith(
+        `Đã ghi 3 khoản trả lương tháng 11 · ${formatMoney("1200.30")}`,
+        "success",
+      ),
+    );
   });
+
+  it.each([
+    [
+      "a 500 with a gateway's HTML page",
+      500,
+      "<html><body><h1>500 Internal Server Error</h1></body></html>",
+    ],
+    ["a 408 with an empty body", 408, ""],
+  ])(
+    "%s (not Folio's answer): 'Chưa trả được.' alone",
+    async (_, status, body) => {
+      mockPost.mockResolvedValue({
+        error: body,
+        response: { status, statusText: "ERROR" },
+      });
+      await renderWithProviders(<PayMonth projectId="p1" month={MONTH} />);
+      await openSheet();
+
+      await fireEvent.press(screen.getByTestId("pay-month-submit"));
+      expect(
+        await screen.findByTestId("pay-month-failed-message"),
+      ).toHaveTextContent(/^Chưa trả được\.$/);
+      expect(dismiss).not.toHaveBeenCalled();
+    },
+  );
 
   it("409 nothing_to_pay closes with 'Tháng 11 đã trả đủ.'", async () => {
     mockPost.mockResolvedValue(

@@ -300,3 +300,16 @@ export async function postPayMonth(
     );
   return unwrapAs<PayMonthResult>(result);
 }
+
+/** Statuses a gateway in front of the server writes: the set may have been written behind it. */
+const GATEWAY_STATUSES = new Set([502, 503, 504]);
+
+/**
+ * PO Q10 (Tech Lead, 15:43Z): a failed bulk pay is known to have written nothing only when the
+ * answer is Folio's own (its error body has the `error` field; `unwrap` names any other body
+ * "HttpError": a gateway's page, an empty body) and its status is not 502, 503 or 504. Only then
+ * may the sheet say "Không khoản nào được ghi.".
+ */
+export function payMonthWroteNothing(error: ApiError): boolean {
+  return error.code !== "HttpError" && !GATEWAY_STATUSES.has(error.status);
+}

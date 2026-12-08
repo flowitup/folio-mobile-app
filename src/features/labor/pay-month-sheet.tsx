@@ -23,6 +23,7 @@ import {
   centsOf,
   newIdempotencyKey,
   owedKeys,
+  payMonthWroteNothing,
   postPayMonth,
   sortOwed,
   useMonthOwed,
@@ -196,6 +197,7 @@ export function PayMonth({
     null,
   );
   const [failDetail, setFailDetail] = useState<string | null>(null);
+  const [failSure, setFailSure] = useState(true);
   // The body last sent: "Thử lại" after a timeout or a failure sends exactly it again.
   const lastSent = useRef<PayMonthBody | null>(null);
 
@@ -254,8 +256,13 @@ export function PayMonth({
         return true;
       }
       if (error instanceof ApiError) {
+        // "Không khoản nào được ghi." only when the answer is surely Folio's (PO Q10).
+        const sure = payMonthWroteNothing(error);
+        setFailSure(sure);
         setFailDetail(
-          error.status < 500 ? apiErrorMessage(error, t, i18n.language) : null,
+          sure && error.status < 500
+            ? apiErrorMessage(error, t, i18n.language)
+            : null,
         );
         setNotice("failed");
         return true;
@@ -459,7 +466,10 @@ export function PayMonth({
           {notice === "failed" ? (
             <OfflineNote
               testID="pay-month-failed"
-              message={[t("payMonth.failed"), failDetail]
+              message={[
+                t(failSure ? "payMonth.failed" : "payMonth.failedUnsure"),
+                failDetail,
+              ]
                 .filter(Boolean)
                 .join(" ")}
               onRetry={() => lastSent.current && send(lastSent.current)}

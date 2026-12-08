@@ -2320,6 +2320,7 @@
     "doneToast_one": "{{count}} paiement de salaire enregistré pour {{monthName}} · {{amount}}",
     "doneToast_other": "{{count}} paiements de salaire enregistrés pour {{monthName}} · {{amount}}",
     "failed": "Paiement impossible. Aucun paiement n'a été enregistré.",
+    "failedUnsure": "Paiement impossible.",
     "stale": "Les chiffres viennent de changer. Vérifiez-les."
   }
 }
