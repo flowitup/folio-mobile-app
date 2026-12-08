@@ -7,6 +7,12 @@ import "@/i18n";
 import ProjectLayout from "../../app/(app)/(tabs)/projects/[id]/_layout";
 import { TABS_BACK_BEHAVIOR } from "@/components/shell/tabs-config";
 
+// The unknown-site guard (J1-011) has its own test; here every site is known.
+jest.mock("@/features/projects/unknown-project", () => ({
+  useUnknownProject: () => false,
+  UnknownProject: () => null,
+}));
+
 /**
  * The Menu sections and the invoice screens share the `projects/[id]` stack. An invoice opened
  * from Expenses after a visit to Menu > Members used to be pushed over that stale Members

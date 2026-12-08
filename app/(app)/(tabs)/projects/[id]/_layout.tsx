@@ -11,6 +11,10 @@ import { MediaTabs } from "@/components/shell/media-tabs";
 import { isMediaTab } from "@/components/shell/menu-order";
 import { ScreenHeader } from "@/components/ui/screen-header";
 import type { ProjectSection } from "@/components/project/project-section-bar";
+import {
+  UnknownProject,
+  useUnknownProject,
+} from "@/features/projects/unknown-project";
 
 // Project sections outside the four tabs (documents, photos, notes, chiffrage…) push over the
 // tab shell with the "global screen" top bar: back arrow + section title, tab bar kept.
@@ -31,6 +35,9 @@ export default function ProjectLayout() {
       offBlur();
     };
   }, [navigation]);
+  // J1-011 / iOS 6: a site this user cannot open (unknown, deleted, not shared) says so once,
+  // with a way home, on every sub-route (notes included), instead of an endless "Thử lại".
+  const unknownProject = useUnknownProject(id);
   const pathname = usePathname();
   const rest = pathname.slice(`/projects/${id}/`.length).split("/");
   const section = rest[0] as ProjectSection | "";
@@ -50,11 +57,16 @@ export default function ProjectLayout() {
 
   return (
     <>
-      {ownHeader ? null : <ScreenHeader title={title} back />}
-      {media && isMediaTab(section) ? (
+      {ownHeader && !unknownProject ? null : (
+        // An unknown site names no section: the router drops the sub-route once the stack is
+        // gone, so the bar would say "Tổng quan" above "Không tìm thấy công trình".
+        <ScreenHeader title={unknownProject ? "" : title} back />
+      )}
+      {media && isMediaTab(section) && !unknownProject ? (
         <MediaTabs projectId={id} current={section} />
       ) : null}
-      {focused ? (
+      {unknownProject ? <UnknownProject /> : null}
+      {focused && !unknownProject ? (
         <Stack screenOptions={{ headerShown: false, animation: "none" }} />
       ) : null}
     </>
