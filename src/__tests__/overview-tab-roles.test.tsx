@@ -1,4 +1,9 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import {
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react-native";
 
 import i18n from "@/i18n";
 import OverviewTab from "../../app/(app)/(tabs)/index";
@@ -505,5 +510,83 @@ describe("overview tab · the two 'chờ hoàn' rows (L36)", () => {
       screen.getByTestId("overview-figure-bank-pending"),
     ).toHaveTextContent(containing(formatMoney(0)));
     expect(screen.queryByTestId("overview-bank-refunds")).toBeNull();
+  });
+});
+
+describe('overview tab · "Cần xử lý" while the expense list loads or fails (po.md §6)', () => {
+  beforeEach(() => {
+    mockPersona = persona("manager");
+  });
+
+  /** The invoice list answers with `answer`; every other path as usual. */
+  function invoicesAnswer(answer: () => Promise<unknown>) {
+    const fallback = answerGet(() => mockPersona);
+    mockGet.mockImplementation(async (path: string, options?: unknown) =>
+      path === "/api/v1/projects/{project_id}/invoices"
+        ? answer()
+        : fallback(path, options as never),
+    );
+  }
+
+  it("shows the wages row and a skeleton per refund row, never 0,00 €", async () => {
+    invoicesAnswer(() => new Promise(() => undefined));
+    await renderWithProviders(<OverviewTab />);
+
+    const card = await screen.findByTestId("overview-needs-action");
+    // "Lương chưa trả" comes with the site (labor_unpaid), not with the list.
+    expect(
+      screen.getByTestId("overview-labor-unpaid-amount"),
+    ).toHaveTextContent(formatMoney(230));
+    expect(screen.getByTestId("overview-company-refund-loading")).toBeTruthy();
+    expect(screen.getByTestId("overview-bank-refund-loading")).toBeTruthy();
+    expect(screen.queryByTestId("overview-figure-pending")).toBeNull();
+    expect(screen.queryByTestId("overview-figure-bank-pending")).toBeNull();
+    // No figure stands in the refund rows while they load ("230,00 €" is the wages row).
+    for (const row of [
+      "overview-company-refund-row",
+      "overview-bank-refund-row",
+    ])
+      expect(within(card).getByTestId(row)).not.toHaveTextContent(/€/);
+    // "Hôm nay" does not wait for the list either; the month cards do.
+    expect(screen.getByTestId("overview-today-on-site")).toBeTruthy();
+    expect(screen.queryByTestId("overview-spend-by-type")).toBeNull();
+  });
+
+  it('says "Không tải được…" with "Thử lại" per refund row on an error', async () => {
+    invoicesAnswer(async () => ({
+      error: { error: "Internal Server Error", message: "boom" },
+      response: { status: 500, statusText: "Internal Server Error" },
+    }));
+    await renderWithProviders(<OverviewTab />);
+
+    expect(
+      await screen.findByTestId("overview-company-refund-error"),
+    ).toHaveTextContent(containing(i18n.t("common.loadError")));
+    expect(screen.getByTestId("overview-bank-refund-error")).toBeTruthy();
+    for (const row of [
+      "overview-company-refund-row",
+      "overview-bank-refund-row",
+    ])
+      expect(screen.getByTestId(row)).not.toHaveTextContent(/€/);
+
+    const before = callsTo(
+      mockGet,
+      "/api/v1/projects/{project_id}/invoices",
+    ).length;
+    invoicesAnswer(async () => ({
+      data: { invoices: [], total: 0 },
+      response: { status: 200, statusText: "OK" },
+    }));
+    await fireEvent.press(
+      screen.getByTestId("overview-company-refund-error-retry"),
+    );
+    await waitFor(() =>
+      expect(
+        callsTo(mockGet, "/api/v1/projects/{project_id}/invoices").length,
+      ).toBeGreaterThan(before),
+    );
+    expect(
+      await screen.findByTestId("overview-figure-pending"),
+    ).toHaveTextContent(formatMoney(0));
   });
 });

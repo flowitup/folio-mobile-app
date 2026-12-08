@@ -2,8 +2,10 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, Text, View } from "react-native";
 
+import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { Card } from "@/components/ui/primitives";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { PendingRefunds } from "@/lib/dashboard/overview-metrics";
 import { formatMoney } from "@/lib/format/money";
 import { useTokens } from "@/theme/tokens";
@@ -22,6 +24,13 @@ type Props = {
   onPayLabor: () => void;
   onOpenCompanyRefunds: () => void;
   onOpenBankRefunds: () => void;
+  /**
+   * State of the two refund figures, which come from the expense list (po.md §6): "loading"
+   * draws a skeleton per row, "error" says "Không tải được…" with "Thử lại" per row. Neither
+   * ever shows 0,00 €. "Lương chưa trả" comes with the site and is shown in every state.
+   */
+  refundsState?: "ready" | "loading" | "error";
+  onRetryRefunds?: () => void;
 };
 
 /**
@@ -39,8 +48,22 @@ export function NeedsActionCard({
   onPayLabor,
   onOpenCompanyRefunds,
   onOpenBankRefunds,
+  refundsState = "ready",
+  onRetryRefunds,
 }: Props) {
   const { t } = useTranslation();
+  // Loading or failed: the row keeps its title and stands in for its figure (never 0,00 €).
+  const pending = (key: string) =>
+    refundsState === "loading" ? (
+      <RowSkeleton testID={`${key}-loading`} />
+    ) : refundsState === "error" ? (
+      <RowError
+        testID={`${key}-error`}
+        message={t("common.loadError")}
+        retryLabel={t("common.retry")}
+        onRetry={onRetryRefunds}
+      />
+    ) : null;
   return (
     <Card
       radius={20}
@@ -70,18 +93,27 @@ export function NeedsActionCard({
           </Text>
         ) : null}
       </NeedsActionRow>
-      <NeedsActionRow
-        title={t("homeNeedsAction.companyRefund")}
-        caption={t("dashboard.overview.refundItems", {
-          count: companyRefund.count,
-        })}
-        amount={formatMoney(companyRefund.total)}
-        amountTestID="overview-figure-pending"
-        onPress={companyRefund.count > 0 ? onOpenCompanyRefunds : undefined}
-        pressTestID="overview-pending-refunds"
-        testID="overview-company-refund-row"
-      />
-      {bankRefund ? (
+      {refundsState === "ready" ? (
+        <NeedsActionRow
+          title={t("homeNeedsAction.companyRefund")}
+          caption={t("dashboard.overview.refundItems", {
+            count: companyRefund.count,
+          })}
+          amount={formatMoney(companyRefund.total)}
+          amountTestID="overview-figure-pending"
+          onPress={companyRefund.count > 0 ? onOpenCompanyRefunds : undefined}
+          pressTestID="overview-pending-refunds"
+          testID="overview-company-refund-row"
+        />
+      ) : (
+        <PendingRow
+          title={t("homeNeedsAction.companyRefund")}
+          testID="overview-company-refund-row"
+        >
+          {pending("overview-company-refund")}
+        </PendingRow>
+      )}
+      {bankRefund && refundsState === "ready" ? (
         <NeedsActionRow
           title={t("homeNeedsAction.bankRefund")}
           caption={t("homeNeedsAction.bankRefundItems", {
@@ -93,6 +125,13 @@ export function NeedsActionCard({
           pressTestID="overview-bank-refunds"
           testID="overview-bank-refund-row"
         />
+      ) : bankRefund ? (
+        <PendingRow
+          title={t("homeNeedsAction.bankRefund")}
+          testID="overview-bank-refund-row"
+        >
+          {pending("overview-bank-refund")}
+        </PendingRow>
       ) : null}
     </Card>
   );
@@ -168,4 +207,70 @@ function NeedsActionRow({
     <View className={rowClass}>{content}</View>
   );
   return testID ? <View testID={testID}>{row}</View> : row;
+}
+
+/** A refund row whose figure is loading or failed: its title, then what stands in for it. */
+function PendingRow({
+  title,
+  testID,
+  children,
+}: {
+  title: string;
+  testID: string;
+  children: ReactNode;
+}) {
+  return (
+    <View
+      testID={testID}
+      className="min-h-[56px] justify-center gap-1.5 border-t border-line py-3"
+    >
+      <Text className="font-sans-semibold text-[15px] leading-[20px] text-ink">
+        {title}
+      </Text>
+      {children}
+    </View>
+  );
+}
+
+/** Loading (design spec §2.6): blocks as high as the caption and the amount they stand for. */
+function RowSkeleton({ testID }: { testID: string }) {
+  return (
+    <View testID={testID} className="flex-row items-center justify-between">
+      <Skeleton width={72} height={13} />
+      <Skeleton width={96} height={15} />
+    </View>
+  );
+}
+
+/** Failed (po.md §6): the row says so and offers "Thử lại"; no figure is shown as fact. */
+function RowError({
+  testID,
+  message,
+  retryLabel,
+  onRetry,
+}: {
+  testID: string;
+  message: string;
+  retryLabel: string;
+  onRetry?: () => void;
+}) {
+  return (
+    <View
+      testID={testID}
+      className="flex-row flex-wrap items-center justify-between gap-2"
+    >
+      <Text className="min-w-0 flex-1 font-sans text-[13px] leading-[17px] text-muted">
+        {message}
+      </Text>
+      {onRetry ? (
+        <Button
+          testID={`${testID}-retry`}
+          label={retryLabel}
+          variant="secondary"
+          size="sm"
+          onPress={onRetry}
+        />
+      ) : null}
+    </View>
+  );
 }

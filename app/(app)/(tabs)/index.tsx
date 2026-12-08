@@ -213,16 +213,16 @@ function OverviewTabContent() {
     ) : null;
   // On ink above the sheet when the money card comes first (the order shipped).
   const heroMoney = moneyInSheet ? null : moneyCard;
-  const todayCard =
-    ready && project ? (
-      <TodayOnSiteCard
-        address={project.address}
-        // Attendance is scoped to the caller's own worker without labor or pay access, so
-        // a head count would read "no worker on site" on a busy site.
-        workersOnSite={canPayLabor ? workersOnSite : undefined}
-        onLog={canManageLabor ? logToday : undefined}
-      />
-    ) : null;
+  // "Hôm nay" needs only the site: it does not wait for the expense list.
+  const todayCard = project ? (
+    <TodayOnSiteCard
+      address={project.address}
+      // Attendance is scoped to the caller's own worker without labor or pay access, so
+      // a head count would read "no worker on site" on a busy site.
+      workersOnSite={canPayLabor ? workersOnSite : undefined}
+      onLog={canManageLabor ? logToday : undefined}
+    />
+  ) : null;
 
   return (
     <InkSheetScreen
@@ -256,12 +256,12 @@ function OverviewTabContent() {
           onRetry={() => void invoices.refetch()}
         />
       ) : null}
-      {ready && project ? (
+      {project ? (
         <>
           {firstBlocks.map((block) =>
             block === "today" ? (
               <Fragment key="today">{todayCard}</Fragment>
-            ) : moneyInSheet ? (
+            ) : moneyInSheet && moneyCard ? (
               <View
                 key="money"
                 testID="overview-money-card"
@@ -283,30 +283,46 @@ function OverviewTabContent() {
                 // No bank-side filter exists on the phone yet: the bank row opens the same
                 // pair of lists as the company row (no new page).
                 onOpenBankRefunds={openRefunds}
+                // "Lương chưa trả" comes with the site; the two refund figures wait for the
+                // expense list: a skeleton per row, or "Không tải được…" with "Thử lại".
+                refundsState={
+                  invoices.data
+                    ? "ready"
+                    : invoices.isError
+                      ? "error"
+                      : "loading"
+                }
+                onRetryRefunds={() => void invoices.refetch()}
               />
-              <MonthSpendCard
-                buckets={metrics.buckets}
-                currentMonthKey={metrics.monthDelta.current.key}
-                totalCurrent={metrics.monthDelta.current.total}
-                totalDeltaPct={metrics.monthDelta.deltaPct}
-                onOpenExpenses={openExpenses}
-              />
-              <TypeTrendsCard
-                buckets={metrics.buckets}
-                onOpenExpenses={openExpenses}
-              />
+              {ready ? (
+                <>
+                  <MonthSpendCard
+                    buckets={metrics.buckets}
+                    currentMonthKey={metrics.monthDelta.current.key}
+                    totalCurrent={metrics.monthDelta.current.total}
+                    totalDeltaPct={metrics.monthDelta.deltaPct}
+                    onOpenExpenses={openExpenses}
+                  />
+                  <TypeTrendsCard
+                    buckets={metrics.buckets}
+                    onOpenExpenses={openExpenses}
+                  />
+                </>
+              ) : null}
             </>
           ) : null}
-          <AgendaCard
-            groups={agenda}
-            onOpenPlanning={() => router.navigate("/(app)/(tabs)/planning")}
-            onOpenTask={(task) =>
-              router.navigate({
-                pathname: "/(app)/(tabs)/planning",
-                params: { task: task.id, project: projectId ?? undefined },
-              })
-            }
-          />
+          {ready ? (
+            <AgendaCard
+              groups={agenda}
+              onOpenPlanning={() => router.navigate("/(app)/(tabs)/planning")}
+              onOpenTask={(task) =>
+                router.navigate({
+                  pathname: "/(app)/(tabs)/planning",
+                  params: { task: task.id, project: projectId ?? undefined },
+                })
+              }
+            />
+          ) : null}
         </>
       ) : null}
     </InkSheetScreen>
