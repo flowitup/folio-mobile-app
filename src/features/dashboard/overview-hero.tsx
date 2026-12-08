@@ -5,7 +5,7 @@ import { Icon } from "@/components/ui/icon";
 import { InkFigure } from "@/components/ui/ink-sheet-screen";
 import { RingGauge } from "@/components/ui/ring-gauge";
 import type { BudgetMetrics } from "@/lib/dashboard/overview-metrics";
-import { formatMoney } from "@/lib/format/money";
+import { formatMoney, formatPercent } from "@/lib/format/money";
 import { INK_BLOCK } from "@/theme/tokens";
 
 type Props = {
@@ -154,7 +154,7 @@ export function OverviewHero({
                 className="font-mono text-[22px] leading-[26px] text-on-ink-block"
                 testID="overview-ring-pct"
               >
-                {measured ? `${budget.pct}%` : "—"}
+                {measured ? formatPercent(budget.pct) : "—"}
               </Text>
               <Text className="font-sans text-[10px] uppercase tracking-[0.8px] text-ink-block-muted">
                 {t("project.spent")}
