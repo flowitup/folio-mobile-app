@@ -13,7 +13,8 @@ import { SELECTED_PROJECT_KEY } from "@/features/projects/selected-project-key";
 /**
  * A link, a notification or a tapped push can ask for a project the user cannot open (no
  * access, deleted). The shell still falls back to the stored or first project, as before, but
- * it now says so once instead of silently showing another site (J1-011).
+ * it now says so once instead of silently showing another site (J1-011). A list whose refresh
+ * failed is not used to decide (S-6): it may lack a project created a moment ago.
  */
 type ProjectsQuery = {
   data: { projects: { id: string }[]; total: number } | undefined;
@@ -152,6 +153,35 @@ describe("SelectedProjectProvider: a project the user cannot open", () => {
 
     expect(selected()).toBe("p1");
     expect(mockShowToast).not.toHaveBeenCalled();
+  });
+
+  it("does not answer from a list whose refresh failed", async () => {
+    const view = await renderShell();
+    // A project was just created, but the refetch of the list failed: the old list is kept,
+    // with the error, and the new project is not in it yet.
+    mockProjects = { ...loaded("p1", "p2"), isError: true };
+    await view.rerender(tree());
+    await act(() => shell.select("new"));
+    expect(mockShowToast).not.toHaveBeenCalled();
+
+    // The next refresh succeeds and brings it.
+    mockProjects = loaded("p1", "p2", "new");
+    await view.rerender(tree());
+    expect(selected()).toBe("new");
+    expect(mockShowToast).not.toHaveBeenCalled();
+  });
+
+  it("answers once a refresh succeeds without the project", async () => {
+    const view = await renderShell();
+    mockProjects = { ...loaded("p1", "p2"), isError: true };
+    await view.rerender(tree());
+    await act(() => shell.select("gone"));
+    expect(mockShowToast).not.toHaveBeenCalled();
+
+    mockProjects = loaded("p1", "p2");
+    await view.rerender(tree());
+    expect(mockShowToast).toHaveBeenCalledTimes(1);
+    expect(mockShowToast).toHaveBeenCalledWith(CANNOT_OPEN, "error");
   });
 
   it("answers each new ask for an unknown project", async () => {

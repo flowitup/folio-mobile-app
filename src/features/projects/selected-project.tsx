@@ -85,14 +85,16 @@ export function SelectedProjectProvider({ children }: PropsWithChildren) {
     list[0];
 
   // One the user cannot open (no access, deleted) still falls back to the stored or first
-  // project, but a toast says so once instead of silently showing another site.
+  // project, but a toast says so once instead of silently showing another site. A list whose
+  // refresh failed is the old one (a project created a moment ago is not in it yet): the check
+  // waits for a refresh that succeeds.
   useEffect(() => {
     if (!request || request === checked.current) return;
-    if (!projects.data || projects.isFetching) return;
+    if (!projects.data || projects.isFetching || projects.isError) return;
     checked.current = request;
     if (!list.some((p) => p.id === request.id))
       showToast(t("notFound.project"), "error");
-  }, [request, list, projects.data, projects.isFetching, t]);
+  }, [request, list, projects.data, projects.isFetching, projects.isError, t]);
 
   const value = useMemo<SelectedProjectValue>(
     () => ({
