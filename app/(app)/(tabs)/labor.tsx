@@ -82,6 +82,7 @@ import {
   MonthClosedBadge,
   useMonthClosureGuard,
 } from "@/features/labor/month-closure";
+import { PayMonth } from "@/features/labor/pay-month-sheet";
 import { WorkerProfileTab } from "@/features/labor/worker-profile-tab";
 import { RestrictedArea } from "@/features/labor/restricted-area";
 import {
@@ -602,6 +603,8 @@ function LaborTabContent() {
               {summary.isPending ? (
                 <ActivityIndicator className="my-6" color={tokens.ink} />
               ) : null}
+              {/* "Trả cả tháng 11" for the month viewed (C2, po.md §2.1; S3-MOB-7). */}
+              <PayMonth projectId={id} month={month} />
               <PaymentsPanel
                 rows={paymentRows}
                 canRecord={canManageInvoices}
