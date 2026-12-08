@@ -20,19 +20,31 @@ export function useUnknownProject(projectId: string | undefined): boolean {
     projectId &&
     projects.data?.projects.some((candidate) => candidate.id === projectId),
   );
-  const [recheck, setRecheck] = useState<"idle" | "running" | "done">("idle");
+  // The id that was asked for again, and whether that answer is in: one recheck per id, so a
+  // second id in the same mounted layout (a site shared a moment ago) gets its own.
+  const [recheck, setRecheck] = useState<{ id: string; done: boolean } | null>(
+    null,
+  );
   const loaded = Boolean(projects.data);
   const { refetch } = projects;
 
   useEffect(() => {
-    if (!projectId || !loaded || known || recheck !== "idle") return;
+    if (!projectId || !loaded || known || recheck?.id === projectId) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one recheck per id, by design
-    setRecheck("running");
-    void refetch().finally(() => setRecheck("done"));
+    setRecheck({ id: projectId, done: false });
+    void refetch().finally(() =>
+      setRecheck((current) =>
+        current?.id === projectId ? { id: projectId, done: true } : current,
+      ),
+    );
   }, [projectId, loaded, known, recheck, refetch]);
 
   return (
-    Boolean(projectId) && recheck === "done" && !known && !projects.isError
+    Boolean(projectId) &&
+    recheck?.id === projectId &&
+    recheck.done &&
+    !known &&
+    !projects.isError
   );
 }
 

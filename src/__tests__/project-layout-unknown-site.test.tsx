@@ -4,10 +4,16 @@
  * A site missing from a cached list is asked for once more before that.
  */
 
+import { QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import i18n from "@/i18n";
-import { ok, renderWithProviders } from "./helpers/release-qa-fixtures";
+import {
+  SAFE_AREA_METRICS,
+  ok,
+  renderWithProviders,
+} from "./helpers/release-qa-fixtures";
 
 import ProjectLayout from "../../app/(app)/(tabs)/projects/[id]/_layout";
 
@@ -122,6 +128,33 @@ describe("projects/[id] layout — unknown site", () => {
 
     expect(await screen.findByTestId("section-stack")).toBeTruthy();
     await waitFor(() => expect(projectsCalls()).toBe(2));
+    expect(screen.queryByTestId("unknown-project")).toBeNull();
+  });
+
+  it("asks again for a second id in the same layout before calling it unknown", async () => {
+    mockId = "zzz";
+    mockPath = "/projects/zzz/notes";
+    // 1st list: p1; recheck for zzz: p1; recheck for p3 (shared meanwhile): p1 and p3.
+    mockProjectIds = [["p1"], ["p1"], ["p1", "p3"]];
+    const view = await renderWithProviders(<ProjectLayout />);
+    expect(await screen.findByTestId("unknown-project")).toBeTruthy();
+    expect(projectsCalls()).toBe(2);
+
+    mockId = "p3";
+    mockPath = "/projects/p3/photos";
+    // Same providers, same query cache: the layout stays mounted with the next id.
+    await view.rerender(
+      <SafeAreaProvider initialMetrics={SAFE_AREA_METRICS}>
+        <QueryClientProvider client={view.queryClient}>
+          <ProjectLayout />
+        </QueryClientProvider>
+      </SafeAreaProvider>,
+    );
+
+    // Not "unknown" on the spot because the first id used up its recheck: p3 gets its own.
+    expect(screen.queryByTestId("unknown-project")).toBeNull();
+    expect(await screen.findByTestId("section-stack")).toBeTruthy();
+    await waitFor(() => expect(projectsCalls()).toBeGreaterThanOrEqual(3));
     expect(screen.queryByTestId("unknown-project")).toBeNull();
   });
 
