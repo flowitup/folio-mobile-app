@@ -5,6 +5,7 @@ import { Icon } from "@/components/ui/icon";
 import { InkFigure } from "@/components/ui/ink-sheet-screen";
 import { RingGauge } from "@/components/ui/ring-gauge";
 import type { BudgetMetrics } from "@/lib/dashboard/overview-metrics";
+import { BUTTON_MIN_HEIGHT } from "@/components/ui/button";
 import { formatMoney, formatPercent } from "@/lib/format/money";
 import { INK_BLOCK } from "@/theme/tokens";
 
@@ -54,6 +55,19 @@ type Props = {
   onAddRelease: () => void;
   onPayLabor: () => void;
 };
+
+/**
+ * Wave 7, item 5: the hero's controls are drawn at least the platform's touch minimum (44 pt
+ * iOS, 48 dp Android and the web build): "Chi phí / Giải ngân / Trả lương" were `h-11`, 38.5 pt
+ * on the phone (1rem = 14 pt there), and the "Khách đã trả" line 17 dp with a hit slop that
+ * TalkBack and uiautomator do not count. Object styles, never a function (css-interop).
+ */
+const HERO_TOUCH = { minHeight: BUTTON_MIN_HEIGHT.sm } as const;
+/** A link line of the hero: its text keeps its size, centred in a touch-size band. */
+const HERO_LINE_TOUCH = {
+  minHeight: BUTTON_MIN_HEIGHT.sm,
+  justifyContent: "center",
+} as const;
 
 /**
  * 1b ink hero of the overview: "Còn lại để chi" 40px mono figure with a 104px ring gauge
@@ -194,7 +208,8 @@ export function OverviewHero({
             testID="overview-add-invoice"
             accessibilityRole="button"
             onPress={onAddInvoice}
-            className="h-11 flex-1 flex-row items-center justify-center gap-1.5 rounded-xl bg-ink-block-accent active:opacity-70"
+            className="flex-1 flex-row items-center justify-center gap-1.5 rounded-xl bg-ink-block-accent active:opacity-70"
+            style={HERO_TOUCH}
           >
             <Icon name="plus" size={15} color={INK_BLOCK.bg} />
             <Text
@@ -210,7 +225,8 @@ export function OverviewHero({
             testID="overview-add-release"
             accessibilityRole="button"
             onPress={onAddRelease}
-            className="h-11 flex-1 items-center justify-center rounded-xl border border-ink-block-line active:opacity-70"
+            className="flex-1 items-center justify-center rounded-xl border border-ink-block-line active:opacity-70"
+            style={HERO_TOUCH}
           >
             <Text className="font-sans-medium text-[13px] text-on-ink-block">
               {t("dashboard.overview.addRelease")}
@@ -222,7 +238,8 @@ export function OverviewHero({
             testID="overview-pay-labor"
             accessibilityRole="button"
             onPress={onPayLabor}
-            className="h-11 flex-1 items-center justify-center rounded-xl border border-ink-block-line active:opacity-70"
+            className="flex-1 items-center justify-center rounded-xl border border-ink-block-line active:opacity-70"
+            style={HERO_TOUCH}
           >
             <Text className="font-sans-medium text-[13px] text-on-ink-block">
               {t("dashboard.overview.payLabor")}
@@ -260,9 +277,9 @@ function NotBankMoneyLine({
       testID="overview-not-bank-money-link"
       accessibilityRole="link"
       accessibilityLabel={text}
-      hitSlop={{ top: 14, bottom: 14 }}
       onPress={onPress}
-      className="mt-0.5 self-start active:opacity-70"
+      className="self-start active:opacity-70"
+      style={HERO_LINE_TOUCH}
     >
       {line}
     </Pressable>
@@ -271,7 +288,7 @@ function NotBankMoneyLine({
 
 /**
  * "Khách đã trả {amount}" (po.md §14.4, phone): opens the Chi phí list on the client payments.
- * The line keeps its text height; the hit slop gives it a 44 pt touch area.
+ * The link is drawn at least the touch minimum tall (`HERO_LINE_TOUCH`), its text centred.
  */
 function ClientPaidLine({
   label,
@@ -297,9 +314,9 @@ function ClientPaidLine({
       testID="overview-client-paid-link"
       accessibilityRole="link"
       accessibilityLabel={`${label}, ${amount}`}
-      hitSlop={{ top: 14, bottom: 14 }}
       onPress={onPress}
-      className="mt-0.5 self-start active:opacity-70"
+      className="self-start active:opacity-70"
+      style={HERO_LINE_TOUCH}
     >
       {text}
     </Pressable>

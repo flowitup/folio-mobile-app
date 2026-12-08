@@ -1,12 +1,14 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react-native";
+import { StyleSheet } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import i18n from "@/i18n";
 import {
   ProjectTopBar,
-  TOP_BAR_HIT_SLOP,
+  TOP_BAR_TOUCH,
 } from "@/components/shell/project-top-bar";
+import { BUTTON_MIN_HEIGHT } from "@/components/ui/button";
 import { ShellProvider } from "@/components/shell/shell-context";
 import { NeedsActionCard } from "@/features/dashboard/needs-action-card";
 
@@ -52,34 +54,7 @@ jest.mock("@/features/notes/notes-api", () => ({
   useMarkActivityRead: () => ({ mutate: jest.fn() }),
 }));
 
-type Slop = { top?: number; bottom?: number; left?: number; right?: number };
-type Tone = "paper" | "ink";
-
-const REM = 14;
-/** `h-10` / `w-10` buttons, the 36 pt avatar, and the row they share. */
-const BUTTON = 2.5 * REM;
-const AVATAR = 36;
-const ROW = Math.max(BUTTON, AVATAR);
-/** `gap-2` between the buttons. */
-const GAP = 0.5 * REM;
-/** `paddingTop: insets.top + 8`: the room above the row under the status bar. */
-const ROOM_ABOVE = 8;
-/** Room below the row inside the bar: ink has none, paper has `pb-2` and its 1 pt line. */
-const ROOM_BELOW: Record<Tone, number> = { ink: 0, paper: 0.5 * REM + 1 };
-/** Room right of the avatar: `pr-4` on ink, `px-3` on paper. */
-const ROOM_RIGHT: Record<Tone, number> = { ink: REM, paper: 0.75 * REM };
 const IOS_MIN = 44;
-const ANDROID_MIN = 48;
-
-/** Touch height of a button drawn `size` tall in the row, cut at the edges of the bar. */
-function touchHeight(size: number, slop: Slop, tone: Tone) {
-  const offset = (ROW - size) / 2;
-  return (
-    size +
-    Math.min(slop.top ?? 0, ROOM_ABOVE + offset) +
-    Math.min(slop.bottom ?? 0, ROOM_BELOW[tone] + offset)
-  );
-}
 
 async function renderBar(tone: Tone) {
   const queryClient = new QueryClient({
@@ -105,71 +80,55 @@ afterAll(async () => {
 });
 
 describe.each(["paper", "ink"] as const)("%s top bar", (tone) => {
-  it("keeps the layout the slops are computed for", async () => {
+  it("draws each control at least the platform's touch minimum, never through a hit slop", async () => {
     await renderBar(tone);
-    const bar = screen.getByTestId("project-top-bar").props.className as string;
-    expect(bar).toMatch(/\bgap-2\b/);
-    if (tone === "ink") {
-      expect(bar).toMatch(/\bpr-4\b/);
-      expect(bar).not.toMatch(/\bpb-/);
-    } else {
-      expect(bar).toMatch(/\bpx-3\b/);
-      expect(bar).toMatch(/\bpb-2\b/);
+    // Wave 7, item 5: Android measured 35 dp (h-10 is 35 pt on the phone, 1rem = 14 pt).
+    expect(TOP_BAR_TOUCH).toBe(BUTTON_MIN_HEIGHT.sm);
+    expect(TOP_BAR_TOUCH).toBeGreaterThanOrEqual(IOS_MIN);
+    const switcher = screen.getByTestId("top-bar-switcher");
+    expect(StyleSheet.flatten(switcher.props.style)).toMatchObject({
+      minHeight: TOP_BAR_TOUCH,
+    });
+    expect(switcher.props.className).not.toMatch(/\bh-10\b/);
+    for (const testID of ["top-bar-help", "top-bar-bell", "top-bar-account"]) {
+      const node = screen.getByTestId(testID);
+      expect(StyleSheet.flatten(node.props.style)).toMatchObject({
+        minWidth: TOP_BAR_TOUCH,
+        minHeight: TOP_BAR_TOUCH,
+      });
+      expect(node.props.className ?? "").not.toMatch(/\b[hw]-10\b/);
+      // The frame is the touch area: TalkBack and uiautomator measure it.
+      expect(node.props.hitSlop).toBeUndefined();
     }
-    expect(screen.getByTestId("top-bar-switcher").props.className).toMatch(
-      /\bh-10\b/,
-    );
-    // Drawn size unchanged.
-    for (const testID of ["top-bar-help", "top-bar-bell"]) {
-      expect(screen.getByTestId(testID).props.className).toMatch(
-        /\bh-10 w-10\b/,
+    expect(switcher.props.hitSlop).toBeUndefined();
+  });
+
+  it("keeps the three icon boxes side by side, with no gap between them", async () => {
+    await renderBar(tone);
+    const actions = screen.getByTestId("project-top-bar-actions");
+    expect(actions.props.className).toMatch(/\bflex-row\b/);
+    expect(actions.props.className).not.toMatch(/\bgap-/);
+  });
+});
+
+it("is 48 dp on Android and 44 pt on iOS (BUTTON_MIN_HEIGHT.sm)", () => {
+  jest.isolateModules(() => {
+    jest.doMock("react-native/Libraries/Utilities/Platform", () => {
+      const actual = jest.requireActual(
+        "react-native/Libraries/Utilities/Platform",
       );
-    }
+      return {
+        ...actual,
+        __esModule: true,
+        default: { ...(actual.default ?? actual), OS: "android" },
+        OS: "android",
+      };
+    });
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const android = require("@/components/ui/button");
+    expect(android.BUTTON_MIN_HEIGHT.sm).toBe(48);
   });
-
-  it("gives each button a touch area of at least 44 pt", async () => {
-    await renderBar(tone);
-    const drawn: Record<string, { size: number; width?: number }> = {
-      "top-bar-switcher": { size: BUTTON },
-      "top-bar-help": { size: BUTTON, width: BUTTON },
-      "top-bar-bell": { size: BUTTON, width: BUTTON },
-      "top-bar-account": { size: AVATAR, width: AVATAR },
-    };
-    for (const [testID, { size, width }] of Object.entries(drawn)) {
-      const slop = screen.getByTestId(testID).props.hitSlop as Slop;
-      expect(slop).toBeDefined();
-      const height = touchHeight(size, slop, tone);
-      expect(height).toBeGreaterThanOrEqual(IOS_MIN);
-      // The paper bar has room below the row for the Android size too.
-      if (tone === "paper") expect(height).toBeGreaterThanOrEqual(ANDROID_MIN);
-      if (width !== undefined) {
-        expect(
-          width + (slop.left ?? 0) + (slop.right ?? 0),
-        ).toBeGreaterThanOrEqual(IOS_MIN);
-      }
-    }
-  });
-
-  it("keeps the touch areas inside the bar's side padding", () => {
-    expect(TOP_BAR_HIT_SLOP.avatar.right).toBeLessThanOrEqual(ROOM_RIGHT[tone]);
-  });
-});
-
-it("never lets two neighbouring touch areas overlap", () => {
-  const { switcher, help, bell, avatar } = TOP_BAR_HIT_SLOP;
-  expect("right" in switcher).toBe(false);
-  // switcher | help
-  expect(help.left).toBeLessThanOrEqual(GAP);
-  // help | bell
-  expect(help.right + bell.left).toBeLessThanOrEqual(GAP);
-  // bell | avatar
-  expect(bell.right + avatar.left).toBeLessThanOrEqual(GAP);
-});
-
-it("stays under the status bar", () => {
-  for (const slop of Object.values(TOP_BAR_HIT_SLOP)) {
-    expect(slop.top).toBeLessThanOrEqual(ROOM_ABOVE + (ROW - BUTTON) / 2);
-  }
+  expect(BUTTON_MIN_HEIGHT.sm).toBe(44);
 });
 
 describe('home "Cần xử lý" rows', () => {
