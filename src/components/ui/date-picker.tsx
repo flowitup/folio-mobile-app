@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Modal, Platform, Pressable, Text, View } from "react-native";
 
 import { Button } from "@/components/ui/button";
+import { CalendarSheet } from "@/components/ui/calendar-sheet";
 import { ToastViewport } from "@/components/ui/toast";
 import { Eyebrow } from "@/components/ui/typography";
 import {
@@ -29,7 +30,9 @@ type Props = {
 };
 
 /**
- * Date field. iOS opens an inline spinner in a modal, Android the native dialog. A screen reader
+ * Date field. iOS opens an inline spinner in a modal (its `locale` is the app's language);
+ * Android (and the web build) opens the app's own calendar sheet, because the Android system
+ * dialog speaks the phone's language, not the app's (R5). A screen reader
  * hears the field's label with its value ("Ngày, 08/12/2026"), not the bare date. Drawn as the
  * other fields (design spec §1.1, L5, L8): sentence-case label 13 / 500, a field at least 48
  * high with a 1 px `lineStrong` edge, radius 12, 16 sp text.
@@ -54,12 +57,7 @@ export function DatePicker({
   };
   const [draft, setDraft] = useState<Date>(parseIsoDate(value) ?? new Date());
 
-  function handleChange(event: DateTimePickerEvent, date?: Date) {
-    if (Platform.OS === "android") {
-      setOpen(false);
-      if (event.type === "set" && date) onChange(toIsoDate(date));
-      return;
-    }
+  function handleChange(_event: DateTimePickerEvent, date?: Date) {
     if (date) setDraft(date);
   }
 
@@ -102,14 +100,36 @@ export function DatePicker({
         ) : null}
       </View>
 
-      {open && Platform.OS === "android" ? (
-        <DateTimePicker
-          value={draft}
-          mode="date"
-          locale={localeTag()}
-          onChange={handleChange}
-          {...bounds}
-        />
+      {open && Platform.OS !== "ios" ? (
+        <Modal
+          visible
+          transparent
+          animationType="fade"
+          onRequestClose={() => setOpen(false)}
+        >
+          <Pressable
+            className="flex-1 justify-end bg-scrim"
+            onPress={() => setOpen(false)}
+            importantForAccessibility="no"
+          >
+            <Pressable
+              className="rounded-t-[16px] bg-paper pb-6"
+              onPress={() => undefined}
+            >
+              <CalendarSheet
+                testID={testID ? `${testID}-calendar` : undefined}
+                initial={toIsoDate(draft)}
+                minimumDate={minimumDate}
+                maximumDate={maximumDate}
+                onCancel={() => setOpen(false)}
+                onChoose={(iso) => {
+                  setOpen(false);
+                  onChange(iso);
+                }}
+              />
+            </Pressable>
+          </Pressable>
+        </Modal>
       ) : null}
 
       {Platform.OS === "ios" ? (
