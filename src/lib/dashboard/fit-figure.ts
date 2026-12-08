@@ -33,7 +33,8 @@ export function fitFontSize(
 
 /**
  * Columns for a row of `count` cards in `width` points: all on one row while each card still
- * fits its widest figure at `minScale`, else two (the odd one spans the row below).
+ * fits its widest figure at `minScale`, else two (the odd one spans the row below), else one
+ * card per row (large text: F1, a figure must never end in "…").
  */
 export function kpiColumns(
   count: number,
@@ -41,9 +42,12 @@ export function kpiColumns(
   gap: number,
   minCardWidth: number,
 ): number {
-  if (count <= 2 || width <= 0) return count;
-  const perCard = (width - gap * (count - 1)) / count;
-  return perCard >= minCardWidth ? count : 2;
+  if (count <= 1 || width <= 0) return count;
+  const fits = (columns: number) =>
+    (width - gap * (columns - 1)) / columns >= minCardWidth;
+  if (fits(count)) return count;
+  if (count > 2 && fits(2)) return 2;
+  return 1;
 }
 
 /**

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Text, View } from "react-native";
+import { Text, View, useWindowDimensions } from "react-native";
 
 import { fitFontSize } from "@/lib/dashboard/fit-figure";
 
@@ -16,7 +16,9 @@ type Props = {
 
 /**
  * A money figure on one line that shrinks to its box (down to `minScale`) and wraps past that,
- * so it never ends in "…" — on native and on the web build alike.
+ * so it never ends in "…" — on native and on the web build alike. The phone draws the text
+ * `fontScale` times larger than `fontSize`, so the fit is computed for the box seen at that
+ * scale (F1: at large text a figure that fit at 100 % ran past `minimumFontScale` and was cut).
  */
 export function FitFigure({
   text,
@@ -26,7 +28,8 @@ export function FitFigure({
   testID,
 }: Props) {
   const [width, setWidth] = useState(0);
-  const fit = fitFontSize(text, width, size, minScale);
+  const { fontScale } = useWindowDimensions();
+  const fit = fitFontSize(text, width / Math.max(1, fontScale), size, minScale);
   return (
     <View
       testID={testID ? `${testID}-box` : undefined}
