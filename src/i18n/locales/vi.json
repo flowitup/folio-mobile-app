@@ -1057,7 +1057,7 @@
       "loadMore": "Tải thêm",
       "new": "Mới",
       "templates": "Mẫu",
-      "refundable": "Chi phí hoàn lại",
+      "refundable": "Hoàn tiền",
       "import": "Nhập",
       "noResults": "Không có tài liệu nào khớp với tìm kiếm này.",
       "allCompanies": "Tất cả công ty"
@@ -1189,7 +1189,7 @@
       "nameRequired": "Cần nhập tên."
     },
     "refundable": {
-      "title": "Chi phí hoàn lại",
+      "title": "Hoàn tiền",
       "add": "Thêm",
       "none": "Chưa theo dõi chi phí hoàn lại nào.",
       "allCompanies": "Mọi công ty",

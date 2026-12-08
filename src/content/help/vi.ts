@@ -243,7 +243,7 @@ export const helpCatalogueVi: HelpCatalogue = [
       "Trên một tài liệu, đẩy trạng thái đi tiếp — đã gửi, đã chấp nhận, đã thanh toán, đã hủy — và xuất ra PDF hoặc XLSX.",
       "“Nhân bản” chép lại một tài liệu; báo giá đã được chấp nhận thì bấm “Chuyển thành hóa đơn”.",
       "“Mẫu” chứa các mẫu báo giá và hóa đơn của bạn; “Dùng” tạo tài liệu mới từ một mẫu.",
-      "“Chi phí hoàn lại” theo dõi các chi phí công trình đang chờ hoàn: thêm chúng vào, đặt trạng thái, và cho biết công ty, ngân hàng hay cả hai đã hoàn.",
+      "“Hoàn tiền” theo dõi các chi phí công trình đang chờ hoàn: thêm chúng vào, đặt trạng thái, và cho biết công ty, ngân hàng hay cả hai đã hoàn.",
     ],
     whoCanDoIt:
       "Chỉ quản trị viên công ty. Người khác không thấy dòng này trong Menu.",

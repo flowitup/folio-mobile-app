@@ -78,3 +78,17 @@ describe('S4-W-1 [18A] a worker with no entry that day reads "Chưa chấm"', ()
     expect(at(vi, "worker.roster.upcoming")).toBe("Chưa đến");
   });
 });
+
+describe('S4-W-1 [D4] the refunds page is "Hoàn tiền", like its menu row', () => {
+  it("names the page and the Hóa đơn button that opens it after the menu row", () => {
+    expect(at(vi, "shellSheets.refunds")).toBe("Hoàn tiền");
+    expect(at(vi, "billing.refundable.title")).toBe("Hoàn tiền");
+    expect(at(vi, "billing.list.refundable")).toBe("Hoàn tiền");
+  });
+
+  it("says the same in the help text", () => {
+    const help = JSON.stringify(helpCatalogueVi);
+    expect(help).toContain("“Hoàn tiền” theo dõi các chi phí công trình đang chờ hoàn");
+    expect(help).not.toContain("“Chi phí hoàn lại”");
+  });
+});
