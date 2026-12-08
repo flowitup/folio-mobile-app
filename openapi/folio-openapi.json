@@ -3585,6 +3585,14 @@
             "default": null,
             "title": "Iban"
           },
+          "legal_mentions": {
+            "anyOf": [
+              { "additionalProperties": true, "type": "object" },
+              { "type": "null" }
+            ],
+            "default": null,
+            "title": "Legal Mentions"
+          },
           "legal_name": {
             "anyOf": [
               { "maxLength": 255, "minLength": 1, "type": "string" },

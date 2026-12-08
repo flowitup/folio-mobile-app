@@ -10789,6 +10789,13 @@ export interface components {
        */
       iban: string | null;
       /**
+       * Legal Mentions
+       * @default null
+       */
+      legal_mentions: {
+        [key: string]: unknown;
+      } | null;
+      /**
        * Legal Name
        * @default null
        */
