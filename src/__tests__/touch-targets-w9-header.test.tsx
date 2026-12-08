@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
 
 import { BUTTON_MIN_HEIGHT } from "@/components/ui/button";
-import { ScreenHeader } from "@/components/ui/screen-header";
+import { ScreenHeader, backArrowFrame } from "@/components/ui/screen-header";
 import "@/i18n";
 
 /**
@@ -35,13 +35,44 @@ describe("ScreenHeader back arrow (wave 9)", () => {
     expect(style).toMatchObject({ width: MIN, height: MIN });
     expect(node.props.hitSlop).toBeUndefined();
     expect(node.props.className ?? "").not.toMatch(/\bh-10\b|\bw-10\b/);
-    // The slot in the row is what `h-10 w-10` took on the phone: 35 pt, so nothing moves.
+    // The slot in the row is what `-ml-1.5 h-10 w-10` took on the phone: 35 − 5.25 pt across,
+    // 35 pt down, so the title and the bar's height do not move.
     const grow = -(style.marginVertical as number);
     expect(MIN - 2 * grow).toBe(35);
-    expect(MIN + (style.marginRight as number) - grow).toBe(35);
-    // The chevron stays where `-ml-1.5` (5.25 pt) put it.
-    expect((style.marginLeft as number) + grow).toBeCloseTo(-5.25);
+    expect(
+      (style.marginLeft as number) + MIN + (style.marginRight as number),
+    ).toBeCloseTo(35 - 5.25);
+    // Never left of the screen: the bar's pl-3 is 10.5 pt on the phone.
+    expect(10.5 + (style.marginLeft as number)).toBeGreaterThanOrEqual(0);
     await fireEvent.press(node);
     expect(mockBack).toHaveBeenCalled();
+  });
+});
+
+describe("backArrowFrame (TL wave 9, MUST-FIX 2)", () => {
+  it.each([
+    ["iOS", 44, 14],
+    ["Android", 48, 14],
+    ["web build", 48, 16],
+  ])(
+    "%s: the frame starts inside the bar and the title keeps its place",
+    (_platform, touch, rem) => {
+      const frame = backArrowFrame(touch, rem);
+      expect(frame).toMatchObject({ width: touch, height: touch });
+      // Inside the bar's left padding (pl-3), never past the screen's edge.
+      expect(0.75 * rem + frame.marginLeft).toBeGreaterThanOrEqual(0);
+      // Takes in the row what `-ml-1.5 w-10` took: the title does not move.
+      expect(frame.marginLeft + touch + frame.marginRight).toBeCloseTo(
+        2.5 * rem - 0.375 * rem,
+      );
+      // Takes 2.5 rem of the bar's height, as `h-10` did.
+      expect(touch + 2 * frame.marginVertical).toBeCloseTo(2.5 * rem);
+    },
+  );
+
+  it("Android: the left margin stops at the bar's padding (−10.5), the rest goes right (−7.75)", () => {
+    const frame = backArrowFrame(48, 14);
+    expect(frame.marginLeft).toBeCloseTo(-10.5);
+    expect(frame.marginRight).toBeCloseTo(-7.75);
   });
 });
