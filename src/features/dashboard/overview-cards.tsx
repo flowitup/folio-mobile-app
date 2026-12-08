@@ -308,7 +308,8 @@ export function TypeTrendsCard({
 
 const AGENDA_PILL = {
   overdue: { box: "bg-negative-tint", text: "text-negative" },
-  today: { box: "bg-accent-tint", text: "text-accent-ink" },
+  // Ink on the accent tint: the accent text colour stays under 4.5:1 there.
+  today: { box: "bg-accent-tint", text: "text-ink" },
 } as const;
 
 /**

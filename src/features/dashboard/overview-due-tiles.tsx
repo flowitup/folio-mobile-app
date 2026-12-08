@@ -31,7 +31,7 @@ export function OverviewDueTiles({
   return (
     <View className="flex-row gap-2.5" testID="overview-due-tiles">
       <View className="flex-1 rounded-[18px] bg-warning-tint p-3.5">
-        <Text className="font-sans text-[11px] uppercase tracking-[1.1px] text-warning">
+        <Text className="font-sans text-[11px] uppercase tracking-[1.1px] text-ink">
           {t("dashboard.overview.unpaid")}
         </Text>
         <FitFigure
@@ -68,7 +68,7 @@ export function OverviewDueTiles({
         ) : null}
       </View>
       <View className="flex-1 rounded-[18px] bg-accent-tint p-3.5">
-        <Text className="font-sans text-[11px] uppercase tracking-[1.1px] text-accent-ink">
+        <Text className="font-sans text-[11px] uppercase tracking-[1.1px] text-ink">
           {t("dashboard.overview.awaitingRefund")}
         </Text>
         <FitFigure

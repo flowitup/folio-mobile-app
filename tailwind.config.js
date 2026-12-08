@@ -28,6 +28,7 @@ module.exports = {
         "positive-tint": "var(--positive-tint)",
         warning: "var(--warning)",
         "warning-tint": "var(--warning-tint)",
+        "warning-ink": "var(--warning-ink)",
         negative: "var(--negative)",
         "negative-tint": "var(--negative-tint)",
         scrim: "var(--scrim)",
@@ -39,6 +40,7 @@ module.exports = {
         "ink-block-line": "#3d372f",
         "ink-block-tile": "#2c2a26",
         "ink-block-accent": "#ee9552",
+        "ink-block-negative": "#d0785f",
         // Legacy names still used by screens written before the design pass.
         primary: "var(--ink)",
         "primary-foreground": "var(--on-ink)",

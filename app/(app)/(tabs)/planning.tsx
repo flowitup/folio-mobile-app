@@ -40,7 +40,7 @@ import { refreshKeys, usePullToRefresh } from "@/lib/query/use-pull-to-refresh";
 
 const PRIORITY_CLASS = {
   urgent: "text-negative",
-  high: "text-warning",
+  high: "text-warning-ink",
   medium: "text-muted",
   low: "text-muted",
 } as const;

@@ -97,11 +97,11 @@ export function LaborKpis({ days, cost, unpaid, showPay = true }: KpiProps) {
       ) : null}
       {showPay ? (
         <View className="flex-1 rounded-[14px] border border-line bg-warning-tint p-3">
-          <Text className="font-sans text-[11.5px] text-warning">
+          <Text className="font-sans text-[11.5px] text-ink">
             {t("labor.kpi.unpaid")}
           </Text>
           <FitFigure
-            className="mt-0.5 font-mono text-warning"
+            className="mt-0.5 font-mono text-ink"
             testID="labor-kpi-unpaid"
             text={formatMoney(unpaid)}
             size={LABOR_KPI_SIZE}
@@ -458,7 +458,7 @@ export function PaymentsPanel({
                   <Text
                     className={
                       due > 0
-                        ? "font-mono-bold text-warning"
+                        ? "font-mono-bold text-warning-ink"
                         : "font-mono-bold text-muted"
                     }
                   >

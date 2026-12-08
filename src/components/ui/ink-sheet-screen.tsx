@@ -109,7 +109,7 @@ export function InkFigure({
   return (
     <Text
       testID={testID}
-      className={`font-mono ${negative ? "text-negative" : "text-on-ink-block"}`}
+      className={`font-mono ${negative ? "text-ink-block-negative" : "text-on-ink-block"}`}
       style={{ fontSize: size, lineHeight, letterSpacing: -size * 0.03 }}
       numberOfLines={1}
       adjustsFontSizeToFit

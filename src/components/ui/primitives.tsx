@@ -47,12 +47,13 @@ export function Card({
 }
 
 type BadgeTone = "neutral" | "success" | "warning" | "danger" | "accent";
+// Text on the accent and warning tints is ink: their text colours stay under 4.5:1 there.
 const BADGE_TONE: Record<BadgeTone, { box: string; text: string }> = {
   neutral: { box: "bg-paper-2", text: "text-muted" },
   success: { box: "bg-positive-tint", text: "text-positive" },
-  warning: { box: "bg-warning-tint", text: "text-warning" },
+  warning: { box: "bg-warning-tint", text: "text-ink" },
   danger: { box: "bg-negative-tint", text: "text-negative" },
-  accent: { box: "bg-accent-tint", text: "text-accent-ink" },
+  accent: { box: "bg-accent-tint", text: "text-ink" },
 };
 
 /** Tinted pill chip (11.5px/500) — shift chips, payment states, statuses. */

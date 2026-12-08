@@ -550,7 +550,7 @@ export default function ProjectChiffrageSection() {
             </Text>
           </View>
           {data.unpriced_article_count > 0 ? (
-            <Text className="mt-1 text-xs text-warning">
+            <Text className="mt-1 text-xs text-warning-ink">
               {t("chiffrage.unpricedCount", {
                 count: data.unpriced_article_count,
               })}

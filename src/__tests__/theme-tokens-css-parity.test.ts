@@ -57,6 +57,7 @@ describe("design tokens", () => {
     expect(colors["ink-block-line"]).toBe(INK_BLOCK.line);
     expect(colors["ink-block-tile"]).toBe(INK_BLOCK.tile);
     expect(colors["ink-block-accent"]).toBe(INK_BLOCK.accent);
+    expect(colors["ink-block-negative"]).toBe(INK_BLOCK.negative);
   });
 
   it("worker colors prefer the role color and cycle the default palette", () => {

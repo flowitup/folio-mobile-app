@@ -1,5 +1,6 @@
 import { Text, View } from "react-native";
 
+import { readableTextOn } from "@/theme/contrast";
 import { initialOf, useTokens } from "@/theme/tokens";
 
 type Props = {
@@ -7,7 +8,7 @@ type Props = {
   size?: number;
   /** Fill color; defaults to the paper-2 "account" avatar with a 1px line border. */
   color?: string;
-  /** Initial color when `color` is set (white by default). */
+  /** Initial color when `color` is set (white, or ink on a light fill such as the orange accent). */
   textColor?: string;
   /** Square tile with the Fraunces initial (project switcher) instead of a round Inter avatar. */
   square?: boolean;
@@ -26,7 +27,8 @@ export function Avatar({
   const tokens = useTokens();
   const fill = color ?? (square ? tokens.ink : tokens.paper2);
   const textColor =
-    textColorProp ?? (color ? "#ffffff" : square ? tokens.onInk : tokens.ink);
+    textColorProp ??
+    (color ? readableTextOn(color) : square ? tokens.onInk : tokens.ink);
   return (
     <View
       testID={testID}

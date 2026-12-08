@@ -17,16 +17,18 @@ export const LIGHT = {
   line2: "#d6cdbb",
   ink: "#1a1a1a",
   ink2: "#2c2a26",
-  muted: "#8a8479",
-  muted2: "#b8b1a4",
+  // Text tokens: the web's shipped values, WCAG AA on paper and cards (see global.css).
+  muted: "#6b665d",
+  muted2: "#8a8479",
   onInk: "#f5f1ea",
   accent: "#e8843c",
-  accentInk: "#b96523",
+  accentInk: "#a35a1f",
   accentTint: "#fbe7d4",
   positive: "#5a7a4a",
   positiveTint: "#e6ecdc",
   warning: "#c98e2b",
   warningTint: "#f5e9cf",
+  warningInk: "#8e6418",
   negative: "#b3543d",
   negativeTint: "#f3dccf",
   scrim: "rgba(26,26,26,0.35)",
@@ -52,6 +54,7 @@ export const DARK: Tokens = {
   positiveTint: "#26301f",
   warning: "#d9a44a",
   warningTint: "#372b14",
+  warningInk: "#d9a44a",
   negative: "#d0785f",
   negativeTint: "#3a2119",
   scrim: "rgba(0,0,0,0.55)",
@@ -77,6 +80,8 @@ export const INK_BLOCK = {
   positiveTint: DARK.positiveTint,
   warning: DARK.warning,
   warningTint: DARK.warningTint,
+  // Negative amounts on the ink block: the light-scheme negative is 3.5:1 on ink, the dark one 5.4:1.
+  negative: DARK.negative,
 } as const;
 
 /** Maps the camelCase token name to the `--kebab` variable declared in global.css. */
@@ -98,6 +103,7 @@ export const CSS_VARIABLE_NAMES: Record<keyof Tokens, string> = {
   positiveTint: "--positive-tint",
   warning: "--warning",
   warningTint: "--warning-tint",
+  warningInk: "--warning-ink",
   negative: "--negative",
   negativeTint: "--negative-tint",
   scrim: "--scrim",

@@ -12,6 +12,6 @@ describe("SearchInput", () => {
       <SearchInput testID="search" placeholder="Search" className="flex-1" />,
     );
     const input = screen.getByTestId("search");
-    expect(input.props.placeholderTextColor).toBe("#b8b1a4");
+    expect(input.props.placeholderTextColor).toBe("#8a8479");
   });
 });

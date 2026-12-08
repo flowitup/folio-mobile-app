@@ -88,14 +88,14 @@ export function PurseCard({
           {label}
         </Text>
         <Text
-          className={`font-sans text-[11px] leading-[14px] ${pct > 100 || unfunded ? "text-negative" : "text-ink-block-muted"}`}
+          className={`font-sans text-[11px] leading-[14px] ${pct > 100 || unfunded ? "text-ink-block-negative" : "text-ink-block-muted"}`}
           testID={`${testID}-pct`}
         >
           {unfunded ? t("invoices.summary.unfunded") : `${pct} %`}
         </Text>
       </View>
       <Text
-        className={`mt-1.5 font-mono text-base leading-5 ${over ? "text-negative" : "text-on-ink-block"}`}
+        className={`mt-1.5 font-mono text-base leading-5 ${over ? "text-ink-block-negative" : "text-on-ink-block"}`}
         numberOfLines={1}
         adjustsFontSizeToFit
         testID={`${testID}-figure`}
@@ -167,7 +167,7 @@ export function PendingRefundBanner({
         <Text className="font-mono">{formatMoney(total)}</Text>
       </Text>
       {onPress ? (
-        <Text className="font-sans-semibold text-xs text-accent-ink">
+        <Text className="font-sans-semibold text-xs text-ink">
           {t("expenses.view")} ›
         </Text>
       ) : null}

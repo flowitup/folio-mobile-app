@@ -39,7 +39,7 @@ const NOOP_REFETCH = () => {};
 /** Status colors of the 2a list: sent warning, accepted / paid positive, overdue negative, rest muted. */
 const STATUS_CLASS: Record<BillingDocumentStatus, string> = {
   draft: "text-muted",
-  sent: "text-warning",
+  sent: "text-warning-ink",
   accepted: "text-positive",
   rejected: "text-negative",
   expired: "text-muted",

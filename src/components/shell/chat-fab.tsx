@@ -75,7 +75,7 @@ export function ChatFab() {
           testID="chat-fab-badge"
           className="absolute -right-[3px] -top-[3px] h-5 min-w-5 items-center justify-center rounded-full border-2 border-paper bg-accent px-[5px]"
         >
-          <Text className="font-mono-bold text-[11px] text-white">
+          <Text className="font-mono-bold text-[11px] text-ink-block">
             {unread}
           </Text>
         </View>
