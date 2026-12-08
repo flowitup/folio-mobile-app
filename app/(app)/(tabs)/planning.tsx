@@ -33,7 +33,7 @@ import {
   useUpdateTask,
 } from "@/features/tasks/tasks-api";
 import type { Task, TaskStatus } from "@/features/tasks/tasks-api";
-import { userDisplayName } from "@/lib/auth/user-display-name";
+import { memberDisplayName } from "@/lib/companies/member-display";
 import { toIsoDate } from "@/lib/format/date";
 import { useRefetchOnFocus } from "@/lib/query/use-refetch-on-focus";
 import { useTokens } from "@/theme/tokens";
@@ -125,9 +125,11 @@ export default function PlanningTab() {
     return map;
   }, [tasks.data]);
   const laneTasks = byLane.get(lane) ?? [];
+  // Name, else contact, else the role word: a worker gets the others' e-mail and phone as
+  // null (D1), and an account without a name must still read as someone, never as nothing.
   const assignees = (members.data ?? []).map((member) => ({
     value: member.user_id,
-    label: userDisplayName(member),
+    label: memberDisplayName(member, t),
   }));
   // An assignee missing from the project's members (a company admin reads every project)
   // still shows, as "someone outside the project team".

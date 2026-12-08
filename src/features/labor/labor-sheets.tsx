@@ -338,7 +338,7 @@ export const WorkerFormSheet = forwardRef<WorkerFormHandle, WorkerFormProps>(
                 { value: NO_ACCOUNT, label: t("labor.workers.accountNone") },
                 ...(members.data ?? []).map((member) => ({
                   value: member.user_id,
-                  label: accountOptionLabel(member),
+                  label: accountOptionLabel(member, t),
                 })),
               ]}
               onChange={(value) =>

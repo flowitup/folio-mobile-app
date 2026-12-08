@@ -27,6 +27,7 @@ import type {
 } from "@/features/projects/members-api";
 import { projectCan, useProject } from "@/features/projects/projects-api";
 import { accountContact } from "@/lib/auth/user-display-name";
+import { memberDisplayName } from "@/lib/companies/member-display";
 import { formatDate } from "@/lib/format/date";
 import { useRefetchOnFocus } from "@/lib/query/use-refetch-on-focus";
 import { refreshKeys, usePullToRefresh } from "@/lib/query/use-pull-to-refresh";
@@ -119,13 +120,17 @@ export default function ProjectMembersSection() {
           <View className="flex-row items-center justify-between">
             <View className="flex-1 pr-2">
               <Text
+                testID={`member-name-${member.user_id}`}
                 className="text-base font-medium text-primary"
                 numberOfLines={1}
               >
-                {memberLabel(member)}
+                {memberDisplayName(member, t)}
               </Text>
               {memberContact(member) ? (
-                <Text className="text-xs text-muted-foreground">
+                <Text
+                  testID={`member-contact-${member.user_id}`}
+                  className="text-xs text-muted-foreground"
+                >
                   {memberContact(member)}
                 </Text>
               ) : null}
@@ -224,7 +229,7 @@ export default function ProjectMembersSection() {
       <ConfirmDialog
         visible={removing !== null}
         title={t("members.removeConfirm", {
-          email: removing ? memberLabel(removing) : "",
+          email: removing ? memberDisplayName(removing, t) : "",
         })}
         confirmLabel={t("members.remove")}
         cancelLabel={t("common.cancel")}
@@ -245,13 +250,9 @@ export default function ProjectMembersSection() {
 
 /**
  * A phone sign-up has no real e-mail: the backend stores a synthetic address, which must not
- * be shown. Name first, then the real e-mail, then the current phone (the address keeps the
- * number the account signed up with).
+ * be shown; the current phone stands in (the address keeps the number the account signed up
+ * with). A worker of the site gets the others' e-mail and phone as null (D1): no line then.
  */
 function memberContact(member: ProjectMember): string | null {
   return accountContact(member.email, member.phone);
-}
-
-function memberLabel(member: ProjectMember): string {
-  return member.display_name?.trim() || memberContact(member) || member.email;
 }

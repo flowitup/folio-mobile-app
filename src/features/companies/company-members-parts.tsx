@@ -156,7 +156,7 @@ export function MemberRow({
           className="flex-1 pr-2 font-sans-medium text-[14px] text-ink"
           numberOfLines={1}
         >
-          {memberDisplayName(member)}
+          {memberDisplayName(member, t)}
         </Text>
         <Badge
           label={t(`companies.x.${member.role}`)}
@@ -164,7 +164,9 @@ export function MemberRow({
         />
       </View>
       <Text className="mt-0.5 font-sans text-[11.5px] text-muted">
-        {memberSecondaryLabel(member)} ·{" "}
+        {memberSecondaryLabel(member)
+          ? `${memberSecondaryLabel(member)} · `
+          : ""}
         {t("companies.admin.manage.attached.attachedAt")}{" "}
         {formatDate(member.attached_at)}
         {member.is_primary
