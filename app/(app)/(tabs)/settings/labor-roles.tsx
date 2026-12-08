@@ -1,4 +1,5 @@
 import type { BottomSheetModal } from "@gorhom/bottom-sheet";
+import { Redirect } from "expo-router";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -28,6 +29,7 @@ import {
   useUpdateLaborRole,
 } from "@/features/labor/labor-api";
 import type { LaborRole } from "@/features/labor/labor-api";
+import { useCompanyListsGate } from "@/features/labor/use-worker-mode";
 import { isHexColor, laborRoleLabel } from "@/lib/labor/labor-role-label";
 import { useRefetchOnFocus } from "@/lib/query/use-refetch-on-focus";
 import { refreshKeys, usePullToRefresh } from "@/lib/query/use-pull-to-refresh";
@@ -59,7 +61,9 @@ export default function LaborRolesScreen() {
       selected.role === "admin" ||
       selected.role === "manager"
     : isCompanyAdminOrManager(user, companyId);
-  const roles = useLaborRoles(companyId);
+  // A worker is sent back to Cài đặt below: the list is not read for them.
+  const gate = useCompanyListsGate();
+  const roles = useLaborRoles(gate.hidden ? undefined : companyId);
   useRefetchOnFocus(roles.refetch);
   const pullToRefresh = usePullToRefresh(
     [refreshKeys.laborRoles, refreshKeys.companies],
@@ -105,6 +109,17 @@ export default function LaborRolesScreen() {
       );
     } else create.mutate({ name: trimmed, color }, done);
   }
+
+  // A worker has no row for this list in Cài đặt (B8 = A, SM ruling D2); only the address
+  // brings one here, and goes back to Cài đặt. Client only: the route still answers.
+  if (gate.pending)
+    return (
+      <View className="flex-1 bg-paper">
+        <ScreenHeader title={t("laborRoles.title")} back />
+        <ActivityIndicator className="mt-8" testID="roles-gate-pending" />
+      </View>
+    );
+  if (gate.hidden) return <Redirect href="/settings" />;
 
   return (
     <View className="flex-1 bg-paper">

@@ -1,3 +1,4 @@
+import { Redirect } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator, ScrollView, View } from "react-native";
@@ -9,6 +10,7 @@ import { ScreenHeader } from "@/components/ui/screen-header";
 import { Select } from "@/components/ui/select";
 import { useMyCompanies } from "@/features/companies/companies-api";
 import { PaymentMethodsSection } from "@/features/companies/payment-methods-section";
+import { useCompanyListsGate } from "@/features/labor/use-worker-mode";
 import { refreshKeys, usePullToRefresh } from "@/lib/query/use-pull-to-refresh";
 
 /** Payment methods per attached company (primary by default); management needs superadmin or company admin. */
@@ -24,6 +26,18 @@ export default function PaymentMethodsScreen() {
   const pullToRefresh = usePullToRefresh([refreshKeys.companies], {
     refetch: [refreshUser],
   });
+  const gate = useCompanyListsGate();
+
+  // A worker has no row for this list in Cài đặt (B8 = A, SM ruling D2); only the address
+  // brings one here, and goes back to Cài đặt. Client only: the route still answers.
+  if (gate.pending)
+    return (
+      <View className="flex-1 bg-paper">
+        <ScreenHeader title={t("paymentMethods.title")} back />
+        <ActivityIndicator className="mt-8" testID="pm-gate-pending" />
+      </View>
+    );
+  if (gate.hidden) return <Redirect href="/settings" />;
 
   return (
     <View className="flex-1 bg-paper">

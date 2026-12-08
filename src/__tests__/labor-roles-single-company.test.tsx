@@ -63,6 +63,10 @@ jest.mock("@/features/projects/selected-project", () => ({
 jest.mock("@/lib/query/use-refetch-on-focus", () => ({
   useRefetchOnFocus: jest.fn(),
 }));
+// Not a worker: the B8 gate of the screen lets this user in (its own suite covers it).
+jest.mock("@/features/labor/use-worker-mode", () => ({
+  useCompanyListsGate: () => ({ hidden: false, pending: false }),
+}));
 
 async function renderScreen() {
   await render(

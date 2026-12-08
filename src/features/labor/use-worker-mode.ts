@@ -54,11 +54,29 @@ function useWorkerModeOn(
  * (no selected project) nothing is hidden.
  */
 export function useHidesCompanyLists(): boolean {
+  return useCompanyListsGate().hidden;
+}
+
+/**
+ * `useHidesCompanyLists` for the two screens themselves, which a worker can still open by
+ * address (a typed URL on the web build, a deep link): `pending` is true while the answer can
+ * still change (the site list or this user's roster is loading), so a screen waits instead of
+ * showing a worker the list for a moment, or sending an unlinked member away too early.
+ */
+export function useCompanyListsGate(): { hidden: boolean; pending: boolean } {
   const { user } = useAuth();
   const selected = useOptionalSelectedProject();
   const project = selected?.project;
-  const { workerMode } = useWorkerModeOn(project, selected?.projectId ?? "");
-  return workerMode && !isCompanyAdminOrManager(user, project?.company_id);
+  const { workerMode, pending } = useWorkerModeOn(
+    project,
+    selected?.projectId ?? "",
+  );
+  const hidden =
+    workerMode && !isCompanyAdminOrManager(user, project?.company_id);
+  return {
+    hidden,
+    pending: Boolean(selected?.isPending) || (hidden && pending),
+  };
 }
 
 /**
