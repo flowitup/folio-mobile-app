@@ -64,13 +64,14 @@ const READING =
 async function renderBody(
   equation = explainerEquation(bankParts(), RESULT),
   onRetry = jest.fn(),
+  reading = READING,
 ) {
   await render(
     <ExplainerSheetBody
       name="Chưa giải ngân"
       context="Nhà 5 – Vitry · đến 08/12/2026"
       equation={equation}
-      reading={READING}
+      reading={reading}
       onRetry={onRetry}
       onClose={jest.fn()}
     />,
@@ -150,6 +151,14 @@ describe("ExplainerSheetBody", () => {
     expect(screen.getByText("Chưa đủ số để hiện phép tính này.")).toBeTruthy();
     await fireEvent.press(screen.getByTestId("error-state-retry"));
     expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it("never draws the equation as an image without a name: no sentence gives the error state", async () => {
+    await renderBody(explainerEquation(bankParts(), RESULT), jest.fn(), "  ");
+    expect(screen.queryByTestId("explainer-equation")).toBeNull();
+    expect(screen.queryByText(CARD_STRING)).toBeNull();
+    expect(screen.getByText("Không tải được")).toBeTruthy();
+    expect(screen.getByTestId("error-state-retry")).toBeTruthy();
   });
 
   it("puts label and amount side by side below 1.3, the amount on one line", async () => {

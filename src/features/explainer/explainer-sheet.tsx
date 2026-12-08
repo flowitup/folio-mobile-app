@@ -23,8 +23,12 @@ type BodyProps = {
   /** "{site} · đến {date}": the rest of the sub-line, after the name. */
   context?: string;
   equation: ExplainerEquation;
-  /** The sentence that reads the equation, after the label "Đọc là:" (same words as the web). */
-  reading?: string;
+  /**
+   * The sentence that reads the equation, after the label "Đọc là:" (same words as the web).
+   * Required: it is the equation's only name for VoiceOver and TalkBack, so an empty sentence
+   * gives the error state, never an image without a name (TL should-fix 1, 23:19Z).
+   */
+  reading: string;
   onClose?: () => void;
   onRetry: () => void;
   /** What a sheet adds under the sentence: its "Không trừ:" note, its links to today's lists. */
@@ -151,6 +155,8 @@ export function ExplainerSheetBody({
   const tokens = useTokens();
   const stacked = useLargeText();
   const readAs = t("explainer.readAs");
+  const sentence = reading.trim();
+  const shown = equation.ok && sentence.length > 0;
   return (
     <View testID="explainer-sheet" className="px-4 pb-2">
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
@@ -194,13 +200,13 @@ export function ExplainerSheetBody({
       >
         {context ? `${name} · ${context}` : name}
       </Text>
-      {equation.ok ? (
+      {shown ? (
         <>
           <View
             testID="explainer-equation"
             accessible
             accessibilityRole="image"
-            accessibilityLabel={reading ? `${readAs} ${reading}` : undefined}
+            accessibilityLabel={`${readAs} ${sentence}`}
             style={{ marginTop: 8 }}
           >
             {equation.parts.map((part: ExplainerPart) => (
@@ -223,15 +229,13 @@ export function ExplainerSheetBody({
               result
             />
           </View>
-          {reading ? (
-            <Text
-              testID="explainer-reading"
-              style={{ ...LABEL, marginTop: 12, color: tokens.ink }}
-            >
-              <Text style={{ fontFamily: "Inter_600SemiBold" }}>{readAs}</Text>{" "}
-              {reading}
-            </Text>
-          ) : null}
+          <Text
+            testID="explainer-reading"
+            style={{ ...LABEL, marginTop: 12, color: tokens.ink }}
+          >
+            <Text style={{ fontFamily: "Inter_600SemiBold" }}>{readAs}</Text>{" "}
+            {sentence}
+          </Text>
           {children}
         </>
       ) : (
