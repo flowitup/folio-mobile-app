@@ -94,6 +94,7 @@ describe("Ghi chú touch frames (wave 9)", () => {
     const { node, style } = flat("notes-categories");
     expect(node.props.className ?? "").not.toMatch(/max-h-/);
     expect(style.flexGrow).toBe(0);
+    expect(style.flexShrink).toBe(0);
     await fireEvent.press(screen.getByTestId("notes-cat-delivery"));
     expect(
       screen.getByTestId("notes-cat-delivery-pill").props.className,

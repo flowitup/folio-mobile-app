@@ -7,14 +7,15 @@ import { BUTTON_MIN_HEIGHT } from "@/components/ui/button";
  * Wave 9: each chip's frame is at least the platform's touch minimum (44 pt iOS, 48 dp Android
  * and the web build); the 34px pill keeps its drawn size inside it (Android measured the chips
  * 34 dp tall). Object styles, never a function (css-interop). The scroller no longer caps its
- * height at the pill's (`max-h-[34px]`): it does not grow (`flexGrow: 0`), so it is as tall as
- * its frames.
+ * height at the pill's (`max-h-[34px]`): it neither grows nor shrinks (`flexGrow: 0`,
+ * `flexShrink: 0`; a shrinking scroller in a fixed-height column would cut the frames), so it
+ * is as tall as its frames.
  */
 const CHIP_ROW_TOUCH = {
   minHeight: BUTTON_MIN_HEIGHT.sm,
   justifyContent: "center",
 } as const;
-const CHIP_ROW_SCROLL = { flexGrow: 0 } as const;
+const CHIP_ROW_SCROLL = { flexGrow: 0, flexShrink: 0 } as const;
 
 /**
  * 2a filter chips: 34px pills, 1px line-2 when idle, ink fill + on-ink text when active.

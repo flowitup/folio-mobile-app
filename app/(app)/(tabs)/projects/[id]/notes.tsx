@@ -65,14 +65,16 @@ const NOTES_TOOLBAR_HIT_SLOP = { top: 1, bottom: 1, right: 7 } as const;
  * Wave 9 (Android round 4, uiautomator bounds): the category chips were 22 dp tall and a note's
  * "Đánh dấu xong / Xóa" 18 dp. Each is now a frame of at least the platform's touch minimum
  * (44 pt iOS, 48 dp Android and the web build) with its drawn chip or word inside it, unchanged.
- * Object styles, never a function (css-interop). The chip scroller does not grow (`flexGrow: 0`
- * instead of `max-h-11`), so it is as tall as its frames.
+ * Object styles, never a function (css-interop). The chip scroller neither grows nor shrinks
+ * (`flexGrow: 0`, `flexShrink: 0` instead of `max-h-11`), so it is as tall as its frames.
  */
 const NOTES_CHIP_TOUCH = {
   minHeight: BUTTON_MIN_HEIGHT.sm,
   justifyContent: "center",
 } as const;
-const NOTES_CHIP_SCROLL = { flexGrow: 0 } as const;
+// Neither grows nor shrinks: under a list longer than the screen a shrinking scroller cut the
+// 48 dp frames to about 45 (TL wave 9, MUST-FIX 1, RN 0.86's Yoga).
+const NOTES_CHIP_SCROLL = { flexGrow: 0, flexShrink: 0 } as const;
 const NOTES_ACTION_TOUCH = {
   minHeight: BUTTON_MIN_HEIGHT.sm,
   minWidth: BUTTON_MIN_HEIGHT.sm,

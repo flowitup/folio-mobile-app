@@ -63,6 +63,7 @@ describe("ChipRow (wave 9 touch frames)", () => {
     const { node, style } = flat("scope");
     expect(node.props.className ?? "").not.toMatch(/max-h-/);
     expect(style.flexGrow).toBe(0);
+    expect(style.flexShrink).toBe(0);
     expect(screen.getByTestId("scope-2026").props.accessibilityState).toEqual({
       selected: false,
     });
