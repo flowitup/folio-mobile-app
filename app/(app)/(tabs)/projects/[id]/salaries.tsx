@@ -242,20 +242,32 @@ export default function ProjectSalariesSection({
                 {formatMoney(totals.paid)}
               </Text>
             </View>
+            {/* Each month stands alone: what is owed and what was overpaid are two lines,
+                never netted into one figure. */}
             <View className="flex-row justify-between">
               <Text className="text-base font-semibold text-primary">
-                {/* Never a negative amount "left to pay": overpaid is said as such. */}
-                {totals.remaining < 0
-                  ? t("salaries.status.overpaid")
-                  : t("salaries.outstanding")}
+                {t("salaries.outstanding")}
               </Text>
               <Text
                 testID="salaries-outstanding"
                 className={`text-base font-semibold ${totals.remaining > 0 ? "text-danger" : "text-primary"}`}
               >
-                {formatMoney(Math.abs(totals.remaining))}
+                {formatMoney(totals.remaining)}
               </Text>
             </View>
+            {totals.overpaid > 0 ? (
+              <View className="flex-row justify-between">
+                <Text className="text-base font-semibold text-primary">
+                  {t("salaries.status.overpaid")}
+                </Text>
+                <Text
+                  testID="salaries-overpaid"
+                  className="text-base font-semibold text-primary"
+                >
+                  {formatMoney(totals.overpaid)}
+                </Text>
+              </View>
+            ) : null}
             {!canManage ? (
               <Text className="mt-2 text-xs text-muted-foreground">
                 {t("salaries.readOnly")}

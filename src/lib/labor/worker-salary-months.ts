@@ -28,8 +28,12 @@ export interface SalaryMonth {
 
 export interface SalaryTotals {
   earned: number;
+  /** Every labor payment of the worker, those without a service month included. */
   paid: number;
+  /** Still owed: each month's shortfall, never offset by another month's overpayment. */
   remaining: number;
+  /** Paid beyond what a month earned, summed over the months that were overpaid. */
+  overpaid: number;
 }
 
 const monthKey = (year: number, month: number) =>
@@ -95,5 +99,14 @@ export function buildWorkerSalaryMonths(
 export function salaryTotals(months: SalaryMonth[]): SalaryTotals {
   const earned = round2(months.reduce((s, m) => s + m.earned, 0));
   const paid = round2(months.reduce((s, m) => s + m.paid, 0));
-  return { earned, paid, remaining: round2(earned - paid) };
+  // Each month stands alone (owner's rule), here too: an overpaid month does not settle an
+  // unpaid one, and a payment with no service month settles no month at all.
+  const real = months.filter((m) => m.month !== UNASSIGNED_MONTH);
+  const remaining = round2(
+    real.reduce((s, m) => s + Math.max(0, m.remaining), 0),
+  );
+  const overpaid = round2(
+    real.reduce((s, m) => s + Math.max(0, -m.remaining), 0),
+  );
+  return { earned, paid, remaining, overpaid };
 }
