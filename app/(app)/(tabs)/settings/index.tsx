@@ -1,5 +1,6 @@
 import Constants from "expo-constants";
 import { useRouter } from "expo-router";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useThemePreference } from "@/theme/theme-preference";
@@ -7,6 +8,7 @@ import { ScrollView, Text, View } from "react-native";
 
 import { useAuth } from "@/auth/auth-context";
 import { isPlatformOps } from "@/auth/permissions";
+import { SignOutConfirmDialog } from "@/components/auth/sign-out-confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, ListRow } from "@/components/ui/primitives";
 import { LanguageChips } from "@/components/language-chips";
@@ -26,6 +28,7 @@ export default function SettingsHub() {
   const { t } = useTranslation();
   const router = useRouter();
   const { user, signOut, refreshUser } = useAuth();
+  const [confirmingSignOut, setConfirmingSignOut] = useState(false);
   const superadmin = isPlatformOps(user);
   const companies = useMyCompanies();
   const primary = companies.data?.[0];
@@ -172,13 +175,24 @@ export default function SettingsHub() {
           />
         </Card>
         <LegalLinks />
+        {/* B11 (owner line 11 = A): asks first, with the account sheet's own dialog. */}
         <Button
           label={t("home.signOut")}
           variant="danger"
-          onPress={() => void signOut()}
+          onPress={() => setConfirmingSignOut(true)}
           testID="home-sign-out"
         />
       </ScrollView>
+      {/* Mounted only while asked, as on the account sheet. Android Back cancels. */}
+      {confirmingSignOut ? (
+        <SignOutConfirmDialog
+          onCancel={() => setConfirmingSignOut(false)}
+          onConfirm={() => {
+            setConfirmingSignOut(false);
+            void signOut();
+          }}
+        />
+      ) : null}
     </View>
   );
 }

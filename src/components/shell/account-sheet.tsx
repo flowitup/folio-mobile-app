@@ -8,8 +8,8 @@ import { userDisplayName } from "@/lib/auth/user-display-name";
 import { useShell } from "@/components/shell/shell-context";
 import { ShellSheet } from "@/components/shell/shell-sheet";
 import { DeleteAccountAction } from "@/components/account/delete-account-action";
+import { SignOutConfirmDialog } from "@/components/auth/sign-out-confirm-dialog";
 import { Avatar } from "@/components/ui/avatar";
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Icon } from "@/components/ui/icon";
 import i18n, { SUPPORTED_LOCALES, setLocale } from "@/i18n";
 import type { SupportedLocale } from "@/i18n";
@@ -155,13 +155,7 @@ export function AccountSheet() {
       />
       {/* Mounted only while asked: no idle modal under the sheet. */}
       {confirmingSignOut ? (
-        <ConfirmDialog
-          visible
-          title={t("shellSheets.signOutTitle")}
-          message={t("shellSheets.signOutBody")}
-          cancelLabel={t("common.cancel")}
-          confirmLabel={t("home.signOut")}
-          focusCancel
+        <SignOutConfirmDialog
           onCancel={() => setConfirmingSignOut(false)}
           onConfirm={() => {
             setConfirmingSignOut(false);
