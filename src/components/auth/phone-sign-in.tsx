@@ -245,7 +245,7 @@ export function PhoneSignIn({ signup }: { signup: boolean }) {
           loading={submitting}
           disabled={!canSend}
           onPress={() => void sendCode()}
-          className="h-[52px]"
+          size="lg"
         />
         {signup ? (
           <Pressable
@@ -385,7 +385,7 @@ export function PhoneSignIn({ signup }: { signup: boolean }) {
         loading={submitting}
         disabled={!canVerify}
         onPress={() => void verify()}
-        className="h-[52px]"
+        size="lg"
       />
       <Text className="mt-4 text-center font-sans text-[12.5px] text-muted">
         {t("login.autoSubmitHint")}

@@ -137,7 +137,7 @@ export function ChangePhoneForm({ onDone }: { onDone: () => void }) {
           loading={submitting}
           disabled={!canSend}
           onPress={() => void sendCode()}
-          className="h-[52px]"
+          size="lg"
         />
       </View>
     );
@@ -192,7 +192,7 @@ export function ChangePhoneForm({ onDone }: { onDone: () => void }) {
         loading={submitting}
         disabled={!canConfirm}
         onPress={() => void confirm()}
-        className="h-[52px]"
+        size="lg"
       />
       <Pressable
         testID="change-phone-other-number"
