@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 
 import i18n from "@/i18n";
+import { monthInSentence } from "@/features/dashboard/overview-cards";
 import { formatMoney } from "@/lib/format/money";
 import ExpensesTab from "../../app/(app)/(tabs)/expenses";
 import ProjectSalariesSection from "../../app/(app)/(tabs)/projects/[id]/salaries";
@@ -216,6 +217,40 @@ describe("expenses tab · admin", () => {
     expect(
       screen.queryByTestId(`invoice-row-${INVOICE_MATERIALS.id}`),
     ).toBeNull();
+  });
+
+  it("says a month without expenses in words, not '0 · −100 %' (L0-18)", async () => {
+    // Every fixture row sits in this month: the month before has nothing.
+    const [year, monthNumber] = MONTH.split("-").map(Number);
+    const before = new Date(year, monthNumber - 2, 1);
+    const previous = `${before.getFullYear()}-${String(before.getMonth() + 1).padStart(2, "0")}`;
+    mockParams = { id: PROJECT_ID, month: previous, focus: "1" };
+    await renderWithProviders(<ExpensesTab />);
+
+    await waitFor(() =>
+      expect(screen.getByTestId("expenses-total-caption")).toHaveTextContent(
+        i18n.t("invoices.summary.noSpendInMonth", monthInSentence(previous)),
+      ),
+    );
+    expect(screen.getByTestId("expenses-total-caption")).not.toHaveTextContent(
+      /%|—/,
+    );
+  });
+
+  it("words the dash of a month with nothing to compare with (L0-18)", async () => {
+    await renderWithProviders(<ExpensesTab />);
+    await screen.findByTestId(`invoice-row-${INVOICE_MATERIALS.id}`);
+
+    // Nothing was spent the month before: "—" stays on screen, a screen reader gets words.
+    const caption = screen.getByTestId("expenses-total-caption");
+    expect(caption).toHaveTextContent(containing("—"));
+    expect(caption).toHaveProp(
+      "accessibilityLabel",
+      [
+        i18n.t("expenses.spendCount", { count: 3 }),
+        i18n.t("invoices.summary.noComparison"),
+      ].join(" · "),
+    );
   });
 });
 
