@@ -4,7 +4,7 @@ import { Pressable, ScrollView, Switch, Text, View } from "react-native";
 
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
-import { Input } from "@/components/ui/input";
+import { Input, useFocusChain } from "@/components/ui/input";
 import { MonthPicker } from "@/components/ui/month-picker";
 import { Card } from "@/components/ui/primitives";
 import { Select } from "@/components/ui/select";
@@ -164,6 +164,8 @@ export function InvoiceForm({
   // Errors next to their field, and where each field sits, to scroll to the first one.
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const scrollRef = useRef<ScrollView>(null);
+  // Return key order of the text fields: recipient, address, then each line, then the notes.
+  const chain = useFocusChain();
   // Plain mutable map (layout positions are not rendered, so they need no state updates).
   const [fieldY] = useState<Record<string, number>>(() => ({}));
   const trackY =
@@ -413,6 +415,8 @@ export function InvoiceForm({
       className="flex-1 bg-paper"
       contentContainerClassName="p-4 pb-12"
       keyboardShouldPersistTaps="handled"
+      // iOS: room for the keyboard, so the last fields and the submit button scroll above it.
+      automaticallyAdjustKeyboardInsets
     >
       <Select<InvoiceType>
         testID="invoice-type"
@@ -538,6 +542,8 @@ export function InvoiceForm({
       <View onLayout={trackY("recipient")}>
         <Input
           testID="invoice-recipient"
+          ref={chain.field("recipient")}
+          onNext={() => chain.focus("address")}
           label={t(labels.name)}
           value={recipientName}
           onChangeText={(value) => {
@@ -551,6 +557,8 @@ export function InvoiceForm({
       </View>
       <Input
         testID="invoice-recipient-address"
+        ref={chain.field("address")}
+        onNext={() => chain.focus("0.description")}
         label={t(labels.address)}
         value={recipientAddress}
         onChangeText={setRecipientAddress}
@@ -635,6 +643,8 @@ export function InvoiceForm({
           <Card className="mb-3">
             <Input
               testID={`invoice-item-${index}-description`}
+              ref={chain.field(`${index}.description`)}
+              onNext={() => chain.focus(`${index}.quantity`)}
               label={t("invoices.form.description")}
               value={line.description}
               onChangeText={(v) => updateLine(index, { description: v })}
@@ -644,6 +654,8 @@ export function InvoiceForm({
               <View className="flex-1">
                 <Input
                   testID={`invoice-item-${index}-quantity`}
+                  ref={chain.field(`${index}.quantity`)}
+                  onNext={() => chain.focus(`${index}.price`)}
                   label={t("invoices.form.quantity")}
                   value={line.quantity}
                   keyboardType="decimal-pad"
@@ -654,6 +666,8 @@ export function InvoiceForm({
               <View className="flex-1">
                 <Input
                   testID={`invoice-item-${index}-price`}
+                  ref={chain.field(`${index}.price`)}
+                  onNext={() => chain.focus(`${index}.vat`)}
                   label={t("invoices.form.unitPrice")}
                   value={line.unit_price}
                   // A return nets spend back down, so its lines carry a NEGATIVE unit price
@@ -671,6 +685,14 @@ export function InvoiceForm({
               <View className="w-20">
                 <Input
                   testID={`invoice-item-${index}-vat`}
+                  ref={chain.field(`${index}.vat`)}
+                  onNext={() =>
+                    chain.focus(
+                      index + 1 < lines.length
+                        ? `${index + 1}.description`
+                        : "notes",
+                    )
+                  }
                   label={t("invoices.form.vatRate")}
                   value={line.vat_rate}
                   keyboardType="decimal-pad"
@@ -739,6 +761,7 @@ export function InvoiceForm({
 
       <Input
         testID="invoice-notes"
+        ref={chain.field("notes")}
         label={t("invoices.form.notes")}
         value={notes}
         onChangeText={setNotes}

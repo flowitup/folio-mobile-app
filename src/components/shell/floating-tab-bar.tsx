@@ -1,8 +1,9 @@
 import { usePathname } from "expo-router";
 import type { Tabs } from "expo-router";
+import { useEffect, useState } from "react";
 import type { ComponentProps } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, Text, View } from "react-native";
+import { Keyboard, Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useShell } from "@/components/shell/shell-context";
@@ -54,9 +55,34 @@ const WORKER_TAB_LABEL_KEYS: Record<(typeof WORKER_TABS)[number], string> = {
 };
 
 /**
+ * Whether the on-screen keyboard is up. iOS says so before it slides in (`will…`), Android only
+ * once it is there (`did…`); listening to both covers each platform without a check.
+ */
+function useKeyboardShown(): boolean {
+  const [shown, setShown] = useState(() => Keyboard.isVisible());
+  useEffect(() => {
+    const show = () => setShown(true);
+    const hide = () => setShown(false);
+    const subscriptions = [
+      Keyboard.addListener("keyboardWillShow", show),
+      Keyboard.addListener("keyboardDidShow", show),
+      Keyboard.addListener("keyboardWillHide", hide),
+      Keyboard.addListener("keyboardDidHide", hide),
+    ];
+    return () => subscriptions.forEach((subscription) => subscription.remove());
+  }, []);
+  return shown;
+}
+
+/**
  * 2a floating tab bar: positive pill, 48px items, active item white with icon + 12/600 label
  * (flex 2.8 vs 1, room for 'Main-d'œuvre'). The Menu item toggles the Menu sheet instead of navigating and stays active
  * while the sheet is open or a hidden (Menu-reached) screen is showing.
+ *
+ * While the keyboard is up the pill is hidden (invisible, untouchable, out of the screen-reader
+ * order): on iOS the sage bar showed through the keyboard and tinted it. Its space is kept, so
+ * the screen above does not change size under a scroll view that has just made room for the
+ * keyboard.
  */
 export function FloatingTabBar({ state, navigation }: TabBarProps) {
   const { t } = useTranslation();
@@ -65,6 +91,7 @@ export function FloatingTabBar({ state, navigation }: TabBarProps) {
   const { sheet, toggleSheet, closeSheet, setTabBarHeight } = useShell();
   const { workerMode } = useWorkerMode();
   const pathname = usePathname();
+  const keyboardShown = useKeyboardShown();
 
   const currentRoute = state.routes[state.index];
   const currentName = currentRoute?.name ?? "index";
@@ -131,8 +158,17 @@ export function FloatingTabBar({ state, navigation }: TabBarProps) {
       style={{ paddingBottom: Math.max(10, Math.min(insets.bottom, 30)) }}
     >
       <View
+        testID="floating-tab-bar-pill"
+        pointerEvents={keyboardShown ? "none" : "auto"}
+        accessibilityElementsHidden={keyboardShown}
+        importantForAccessibility={
+          keyboardShown ? "no-hide-descendants" : "auto"
+        }
         className="flex-row rounded-full bg-positive p-1.5"
-        style={{ boxShadow: "0 14px 30px -12px rgba(90,122,74,0.6)" }}
+        style={{
+          boxShadow: "0 14px 30px -12px rgba(90,122,74,0.6)",
+          opacity: keyboardShown ? 0 : 1,
+        }}
       >
         {items.map((item) => (
           <Pressable

@@ -150,6 +150,8 @@ export default function BillingDocumentScreen() {
         refreshControl={pullToRefresh}
         contentContainerClassName="p-4 pb-12"
         keyboardShouldPersistTaps="handled"
+        // iOS: room for the keyboard, so the last fields and the submit button scroll above it.
+        automaticallyAdjustKeyboardInsets
       >
         <Card className="mb-3">
           <View className="flex-row items-center justify-between">
