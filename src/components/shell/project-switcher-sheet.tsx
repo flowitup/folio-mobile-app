@@ -1,11 +1,11 @@
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 
 import { useAuth } from "@/auth/auth-context";
 import { can, isCompanyAdminAnywhere } from "@/auth/permissions";
 import { useShell } from "@/components/shell/shell-context";
-import { ShellSheet } from "@/components/shell/shell-sheet";
+import { ShellSheet, ShellSheetScroll } from "@/components/shell/shell-sheet";
 import { Avatar } from "@/components/ui/avatar";
 import { Eyebrow } from "@/components/ui/typography";
 import { useMyCompanies } from "@/features/companies/companies-api";
@@ -155,9 +155,11 @@ export function ProjectSwitcherSheet() {
         <Eyebrow className="mb-2">
           {t("shell.projectsCount", { count: projects.length })}
         </Eyebrow>
-        <View className="overflow-hidden rounded-xl border border-line bg-card">
-          <ScrollView style={{ maxHeight: 340 }} bounces={false}>
-            {projects.map((project) => {
+        {/* The list takes the room the panel has (11 sites do not fit) and scrolls; "+ new"
+            stays pinned under it behind a rule, never over a half-cut row. */}
+        <View className="shrink overflow-hidden rounded-xl border border-line bg-card">
+          <ShellSheetScroll testID="switcher-sheet-scroll">
+            {projects.map((project, index) => {
               const row = projectRowMeta(
                 project,
                 t,
@@ -169,6 +171,8 @@ export function ProjectSwitcherSheet() {
                   ),
               );
               const current = project.id === projectId;
+              // The footer's rule (or the card's border) closes the list.
+              const last = index === projects.length - 1;
               return (
                 <Pressable
                   key={project.id}
@@ -179,7 +183,7 @@ export function ProjectSwitcherSheet() {
                     select(project.id);
                     closeSheet();
                   }}
-                  className={`flex-row items-center gap-3 border-b border-line px-3.5 py-3 active:opacity-70 ${current ? "bg-paper-2" : ""}`}
+                  className={`flex-row items-center gap-3 px-3.5 py-3 active:opacity-70 ${last ? "" : "border-b border-line"} ${current ? "bg-paper-2" : ""}`}
                 >
                   <Avatar name={projectDisplayName(project)} size={34} square />
                   <View className="min-w-0 flex-1">
@@ -225,13 +229,13 @@ export function ProjectSwitcherSheet() {
                 </Pressable>
               );
             })}
-          </ScrollView>
+          </ShellSheetScroll>
           {canCreate ? (
             <Pressable
               testID="switcher-new-project"
               accessibilityRole="button"
               onPress={() => form.current?.open()}
-              className="px-3.5 py-3 active:opacity-70"
+              className="border-t border-line px-3.5 py-3 active:opacity-70"
             >
               <Text className="font-sans-medium text-[14px] text-accent-ink">
                 {t("shell.newProject")}

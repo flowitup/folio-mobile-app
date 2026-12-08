@@ -30,6 +30,10 @@ jest.mock("@/components/shell/project-switcher-sheet", () => ({
 jest.mock("@/components/shell/shell-context", () => ({
   ShellProvider: ({ children }: { children: React.ReactNode }) => children,
 }));
+jest.mock("@/components/shell/shell-sheet", () => ({
+  ShellSheetBackground: ({ children }: { children: React.ReactNode }) =>
+    children,
+}));
 jest.mock("@/features/projects/selected-project", () => ({
   SelectedProjectProvider: ({ children }: { children: React.ReactNode }) =>
     children,

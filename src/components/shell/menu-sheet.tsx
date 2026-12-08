@@ -1,18 +1,12 @@
 import { useRouter } from "expo-router";
 import type { ComponentProps } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  Pressable,
-  ScrollView,
-  Text,
-  View,
-  useWindowDimensions,
-} from "react-native";
+import { Pressable, Text, View } from "react-native";
 
 import { useAuth } from "@/auth/auth-context";
 import { isCompanyAdminAnywhere } from "@/auth/permissions";
 import { useShell } from "@/components/shell/shell-context";
-import { ShellSheet } from "@/components/shell/shell-sheet";
+import { ShellSheet, ShellSheetScroll } from "@/components/shell/shell-sheet";
 import { Icon } from "@/components/ui/icon";
 import type { IconName } from "@/components/ui/icon";
 import { Eyebrow, RowChevron } from "@/components/ui/typography";
@@ -109,7 +103,6 @@ function MenuRow({
 export function MenuSheet() {
   const { t } = useTranslation();
   const router = useRouter();
-  const { height } = useWindowDimensions();
   const { sheet, closeSheet } = useShell();
   const { projectId, project } = useSelectedProject();
   const canUpdateProject = useProjectCan(projectId, "project:update");
@@ -210,7 +203,8 @@ export function MenuSheet() {
 
   return (
     <ShellSheet open={sheet === "menu"} testID="menu-sheet">
-      <ScrollView style={{ maxHeight: height * 0.62 }} bounces={false}>
+      {/* As tall as the room above the tab bar; what still does not fit scrolls. */}
+      <ShellSheetScroll testID="menu-sheet-scroll">
         <Eyebrow className="mb-2">{t("shell.menu")}</Eyebrow>
         {areaRows.length > 0 ? (
           <View className="overflow-hidden rounded-xl border border-line bg-card">
@@ -242,7 +236,7 @@ export function MenuSheet() {
             </View>
           </>
         ) : null}
-      </ScrollView>
+      </ShellSheetScroll>
     </ShellSheet>
   );
 }
