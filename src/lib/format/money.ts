@@ -1,3 +1,5 @@
+import { Platform } from "react-native";
+
 import i18n from "@/i18n";
 
 /*
@@ -8,7 +10,8 @@ import i18n from "@/i18n";
  * Android R4). Plain string code prints the same characters on iOS, Android and Expo web, in
  * VI, FR and EN:
  *
- * - U+202F (narrow no-break space) between groups of three digits;
+ * - U+202F (narrow no-break space) between groups of three digits on iOS and the web build,
+ *   U+00A0 on Android (J1-038: see GROUP_SEPARATOR);
  * - "," before the decimals;
  * - U+00A0 (no-break space) before "€", "%" and "k€";
  * - U+2212 for minus; a value that rounds to zero has no sign;
@@ -24,8 +27,20 @@ import i18n from "@/i18n";
  * formatAmountInput, formatNumberInput below) keeps the UI language's decimal mark.
  */
 
-/** Between groups of three digits: narrow no-break space (U+202F). */
-export const GROUP_SEPARATOR = "\u202f";
+/**
+ * Between groups of three digits, for `os`: the narrow no-break space (U+202F) on iOS and the
+ * web build, the no-break space (U+00A0) on Android. JetBrains Mono (every figure, and the big
+ * hero amount) and Fraunces have no U+202F glyph; iOS and the browsers fall back to a font that
+ * has one, Android drew the hero with no gap at all ("90275,70 €", "9703,20 €", J1-038,
+ * `and3__05b`). Every font the app loads (Inter, Fraunces, JetBrains Mono) has U+00A0, so the
+ * same string prints its gap on every Android phone. Same digits, same "," and "€" everywhere.
+ */
+export function groupSeparatorFor(os: string): string {
+  return os === "android" ? "\u00a0" : "\u202f";
+}
+
+/** Between groups of three digits on this platform (see groupSeparatorFor). */
+export const GROUP_SEPARATOR = groupSeparatorFor(Platform.OS);
 /** Before "€", "%" and "k€": no-break space (U+00A0). */
 export const UNIT_SPACE = "\u00a0";
 /** The minus sign of a negative figure (U+2212), never the hyphen. */
@@ -129,7 +144,7 @@ function roundDigits(d: DecimalDigits, maxDecimals: number): DecimalDigits {
   };
 }
 
-/** "1234567" gives "1 234 567" (U+202F between groups of three). */
+/** "1234567" gives "1 234 567" (GROUP_SEPARATOR between groups of three). */
 function groupThousands(int: string): string {
   let out = "";
   for (let i = 0; i < int.length; i += 1) {
