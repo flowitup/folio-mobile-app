@@ -2,32 +2,37 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Design tokens (2a hand-off). Same values as src/theme/tokens.ts — a Jest test enforces parity.
-   Text tokens use the values the web ships and meet WCAG AA (4.5:1): --muted 5.06:1 on paper,
-   --accent-ink 4.62:1 on paper, --warning-ink 4.68:1 on paper. Text on the accent or warning
-   tint is ink. --muted-2 (3.30:1) is for placeholders, disabled text and glyphs only. */
+/* Design tokens (Sprint 3 design spec §1.1). Same values as src/theme/tokens.ts, the one place
+   they are set — a Jest test enforces parity. Text tokens meet WCAG AA (4.5:1): --muted 5.81:1 on
+   paper, --accent-ink 5.36:1, --positive-ink and --negative-ink on their tints. --positive,
+   --warning, --negative and --accent are fills, never text. --line-strong is the edge of a
+   control (3:1). --muted-2 (3.30:1) is for glyphs only. */
 :root {
   --paper: #f5f1ea;
   --paper-2: #efe9de;
   --card: #ffffff;
   --line: #e3dccd;
   --line-2: #d6cdbb;
+  --line-strong: #8f877a;
   --ink: #1a1a1a;
   --ink-2: #2c2a26;
-  --muted: #6b665d;
+  --muted: #625d54;
   --muted-2: #8a8479;
   --on-ink: #f5f1ea;
   --accent: #e8843c;
-  --accent-ink: #a35a1f;
+  --on-accent: #1a1a1a;
+  --accent-ink: #97501a;
   --accent-tint: #fbe7d4;
   --positive: #5a7a4a;
+  --positive-ink: #3f6131;
   --positive-tint: #e6ecdc;
   --warning: #c98e2b;
   --warning-tint: #f5e9cf;
-  --warning-ink: #8e6418;
+  --warning-ink: #875c10;
   --negative: #b3543d;
+  --negative-ink: #9e3f2a;
   --negative-tint: #f3dccf;
-  --scrim: rgba(26,26,26,0.35);
+  --scrim: rgba(26,26,26,0.42);
 }
 
 /* NativeWind resolves prefers-color-scheme against its OWN colorScheme store
@@ -35,26 +40,30 @@
    Appearance setting, not the phone. See src/theme/theme-preference.tsx. */
 @media (prefers-color-scheme: dark) {
   :root {
-    --paper: #171513;
-    --paper-2: #211e1a;
-    --card: #1f1c18;
-    --line: #302b25;
+    --paper: #121110;
+    --paper-2: #29251f;
+    --card: #1d1a17;
+    --line: #3b352d;
     --line-2: #3d372f;
+    --line-strong: #8a8276;
     --ink: #f1ece3;
     --ink-2: #d9d2c5;
-    --muted: #9c948a;
+    --muted: #a8a094;
     --muted-2: #6b645b;
     --on-ink: #171513;
     --accent: #ee9552;
-    --accent-ink: #f2b07d;
+    --on-accent: #1a1a1a;
+    --accent-ink: #f0a066;
     --accent-tint: #3a2718;
     --positive: #8fb07a;
+    --positive-ink: #9cc386;
     --positive-tint: #26301f;
     --warning: #d9a44a;
     --warning-tint: #372b14;
-    --warning-ink: #d9a44a;
+    --warning-ink: #e3b45c;
     --negative: #d0785f;
+    --negative-ink: #e48a70;
     --negative-tint: #3a2119;
-    --scrim: rgba(0,0,0,0.55);
+    --scrim: rgba(0,0,0,0.6);
   }
 }
