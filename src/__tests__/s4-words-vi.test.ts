@@ -63,3 +63,18 @@ describe('S4-W-1 [D5] a built-in payment method is "Có sẵn"', () => {
     expect(help).not.toContain("“Tiền mặt” là mặc định");
   });
 });
+
+describe('S4-W-1 [18A] a worker with no entry that day reads "Chưa chấm"', () => {
+  it("labels the roster's no-entry status \"Chưa chấm\", never \"Vắng mặt\"", () => {
+    // The server's roster status "absent" means "no labor entry on that date"
+    // (an entry is only pending or validated): nothing records an absence.
+    expect(at(vi, "worker.status.absent")).toBe("Chưa chấm");
+    expect(JSON.stringify(at(vi, "worker"))).not.toContain("Vắng mặt");
+  });
+
+  it("keeps the words of a logged day and of a day still to come", () => {
+    expect(at(vi, "worker.status.pending")).toBe("Chờ duyệt");
+    expect(at(vi, "worker.status.validated")).toBe("Đã duyệt");
+    expect(at(vi, "worker.roster.upcoming")).toBe("Chưa đến");
+  });
+});

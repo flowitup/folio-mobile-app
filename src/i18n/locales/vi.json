@@ -2131,7 +2131,7 @@
     "status": {
       "pending": "Chờ duyệt",
       "validated": "Đã duyệt",
-      "absent": "Vắng mặt"
+      "absent": "Chưa chấm"
     },
     "edit": "Sửa ngày này",
     "editSubmit": "Gửi yêu cầu sửa",
