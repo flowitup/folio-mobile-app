@@ -225,6 +225,9 @@ export function ChatComposer({
                 <Icon name="camera" size={20} color={tokens.onInk} />
               </Pressable>
             ) : null}
+            {/* Wave 7 item 9: the composer's icons are in the app palette (ink; send in
+                accentInk, 6.0:1 on the light card, 8.2:1 on the dark one), not Messenger
+                blue. The bubbles and the thread's back chevron keep chat-colors.ts. */}
             <Pressable
               testID="chat-attach"
               disabled={disabled}
@@ -233,7 +236,12 @@ export function ChatComposer({
               onPress={() => void attach("library")}
               className="h-10 w-10 items-center justify-center rounded-full active:opacity-70"
             >
-              <Icon name="plus" size={24} color={colors.blue} />
+              <Icon
+                testID="chat-attach-icon"
+                name="plus"
+                size={24}
+                color={tokens.ink}
+              />
             </Pressable>
             {/* Multi-line (the return key adds a line; the send button sends), growing up to
                 about five lines, capped at the API's length. */}
@@ -267,7 +275,12 @@ export function ChatComposer({
                 onPress={() => void attach("camera")}
                 className="h-10 w-10 items-center justify-center active:opacity-70"
               >
-                <Icon name="camera" size={22} color={colors.blue} />
+                <Icon
+                  testID="chat-camera-icon"
+                  name="camera"
+                  size={22}
+                  color={tokens.ink}
+                />
               </Pressable>
             ) : null}
           </>
@@ -285,9 +298,10 @@ export function ChatComposer({
           className={`h-10 w-10 items-center justify-center rounded-full active:opacity-70 ${voice.recording ? "bg-negative" : ""}`}
         >
           <Icon
+            testID="chat-record-icon"
             name={voice.recording ? "square" : "mic"}
             size={voice.recording ? 16 : 21}
-            color={voice.recording ? "#ffffff" : colors.blue}
+            color={voice.recording ? "#ffffff" : tokens.ink}
           />
         </Pressable>
 
@@ -300,9 +314,14 @@ export function ChatComposer({
           className={`h-10 w-10 items-center justify-center rounded-full ${canSend ? "active:opacity-70" : "opacity-40"}`}
         >
           {sending ? (
-            <ActivityIndicator color={colors.blue} />
+            <ActivityIndicator color={tokens.accentInk} />
           ) : (
-            <Icon name="send" size={22} color={colors.blue} />
+            <Icon
+              testID="chat-send-icon"
+              name="send"
+              size={22}
+              color={tokens.accentInk}
+            />
           )}
         </Pressable>
       </View>
