@@ -30,13 +30,18 @@ type Props = {
 /**
  * J2-004: each arrow is drawn at least the platform's touch minimum (44 pt iOS, 48 dp Android and
  * the web build), not a 32 pt box widened by a hit slop.
+ *
+ * Wave 7, item 8 (Tech Lead, 17:25Z, answer B): the app has no month chooser, so the month
+ * between the arrows is plain text and must not look like a button. The outline and the fill sit
+ * on each round arrow, never around the month: tapping "Tháng 12" did nothing on the iPhone
+ * because nothing is there to open.
  */
 const ARROW_TARGET = {
   minWidth: BUTTON_MIN_HEIGHT.sm,
   minHeight: BUTTON_MIN_HEIGHT.sm,
 };
 
-/** Month stepper pill (card bg, 1px line, touch-size arrows) used by labor and invoice month views. */
+/** Month stepper (two round outlined touch-size arrows, the month as plain text between them) used by labor and invoice month views. */
 export function MonthPicker({
   value,
   onChange,
@@ -53,9 +58,13 @@ export function MonthPicker({
   const arrow = ink ? INK_BLOCK.muted : tokens.muted;
   const prevDisabled = min !== undefined && value <= min;
   const nextDisabled = max !== undefined && value >= max;
+  // The 1 px line and the fill of the old pill, now on each arrow only (item 8, answer B).
+  const outline = ink
+    ? "border-ink-block-line bg-transparent"
+    : "border-line bg-card";
   return (
     <View
-      className={`flex-row items-center self-start rounded-full border p-0.5 ${ink ? "border-ink-block-line bg-transparent" : "border-line bg-card"} ${compact ? "" : "mb-3 justify-between self-stretch"}`}
+      className={`flex-row items-center self-start ${compact ? "" : "mb-3 justify-between self-stretch"}`}
       testID={testID}
     >
       <Pressable
@@ -65,14 +74,15 @@ export function MonthPicker({
         accessibilityRole="button"
         accessibilityLabel={prevLabel}
         accessibilityState={{ disabled: prevDisabled }}
-        className={`items-center justify-center active:opacity-70 ${prevDisabled ? "opacity-30" : ""}`}
+        className={`items-center justify-center rounded-full border active:opacity-70 ${outline} ${prevDisabled ? "opacity-30" : ""}`}
         style={ARROW_TARGET}
         testID={testID ? `${testID}-prev` : undefined}
       >
         <Icon name="chevron-left" size={16} color={arrow} />
       </Pressable>
       <Text
-        className={`px-1 font-sans-semibold text-[13px] ${ink ? "text-on-ink-block" : "text-ink"}`}
+        testID={testID ? `${testID}-label` : undefined}
+        className={`px-1.5 font-sans-semibold text-[13px] ${ink ? "text-on-ink-block" : "text-ink"}`}
       >
         {capitalizeFirst(compact ? shortMonthLabel(value) : formatMonth(value))}
       </Text>
@@ -83,7 +93,7 @@ export function MonthPicker({
         accessibilityRole="button"
         accessibilityLabel={nextLabel}
         accessibilityState={{ disabled: nextDisabled }}
-        className={`items-center justify-center active:opacity-70 ${nextDisabled ? "opacity-30" : ""}`}
+        className={`items-center justify-center rounded-full border active:opacity-70 ${outline} ${nextDisabled ? "opacity-30" : ""}`}
         style={ARROW_TARGET}
         testID={testID ? `${testID}-next` : undefined}
       >
