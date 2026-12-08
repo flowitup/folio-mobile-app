@@ -2271,5 +2271,15 @@
     "tickedToast": "Coché : la banque a remboursé le client.",
     "untickedToast": "Coche retirée.",
     "saveError": "Non enregistré."
+  },
+  "owedWorkers": {
+    "totalLine_one": "Reste à payer · {{amount}} · {{count}} ouvrier",
+    "totalLine_other": "Reste à payer · {{amount}} · {{count}} ouvriers",
+    "monthsUnpaid_one": "{{count}} mois non payé",
+    "monthsUnpaid_other": "{{count}} mois non payés",
+    "settledRow_one": "Payé en totalité · {{count}} ouvrier",
+    "settledRow_other": "Payés en totalité · {{count}} ouvriers",
+    "empty": "Plus aucun ouvrier à payer sur ce chantier.",
+    "loadError": "Impossible de charger la liste des salaires."
   }
 }

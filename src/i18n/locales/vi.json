@@ -2271,5 +2271,15 @@
     "tickedToast": "Đã đánh dấu: ngân hàng đã hoàn cho khách.",
     "untickedToast": "Đã bỏ đánh dấu.",
     "saveError": "Chưa lưu được."
+  },
+  "owedWorkers": {
+    "totalLine_one": "Còn phải trả · {{amount}} · {{count}} thợ",
+    "totalLine_other": "Còn phải trả · {{amount}} · {{count}} thợ",
+    "monthsUnpaid_one": "{{count}} tháng chưa trả",
+    "monthsUnpaid_other": "{{count}} tháng chưa trả",
+    "settledRow_one": "Đã trả đủ · {{count}} thợ",
+    "settledRow_other": "Đã trả đủ · {{count}} thợ",
+    "empty": "Không còn thợ nào chưa trả ở công trình này.",
+    "loadError": "Không tải được danh sách lương."
   }
 }

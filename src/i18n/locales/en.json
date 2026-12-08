@@ -2271,5 +2271,15 @@
     "tickedToast": "Ticked: the bank refunded the client.",
     "untickedToast": "Tick removed.",
     "saveError": "Not saved."
+  },
+  "owedWorkers": {
+    "totalLine_one": "Still owed · {{amount}} · {{count}} worker",
+    "totalLine_other": "Still owed · {{amount}} · {{count}} workers",
+    "monthsUnpaid_one": "{{count}} unpaid month",
+    "monthsUnpaid_other": "{{count}} unpaid months",
+    "settledRow_one": "Paid in full · {{count}} worker",
+    "settledRow_other": "Paid in full · {{count}} workers",
+    "empty": "No worker is still owed on this project.",
+    "loadError": "Could not load the salary list."
   }
 }
