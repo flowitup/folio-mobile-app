@@ -451,7 +451,7 @@ export const helpCatalogueVi: HelpCatalogue = [
       "Tài khoản của bạn, các công ty của bạn, và những danh sách mà phần còn lại của app lấy ra dùng: phương thức thanh toán, vai trò nhân công và những thông báo bạn nhận.",
     steps: [
       "Bấm chữ viết tắt tên bạn, rồi bấm “Cài đặt”.",
-      "“Phương thức thanh toán” đặt tên cho các cách thanh toán hoá đơn của một công ty. Gõ tên rồi bấm “Thêm”; bấm vào một phương thức để đổi tên. “Tiền mặt” là mặc định, không xoá được.",
+      "“Phương thức thanh toán” đặt tên cho các cách thanh toán hoá đơn của một công ty. Gõ tên rồi bấm “Thêm”; bấm vào một phương thức để đổi tên. “Tiền mặt” là phương thức có sẵn, không xoá được.",
       "“Vai trò nhân công” giữ các vai trò bạn gắn cho thợ, mỗi vai trò một màu. Bấm “Vai trò mới”, đặt tên, chọn màu rồi lưu.",
       "“Thông báo” chọn những thông báo đẩy bạn nhận, trên mọi thiết bị: một công tắc chính, rồi trò chuyện nhóm, chấm công, công việc, nhóm & quyền truy cập, và tiền.",
       "“Công ty của tôi” liệt kê các công ty bạn thuộc về. Quản trị viên sửa được thông tin pháp lý, phát mã tham gia và mã mời, quản lý người dùng đã liên kết và xoá công ty.",

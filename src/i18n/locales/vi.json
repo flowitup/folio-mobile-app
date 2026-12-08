@@ -1706,10 +1706,10 @@
   },
   "paymentMethods": {
     "title": "Phương thức thanh toán",
-    "description": "Quản lý cách hóa đơn được thanh toán cho công ty này. Phương thức mặc định không thể xóa nhưng có thể đổi tên.",
+    "description": "Quản lý cách hóa đơn được thanh toán cho công ty này. Phương thức có sẵn không thể xóa nhưng có thể đổi tên.",
     "addPlaceholder": "ví dụ Wise, Stripe…",
     "addButton": "Thêm",
-    "builtin": "Mặc định",
+    "builtin": "Có sẵn",
     "noMethods": "Chưa có phương thức thanh toán. Thêm một phương thức ở trên.",
     "usedInInvoices": "{{count}} hóa đơn",
     "deleteConfirmTitle": "Xóa phương thức thanh toán này?",
@@ -1721,7 +1721,7 @@
     "deleteLabelAria": "Xóa \"{{name}}\"",
     "errors": {
       "duplicate_label": "Đã tồn tại phương thức thanh toán với tên này.",
-      "builtin_protected": "Không thể xóa phương thức mặc định.",
+      "builtin_protected": "Không thể xóa phương thức có sẵn.",
       "not_found": "Không tìm thấy phương thức thanh toán.",
       "permission_denied": "Bạn không có quyền quản lý phương thức thanh toán cho công ty này.",
       "label_required": "Tên là bắt buộc.",

@@ -3,6 +3,7 @@
  * row changes, and the ones it must leave alone. Table: sprint-4/dev/words.md.
  * Keys are never renamed and en/fr are not touched, so this file reads vi only.
  */
+import { helpCatalogueVi } from "../content/help/vi";
 import en from "../i18n/locales/en.json";
 import vi from "../i18n/locales/vi.json";
 
@@ -39,5 +40,26 @@ describe('S4-W-1 [5a] the purse tile says "Tiền đã về quỹ"', () => {
     expect(at(en, "invoices.summary.purseLine")).toBe(
       "Released {{released}} · Spent {{spent}}",
     );
+  });
+});
+
+describe('S4-W-1 [D5] a built-in payment method is "Có sẵn"', () => {
+  it("names the built-in method \"Có sẵn\" in the list's sentence, the badge key and the error key", () => {
+    expect(at(vi, "paymentMethods.description")).toMatch(
+      /Phương thức có sẵn không thể xóa nhưng có thể đổi tên\.$/,
+    );
+    expect(at(vi, "paymentMethods.builtin")).toBe("Có sẵn");
+    expect(at(vi, "paymentMethods.errors.builtin_protected")).toBe(
+      "Không thể xóa phương thức có sẵn.",
+    );
+    expect(JSON.stringify(at(vi, "paymentMethods"))).not.toMatch(
+      /[Pp]hương thức mặc định/,
+    );
+  });
+
+  it("says the same in the help text", () => {
+    const help = JSON.stringify(helpCatalogueVi);
+    expect(help).toContain("“Tiền mặt” là phương thức có sẵn, không xoá được.");
+    expect(help).not.toContain("“Tiền mặt” là mặc định");
   });
 });
