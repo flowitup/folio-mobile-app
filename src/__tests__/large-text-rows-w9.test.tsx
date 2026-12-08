@@ -61,8 +61,10 @@ describe("rows of title and amount at large text sizes (wave 9)", () => {
     mockFontScale = 1;
   });
 
-  it("starts at 1.3: Android 150 % and iOS's accessibility sizes, not xxxLarge (about 1.24)", () => {
+  it("starts at 1.3: Android 150 % and iOS from xxxLarge (1.353) on, not xxLarge (1.235)", () => {
     expect(LARGE_TEXT_SCALE).toBe(1.3);
+    expect(LARGE_TEXT_SCALE).toBeGreaterThan(1.235);
+    expect(LARGE_TEXT_SCALE).toBeLessThanOrEqual(1.353);
   });
 
   it("Lương: keeps name | amount | chevron side by side at 100 %", async () => {
