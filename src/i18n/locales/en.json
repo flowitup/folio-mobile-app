@@ -2342,5 +2342,18 @@
       "overpaid": "{{month}} overpaid {{amount}}: an overpayment in one month does not reduce what another month owes, so it does not lower this figure.",
       "seePayments": "See the wage payments"
     }
+  },
+  "s3mob14FourMonths": {
+    "title": "4-month spend",
+    "viewTable": "View table",
+    "period": "{{from}} – {{to}} · wages counted in the month worked",
+    "currentTick": "{{tick}} · 1–{{day}}/{{month}}",
+    "column": "{{month}}: {{amount}}",
+    "total": "4-month total",
+    "totalEqualsSpent": "4-month total = Spent",
+    "empty": "No expense in 4 months",
+    "offline": "Could not load: no network",
+    "error": "Could not load",
+    "weak": "Weak network: figures from {{time}}, not updated yet."
   }
 }

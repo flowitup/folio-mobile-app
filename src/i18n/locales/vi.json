@@ -2342,5 +2342,18 @@
       "overpaid": "{{month}} trả dư {{amount}}: tiền trả dư của một tháng không trừ vào nợ của tháng khác, nên không làm số này nhỏ đi.",
       "seePayments": "Xem các lần trả lương"
     }
+  },
+  "s3mob14FourMonths": {
+    "title": "Chi 4 tháng",
+    "viewTable": "Xem bảng",
+    "period": "{{from}} – {{to}} · lương tính vào tháng của công",
+    "currentTick": "{{tick}} · 1–{{day}}/{{month}}",
+    "column": "{{month}}: {{amount}}",
+    "total": "Cộng 4 tháng",
+    "totalEqualsSpent": "Cộng 4 tháng = Đã chi",
+    "empty": "Chưa có chi phí trong 4 tháng",
+    "offline": "Không tải được vì mất mạng",
+    "error": "Không tải được",
+    "weak": "Mạng yếu: đây là số lúc {{time}}, chưa cập nhật được."
   }
 }

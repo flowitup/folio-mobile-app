@@ -2342,5 +2342,18 @@
       "overpaid": "{{month}} payé en trop {{amount}} : le trop-payé d’un mois ne réduit pas la dette d’un autre mois, donc il ne diminue pas ce chiffre.",
       "seePayments": "Voir les paiements de salaires"
     }
+  },
+  "s3mob14FourMonths": {
+    "title": "Dépenses sur 4 mois",
+    "viewTable": "Voir le tableau",
+    "period": "{{from}} – {{to}} · salaires comptés au mois du travail",
+    "currentTick": "{{tick}} · 1–{{day}}/{{month}}",
+    "column": "{{month}} : {{amount}}",
+    "total": "Total sur 4 mois",
+    "totalEqualsSpent": "Total sur 4 mois = Dépensé",
+    "empty": "Aucune dépense sur 4 mois",
+    "offline": "Chargement impossible : pas de réseau",
+    "error": "Chargement impossible",
+    "weak": "Réseau faible : chiffres de {{time}}, pas encore mis à jour."
   }
 }

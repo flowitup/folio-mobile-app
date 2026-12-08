@@ -19,6 +19,10 @@ import {
   HOME_FIRST_BLOCK,
   homeBlockOrder,
 } from "@/features/dashboard/home-order";
+import {
+  FourMonthSpendCard,
+  useFourMonthCardState,
+} from "@/features/dashboard/four-month-spend-card";
 import { NeedsActionCard } from "@/features/dashboard/needs-action-card";
 import { OverviewHero } from "@/features/dashboard/overview-hero";
 import { NoProjectYet } from "@/features/dashboard/no-project-yet";
@@ -36,6 +40,7 @@ import {
   computeClientPayments,
   computeNotBankMoney,
 } from "@/lib/dashboard/bank-release-metrics";
+import { buildFourMonthSpend } from "@/lib/dashboard/four-month-spend";
 import { countWorkersOnSite } from "@/lib/dashboard/weather";
 import { groupAgendaTasks } from "@/lib/dashboard/overview-agenda";
 import {
@@ -134,8 +139,13 @@ function OverviewTabContent() {
       // đã hoàn cho khách"). Read from the API like the web, never summed here.
       bank: computeBankReleaseMetrics(budgetValue, bankCreditDrawnTotal(list)),
       buckets: buildTypeMonthlyBuckets(rows, 6, referenceDate),
+      // S3-MOB-14 "Chi 4 tháng": the same rows, the same day, the hero's own "Đã chi".
+      fourMonths: list
+        ? buildFourMonthSpend(rows, referenceDate, spentTotal)
+        : null,
     };
   }, [list, rows, budgetValue, fundsReleased, referenceDate]);
+  const fourMonthState = useFourMonthCardState(invoices, businessDay);
   const agenda = useMemo(
     () => groupAgendaTasks(tasks.data ?? [], referenceDate),
     [tasks.data, referenceDate],
@@ -332,6 +342,17 @@ function OverviewTabContent() {
                   params: { task: task.id, project: projectId ?? undefined },
                 })
               }
+            />
+          ) : null}
+          {/* S3-MOB-14: after every approved block, so none of them moves (po.md §17.9).
+              Owner, admin and site manager; worker mode has its own tab. No "Xem bằng sơ đồ"
+              until the phone diagrams (S3-MOB-15) are in the same build. */}
+          {canSeeSpend ? (
+            <FourMonthSpendCard
+              state={fourMonthState}
+              spend={metrics.fourMonths}
+              referenceDate={referenceDate}
+              onRetry={() => void invoices.refetch()}
             />
           ) : null}
         </>

@@ -77,3 +77,43 @@ export function buildFourMonthSpend(
     throughDay: referenceDate.getDate(),
   };
 }
+
+/**
+ * What the card shows (po.md §11.4 row 8, TL C18, D2 `home-bottom` wave 3). "Weak network" is a
+ * refresh that has failed or has run for more than `WEAK_NETWORK_MS`: earlier figures stay only
+ * when they were loaded on the same business day, always under the line "Mạng yếu: đây là số
+ * lúc {giờ}…"; figures of another day are never shown (the offline or error piece instead).
+ */
+export type FourMonthCardState =
+  | { kind: "loading" }
+  | { kind: "offline" }
+  | { kind: "error" }
+  | { kind: "ready" }
+  | { kind: "weak"; loadedAt: number };
+
+export const WEAK_NETWORK_MS = 10_000;
+
+export function fourMonthCardState(input: {
+  /** An answer of the invoice list is in memory (one GET, the whole list: no page). */
+  hasData: boolean;
+  /** When that answer arrived (epoch ms). */
+  loadedAt: number;
+  /** Business day (Paris, `YYYY-MM-DD`) of that answer, and today's. */
+  loadedDay: string | null;
+  today: string;
+  /** The last request failed; `networkFailure` when no answer came back at all. */
+  failed: boolean;
+  networkFailure: boolean;
+  /** A request has been running for more than `WEAK_NETWORK_MS`. */
+  slow: boolean;
+}): FourMonthCardState {
+  const lost = { kind: input.networkFailure ? "offline" : "error" } as const;
+  if (!input.hasData) return input.failed ? lost : { kind: "loading" };
+  const sameDay = input.loadedDay !== null && input.loadedDay === input.today;
+  if (input.failed || input.slow) {
+    if (sameDay) return { kind: "weak", loadedAt: input.loadedAt };
+    return input.failed ? lost : { kind: "offline" };
+  }
+  // Another day's figures while the new day's are on their way: never shown as today's.
+  return sameDay ? { kind: "ready" } : { kind: "loading" };
+}
