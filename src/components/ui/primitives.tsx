@@ -183,25 +183,72 @@ export function EmptyState({
   );
 }
 
+/**
+ * A load that failed (design spec §2.6, L12): a 32 tile in the danger tint with an alert icon,
+ * the message as a 16 / 600 ink title, an optional `muted` line, and an outline "Thử lại". It
+ * sits where the content would be; the rest of the page stays usable.
+ */
 export function ErrorState({
   message,
+  detail,
   retryLabel,
   onRetry,
 }: {
   message: string;
+  detail?: string;
   retryLabel: string;
   onRetry: () => void;
 }) {
+  const tokens = useTokens();
   return (
     <View className="items-center px-6 py-12" testID="error-state">
-      <Text className="mb-4 text-center font-sans text-negative">
+      <View
+        testID="error-state-tile"
+        style={{
+          width: 32,
+          height: 32,
+          borderRadius: 8,
+          marginBottom: 12,
+          alignItems: "center",
+          justifyContent: "center",
+          backgroundColor: tokens.negativeTint,
+        }}
+      >
+        <Icon name="alert-circle" size={18} color={tokens.negativeInk} />
+      </View>
+      <Text
+        testID="error-state-message"
+        style={{
+          fontFamily: "Inter_600SemiBold",
+          fontSize: 16,
+          lineHeight: 22,
+          color: tokens.ink,
+          textAlign: "center",
+        }}
+      >
         {message}
       </Text>
+      {detail ? (
+        <Text
+          style={{
+            marginTop: 4,
+            fontFamily: "Inter_400Regular",
+            fontSize: 14,
+            lineHeight: 20,
+            color: tokens.muted,
+            textAlign: "center",
+          }}
+        >
+          {detail}
+        </Text>
+      ) : null}
       <Button
+        testID="error-state-retry"
         label={retryLabel}
         variant="secondary"
-        size="sm"
         onPress={onRetry}
+        // Room around the label even in this centred column (see R2 in `Button`).
+        style={{ marginTop: 16, minWidth: 128 }}
       />
     </View>
   );
