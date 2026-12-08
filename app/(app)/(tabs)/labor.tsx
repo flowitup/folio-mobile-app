@@ -19,7 +19,8 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { showToast } from "@/components/ui/toast";
 import { Icon } from "@/components/ui/icon";
 import { MonthPicker } from "@/components/ui/month-picker";
-import { EmptyState } from "@/components/ui/primitives";
+import { EmptyState, ErrorState } from "@/components/ui/primitives";
+import { Skeleton } from "@/components/ui/skeleton";
 import { ScreenTitle } from "@/components/ui/typography";
 import {
   useInvoices,
@@ -340,6 +341,12 @@ function LaborTabContent() {
     "project:view_pay",
     user?.permissions,
   );
+  // J2-006: the Chấm công figures are facts only once their reads are in. "Chưa trả" also
+  // needs the workers and the payments (a payment not read yet would count as unpaid).
+  const kpiReads = canViewPay ? [summary, workers, laborPayments] : [summary];
+  const kpisFailed = kpiReads.some((q) => q.isError && q.data === undefined);
+  const kpisLoading = !kpisFailed && kpiReads.some((q) => q.data === undefined);
+  const retryKpis = () => kpiReads.forEach((q) => void q.refetch());
   // Same rule as the backend's labor scope: without manage_labor or view_pay a member may
   // export only the worker linked to their account, never the whole project.
   const fullLaborView = canManageLabor || canViewPay;
@@ -441,12 +448,22 @@ function LaborTabContent() {
           <View className="flex-row items-end justify-between">
             <View>
               <ScreenTitle testID="labor-title">{t("tabs.labor")}</ScreenTitle>
-              <Text className="mt-1 font-sans text-[12.5px] text-muted">
-                {t("labor.headerSub", {
-                  count: activeCount,
-                  month: formatMonth(month),
-                })}
-              </Text>
+              {/* J2-006: no "0 thợ" while the workers load; nothing if their read failed. */}
+              {workers.data !== undefined ? (
+                <Text className="mt-1 font-sans text-[12.5px] text-muted">
+                  {t("labor.headerSub", {
+                    count: activeCount,
+                    month: formatMonth(month),
+                  })}
+                </Text>
+              ) : workers.isError ? null : (
+                <Skeleton
+                  testID="labor-header-sub-loading"
+                  width={190}
+                  height={14}
+                  style={{ marginTop: 6 }}
+                />
+              )}
             </View>
             {/* The Summary has its own period (all history, a year, a month). */}
             {segment !== "overview" ? (
@@ -497,12 +514,22 @@ function LaborTabContent() {
 
           {segment === "calendar" ? (
             <>
-              <LaborKpis
-                days={summary.data?.total_days ?? 0}
-                cost={summary.data?.total_cost ?? 0}
-                unpaid={unpaid}
-                showPay={canViewPay}
-              />
+              {kpisFailed ? (
+                <ErrorState
+                  message={t("common.loadError")}
+                  retryLabel={t("common.retry")}
+                  onRetry={retryKpis}
+                />
+              ) : (
+                <LaborKpis
+                  loading={kpisLoading}
+                  days={summary.data?.total_days ?? 0}
+                  cost={summary.data?.total_cost ?? 0}
+                  unpaid={unpaid}
+                  month={month}
+                  showPay={canViewPay}
+                />
+              )}
               <MonthClosedBadge month={month} />
               <Segmented<AttendanceView>
                 testID="attendance-view"

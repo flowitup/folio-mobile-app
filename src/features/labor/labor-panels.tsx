@@ -4,11 +4,12 @@ import { Pressable, Text, View } from "react-native";
 import { Avatar } from "@/components/ui/avatar";
 import { Icon } from "@/components/ui/icon";
 import { Badge, Card, EmptyState } from "@/components/ui/primitives";
+import { Skeleton } from "@/components/ui/skeleton";
 import { FitFigure } from "@/features/dashboard/fit-figure";
 import { KpiRow } from "@/features/labor/kpi-row";
 import type { LaborEntry, Worker } from "@/features/labor/labor-types";
 import { kpiCardWidth } from "@/lib/dashboard/fit-figure";
-import { formatNearDay } from "@/lib/format/date";
+import { formatMonthName, formatNearDay } from "@/lib/format/date";
 import { formatMoney, formatNumber } from "@/lib/format/money";
 import { dayCount } from "@/lib/labor/day-count";
 import { useTokens } from "@/theme/tokens";
@@ -51,14 +52,53 @@ type KpiProps = {
   unpaid: number;
   /** Without `project:view_pay` only the day count is shown. */
   showPay?: boolean;
+  /**
+   * The reads behind the figures are not in yet (slow network, or paused offline): each card
+   * shows a block where its figure goes, never "0" or "0,00 €" as a fact (J2-006, L12).
+   */
+  loading?: boolean;
+  /** `YYYY-MM` the figures are for: the unpaid caption names it, "Chưa trả · tháng 12" (J2-012). */
+  month?: string;
 };
+
+/** A block as high as a 20 sp figure, where the figure will be (design spec §2.6). */
+function KpiFigureLoading({
+  testID,
+  width,
+}: {
+  testID: string;
+  width: number;
+}) {
+  return (
+    <Skeleton
+      testID={testID}
+      width={width}
+      height={18}
+      style={{ marginTop: 5 }}
+    />
+  );
+}
 
 /** `text-xl`, the size the attendance KPI figures are set in. */
 const LABOR_KPI_SIZE = 20;
 
 /** Three KPI cards: Ngày công · Chi phí · Chưa trả (warning tint); two columns when narrow. */
-export function LaborKpis({ days, cost, unpaid, showPay = true }: KpiProps) {
+export function LaborKpis({
+  days,
+  cost,
+  unpaid,
+  showPay = true,
+  loading = false,
+  month,
+}: KpiProps) {
   const { t } = useTranslation();
+  // "Chưa trả · tháng 12" (po.md §7.2); fr and en name the month ("Impayé · décembre").
+  const unpaidLabel = month
+    ? t("labor.kpi.unpaidMonth", {
+        month: String(Number(month.slice(5, 7))),
+        monthName: formatMonthName(month),
+      })
+    : t("labor.kpi.unpaid");
   const daysText = formatNumber(days, 2) || "0";
   const figures = showPay
     ? [daysText, formatMoney(cost), formatMoney(unpaid)]
@@ -72,37 +112,52 @@ export function LaborKpis({ days, cost, unpaid, showPay = true }: KpiProps) {
         <Text className="font-sans text-[11.5px] text-muted">
           {t("labor.summary.days")}
         </Text>
-        <FitFigure
-          className="mt-0.5 font-mono text-ink"
-          testID="labor-kpi-days"
-          text={daysText}
-          size={LABOR_KPI_SIZE}
-        />
+        {loading ? (
+          <KpiFigureLoading testID="labor-kpi-days-loading" width={48} />
+        ) : (
+          <FitFigure
+            className="mt-0.5 font-mono text-ink"
+            testID="labor-kpi-days"
+            text={daysText}
+            size={LABOR_KPI_SIZE}
+          />
+        )}
       </Card>
       {showPay ? (
         <Card radius={14} elevated className="flex-1 p-3">
           <Text className="font-sans text-[11.5px] text-muted">
             {t("labor.kpi.cost")}
           </Text>
-          <FitFigure
-            className="mt-0.5 font-mono text-ink"
-            testID="labor-kpi-cost"
-            text={formatMoney(cost)}
-            size={LABOR_KPI_SIZE}
-          />
+          {loading ? (
+            <KpiFigureLoading testID="labor-kpi-cost-loading" width={88} />
+          ) : (
+            <FitFigure
+              className="mt-0.5 font-mono text-ink"
+              testID="labor-kpi-cost"
+              text={formatMoney(cost)}
+              size={LABOR_KPI_SIZE}
+            />
+          )}
         </Card>
       ) : null}
       {showPay ? (
         <View className="flex-1 rounded-[14px] border border-line bg-warning-tint p-3">
-          <Text className="font-sans text-[11.5px] text-ink">
-            {t("labor.kpi.unpaid")}
+          <Text
+            className="font-sans text-[11.5px] text-ink"
+            testID="labor-kpi-unpaid-label"
+          >
+            {unpaidLabel}
           </Text>
-          <FitFigure
-            className="mt-0.5 font-mono text-ink"
-            testID="labor-kpi-unpaid"
-            text={formatMoney(unpaid)}
-            size={LABOR_KPI_SIZE}
-          />
+          {loading ? (
+            <KpiFigureLoading testID="labor-kpi-unpaid-loading" width={88} />
+          ) : (
+            <FitFigure
+              className="mt-0.5 font-mono text-ink"
+              testID="labor-kpi-unpaid"
+              text={formatMoney(unpaid)}
+              size={LABOR_KPI_SIZE}
+            />
+          )}
         </View>
       ) : null}
     </KpiRow>

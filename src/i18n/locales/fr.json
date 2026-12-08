@@ -613,7 +613,8 @@
     "headerSub_other": "Toute l'entreprise : {{count}} ouvriers actifs",
     "kpi": {
       "cost": "Coût",
-      "unpaid": "Impayé"
+      "unpaid": "Impayé",
+      "unpaidMonth": "Impayé · {{monthName}}"
     },
     "holidays": {
       "publicHoliday": "jour férié",

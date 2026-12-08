@@ -613,7 +613,8 @@
     "headerSub_other": "Whole company: {{count}} active workers",
     "kpi": {
       "cost": "Cost",
-      "unpaid": "Unpaid"
+      "unpaid": "Unpaid",
+      "unpaidMonth": "Unpaid · {{monthName}}"
     },
     "holidays": {
       "publicHoliday": "public holiday",

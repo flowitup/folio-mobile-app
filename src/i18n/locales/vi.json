@@ -613,7 +613,8 @@
     "headerSub_other": "Cả công ty: {{count}} thợ đang hoạt động",
     "kpi": {
       "cost": "Chi phí",
-      "unpaid": "Chưa trả"
+      "unpaid": "Chưa trả",
+      "unpaidMonth": "Chưa trả · tháng {{month}}"
     },
     "holidays": {
       "publicHoliday": "ngày lễ",
