@@ -9,7 +9,6 @@ import {
 } from "react";
 import type { PropsWithChildren } from "react";
 import * as SecureStore from "expo-secure-store";
-import { Platform } from "react-native";
 
 /** What the user picked in Settings — not necessarily what is on screen. */
 export type ThemePreference = "system" | "light" | "dark";
@@ -21,17 +20,18 @@ export const THEME_PREFERENCES: readonly ThemePreference[] = [
 ] as const;
 
 /**
- * The choices this device can honour. iOS builds declare UIUserInterfaceStyle
- * Light (app.json, #90), which pins the trait the app reads, so "follow the
- * device" would always render light there; it stays off the iOS menu until
- * expo-system-ui and a native build make it work.
+ * The choices this device can honour: all three, on both phones (owner, Part B
+ * line 15: the iPhone offers "Theo máy" too; the default stays light).
+ *
+ * iOS used to declare UIUserInterfaceStyle Light (app.json, #90), which pinned
+ * the trait the app reads, so "follow the device" rendered light and was kept
+ * off the iOS menu. app.json now sets `ios.userInterfaceStyle` to "automatic";
+ * "light" and "dark" still win over the phone because NativeWind hands them to
+ * `Appearance.setColorScheme`. Only a new native build carries the Info.plist
+ * change (no OTA updates in this app, so old builds never get this menu).
  */
-export function availableThemePreferences(
-  os: string = Platform.OS,
-): readonly ThemePreference[] {
-  return os === "ios"
-    ? THEME_PREFERENCES.filter((option) => option !== "system")
-    : THEME_PREFERENCES;
+export function availableThemePreferences(): readonly ThemePreference[] {
+  return THEME_PREFERENCES;
 }
 
 const STORAGE_KEY = "theme_preference";

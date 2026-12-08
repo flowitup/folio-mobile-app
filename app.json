@@ -9,6 +9,7 @@
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "ios": {
+      "userInterfaceStyle": "automatic",
       "associatedDomains": [
         "applinks:folio.flowitup.com"
       ],

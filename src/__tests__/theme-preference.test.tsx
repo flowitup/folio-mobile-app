@@ -80,13 +80,52 @@ describe("Settings → Appearance", () => {
     expect(screen.getByTestId("appearance-dark")).toBeTruthy();
   });
 
-  it("leaves 'follow the device' off iOS, where the build pins light", async () => {
+  it("offers 'Theo máy' on the iPhone too, light still the default (B15)", async () => {
     jest.replaceProperty(Platform, "OS", "ios");
-    await renderScreen();
+    await i18n.changeLanguage("vi");
+    await render(
+      <SafeAreaProvider initialMetrics={SAFE_AREA_METRICS}>
+        <ThemePreferenceProvider>
+          <AppearanceScreen />
+        </ThemePreferenceProvider>
+      </SafeAreaProvider>,
+    );
 
-    expect(screen.queryByTestId("appearance-system")).toBeNull();
+    expect(screen.getByTestId("appearance-system")).toBeTruthy();
+    expect(screen.getByText("Theo máy")).toBeTruthy();
     expect(screen.getByTestId("appearance-light")).toBeTruthy();
     expect(screen.getByTestId("appearance-dark")).toBeTruthy();
+    expect(
+      screen.getByTestId("appearance-light").props.accessibilityState,
+    ).toEqual(expect.objectContaining({ selected: true }));
+    expect(
+      screen.getByTestId("appearance-system").props.accessibilityState,
+    ).toEqual(expect.objectContaining({ selected: false }));
+  });
+
+  it("lets the iPhone build follow the phone: Info.plist style is automatic", () => {
+    // The trait the app reads was pinned by UIUserInterfaceStyle Light; with it,
+    // "Theo máy" would always paint light. Android keeps the top-level value.
+    const { expo } = require("../../app.json") as {
+      expo: {
+        userInterfaceStyle?: string;
+        ios?: { userInterfaceStyle?: string };
+      };
+    };
+    expect(expo.ios?.userInterfaceStyle).toBe("automatic");
+  });
+
+  it("restores a stored 'system' choice on the iPhone", async () => {
+    jest.replaceProperty(Platform, "OS", "ios");
+    getItem.mockResolvedValue("system");
+    await renderScreen();
+
+    await waitFor(() =>
+      expect(
+        screen.getByTestId("appearance-system").props.accessibilityState,
+      ).toEqual(expect.objectContaining({ selected: true })),
+    );
+    expect(setColorScheme).toHaveBeenLastCalledWith("system");
   });
 
   it("defaults to light, whatever the phone is set to", async () => {
