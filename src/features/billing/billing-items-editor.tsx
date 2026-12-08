@@ -9,8 +9,12 @@ import { Input, SearchInput } from "@/components/ui/input";
 import { Badge, Card, EmptyState } from "@/components/ui/primitives";
 import { Sheet } from "@/components/ui/sheet";
 import { lineTotalHt } from "@/lib/billing/billing-totals";
-import { localeTag } from "@/lib/format/date";
-import { formatMoney, formatNumber, parseMoneyInput } from "@/lib/format/money";
+import {
+  formatMoney,
+  formatNumber,
+  formatRate,
+  parseMoneyInput,
+} from "@/lib/format/money";
 import {
   MAX_LINE_QUANTITY,
   MAX_LINE_UNIT_PRICE,
@@ -107,7 +111,7 @@ export function validateItems(
       line.quantity = t("billing.form.errors.itemQuantityPositive");
     else if (quantity > MAX_LINE_QUANTITY)
       line.quantity = t("billing.form.errors.itemQuantityMax", {
-        max: MAX_LINE_QUANTITY.toLocaleString(localeTag()),
+        max: formatNumber(MAX_LINE_QUANTITY, 0),
       });
     if (price === null || !(price >= 0))
       line.unit_price = t("billing.form.errors.itemUnitPricePositive");
@@ -228,7 +232,7 @@ export function BillingItemsEditor({
                 onPress={() => patch(index, { vat_rate: preset })}
               >
                 <Badge
-                  label={`${formatNumber(preset, 2)} %`}
+                  label={formatRate(preset)}
                   tone={item.vat_rate === preset ? "success" : "neutral"}
                 />
               </Pressable>
@@ -322,7 +326,7 @@ export function BillingItemsEditor({
                 {t("billing.form.amountHt", {
                   amount: formatMoney(suggestion.last_unit_price),
                 })}{" "}
-                · {formatNumber(suggestion.last_vat_rate, 2)} % · ×
+                · {formatRate(suggestion.last_vat_rate)} · ×
                 {suggestion.frequency}
               </Text>
             </Pressable>

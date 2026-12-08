@@ -107,12 +107,11 @@ describe("formatInstantDateTime", () => {
 
   it("shows day and time in the given time zone, naive timestamps read as UTC", () => {
     const text = formatInstantDateTime("2026-11-20T14:15:00", "Europe/Paris");
-    expect(text).toContain("20 Nov 2026");
-    expect(text).toContain("15:15");
+    expect(text).toBe("20/11/2026 15:15");
   });
 
   it("keeps a bare day a day, and falls back on nothing", () => {
     expect(formatInstantDateTime("2026-11-20")).not.toContain(":");
-    expect(formatInstantDateTime(null)).toBe("");
+    expect(formatInstantDateTime(null)).toBe("\u2014");
   });
 });

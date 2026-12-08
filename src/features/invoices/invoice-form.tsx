@@ -8,10 +8,11 @@ import { Input, useFocusChain } from "@/components/ui/input";
 import { MonthPicker } from "@/components/ui/month-picker";
 import { Card } from "@/components/ui/primitives";
 import { Select } from "@/components/ui/select";
-import { currentMonth, localeTag, toIsoDate } from "@/lib/format/date";
+import { currentMonth, toIsoDate } from "@/lib/format/date";
 import { MAX_BUSINESS_DATE, MIN_BUSINESS_DATE } from "@/lib/format/date-bounds";
 import {
   formatMoney,
+  formatNumber,
   formatNumberInput,
   parseMoneyInput,
   parseMoneyInputDetailed,
@@ -310,7 +311,7 @@ export function InvoiceForm({
         errors[at("quantity")] = t("invoices.form.quantityPositive");
       else if (quantity > MAX_LINE_QUANTITY)
         errors[at("quantity")] = t("invoices.form.lineTooLarge", {
-          quantity: MAX_LINE_QUANTITY.toLocaleString(localeTag()),
+          quantity: formatNumber(MAX_LINE_QUANTITY, 0),
           price: formatMoney(MAX_LINE_UNIT_PRICE),
         });
       const priceError =
@@ -324,7 +325,7 @@ export function InvoiceForm({
             : priceError;
       else if (Math.abs(numericLines[index].unit_price) > MAX_LINE_UNIT_PRICE)
         errors[at("unit_price")] = t("invoices.form.lineTooLarge", {
-          quantity: MAX_LINE_QUANTITY.toLocaleString(localeTag()),
+          quantity: formatNumber(MAX_LINE_QUANTITY, 0),
           price: formatMoney(MAX_LINE_UNIT_PRICE),
         });
       // "0150" reads as 150: out of range, said next to the field.

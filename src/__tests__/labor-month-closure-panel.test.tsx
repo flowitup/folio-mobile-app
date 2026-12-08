@@ -195,7 +195,7 @@ describe("MonthClosurePanel", () => {
     await renderWithProviders(<Panel />);
     const closed = await screen.findByTestId("labor-month-closed");
     expect(closed).toHaveTextContent(
-      /October 2026 closed · by Admin An, on 2 Nov 2026/,
+      /October 2026 closed · by Admin An, on 02\/11\/2026/,
     );
     expect(screen.queryByTestId("labor-month-edited")).toBeNull();
 
@@ -233,7 +233,7 @@ describe("MonthClosurePanel", () => {
 
     await fireEvent.press(screen.getByTestId("labor-month-edits-toggle"));
     const list = screen.getByTestId("labor-month-edits");
-    expect(list).toHaveTextContent(/Day added · Jean Dupont · 15 Oct 2026/);
+    expect(list).toHaveTextContent(/Day added · Jean Dupont · 15\/10\/2026/);
     expect(list).toHaveTextContent(/Payment recorded · Jean Dupont/);
   });
 });

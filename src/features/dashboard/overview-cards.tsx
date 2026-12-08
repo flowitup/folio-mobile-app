@@ -5,30 +5,33 @@ import { Pressable, Text, View } from "react-native";
 import { shortMonthLabel } from "@/components/ui/month-picker";
 import { Card } from "@/components/ui/primitives";
 import { FitFigure } from "@/features/dashboard/fit-figure";
-import { localeTag } from "@/lib/format/date";
+import {
+  formatDayMonth,
+  formatMonth,
+  formatMonthName,
+} from "@/lib/format/date";
 import { SectionLink } from "@/components/ui/typography";
 import type { AgendaGroup } from "@/lib/dashboard/overview-agenda";
 import {
   sharedMonthlyMax,
   type TypeMonthlyBucket,
 } from "@/lib/dashboard/overview-metrics";
-import { formatMoney, formatNumber } from "@/lib/format/money";
+import {
+  formatMoney,
+  formatMoneyCompact,
+  formatPercent,
+} from "@/lib/format/money";
 import { useTokens } from "@/theme/tokens";
 import type { Tokens } from "@/theme/tokens";
 
 /** `dd/mm` for the compact mono dates of the overview tables. */
 export function shortDayMonth(iso: string | null | undefined): string {
-  if (!iso) return "";
-  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
-  return match ? `${match[3]}/${match[2]}` : "";
+  return formatDayMonth(iso);
 }
 
-/** `+17 %`, `−12 %`, `0 %`; null when there is no previous month to compare with. */
+/** `+17 %`, `−12 %`, `0 %`; "—" when there is no previous month to compare with. */
 export function formatDelta(deltaPct: number | null): string {
-  if (deltaPct == null) return "—";
-  if (deltaPct > 0) return `+${deltaPct} %`;
-  if (deltaPct < 0) return `−${Math.abs(deltaPct)} %`;
-  return "0 %";
+  return formatPercent(deltaPct, { signed: true });
 }
 
 /**
@@ -47,12 +50,9 @@ export function monthInSentence(key: string): {
   month: string;
   monthNumber: number;
 } {
-  const [y, m] = key.split("-").map(Number);
   return {
-    month: new Intl.DateTimeFormat(localeTag(), { month: "long" }).format(
-      new Date(y, m - 1, 1),
-    ),
-    monthNumber: m,
+    month: formatMonthName(key),
+    monthNumber: Number(key.slice(5, 7)),
   };
 }
 
@@ -62,13 +62,9 @@ export function monthTick(key: string): string {
   return i18n.language === "vi" ? `T${m}` : shortMonthLabel(key);
 }
 
-/** A bar's value in a few characters: "850", "1,2 k", "12 k", "1,5 M". */
+/** A bar's value in a few characters, the case table's chart form: "850 €", "1,2 k€", "1 250,0 k€". */
 export function compactAmount(value: number): string {
-  const abs = Math.abs(value);
-  if (abs < 1000) return formatNumber(Math.round(value), 0);
-  if (abs < 1_000_000)
-    return `${formatNumber(value / 1000, abs < 10_000 ? 1 : 0)} k`;
-  return `${formatNumber(value / 1_000_000, 1)} M`;
+  return formatMoneyCompact(value);
 }
 
 type ExpenseFilters = { month?: string; type?: string };
@@ -237,11 +233,7 @@ const TREND_BAR_AREA = 56;
 const TREND_VALUE_H = 14;
 
 function formatMonthLong(key: string): string {
-  const [y, m] = key.split("-").map(Number);
-  return new Intl.DateTimeFormat(localeTag(), {
-    month: "long",
-    year: "numeric",
-  }).format(new Date(y, m - 1, 1));
+  return formatMonth(key);
 }
 
 /**

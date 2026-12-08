@@ -8,6 +8,7 @@ import { FitFigure } from "@/features/dashboard/fit-figure";
 import { KpiRow } from "@/features/labor/kpi-row";
 import type { LaborEntry, Worker } from "@/features/labor/labor-types";
 import { kpiCardWidth } from "@/lib/dashboard/fit-figure";
+import { formatNearDay } from "@/lib/format/date";
 import { formatMoney, formatNumber } from "@/lib/format/money";
 import { dayCount } from "@/lib/labor/day-count";
 import { useTokens } from "@/theme/tokens";
@@ -18,11 +19,7 @@ export type ColoredWorker = { worker: Worker; color: string };
 
 /** "Thứ Năm 4/9" — locale weekday plus day/month, for the day card title. */
 export function dayCardTitle(iso: string, localeTag: string): string {
-  const [y, m, d] = iso.split("-").map(Number);
-  const weekday = new Intl.DateTimeFormat(localeTag, {
-    weekday: "long",
-  }).format(new Date(y, m - 1, d));
-  return `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)} ${d}/${m}`;
+  return formatNearDay(iso, localeTag);
 }
 
 /** Shift badge label + tone for an entry; shared with the attendance list view. */

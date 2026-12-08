@@ -135,14 +135,14 @@ async function openArticle(locale: string) {
 }
 
 describe("chiffrage row labels", () => {
-  it("translates HT / TTC in English", async () => {
+  it("translates HT / TTC in English, with the one number form (C6)", async () => {
     await openArticle("en");
-    expect(screen.getByText(/2\.5 m2/)).toBeTruthy();
-    expect(screen.getByText(/€90\.00 incl\. VAT \(/)).toBeTruthy();
+    expect(screen.getByText(/2,5 m2/)).toBeTruthy();
+    expect(screen.getByText(/90,00\s€ incl\. VAT \(/)).toBeTruthy();
     expect(
-      screen.getByText(/€30\.00 excl\. VAT · €36\.00 incl\. VAT/),
+      screen.getByText(/30,00\s€ excl\. VAT · 36,00\s€ incl\. VAT/),
     ).toBeTruthy();
-    expect(screen.getByText(/Leroy Merlin: €90\.00 incl\. VAT ·/)).toBeTruthy();
+    expect(screen.getByText(/Leroy Merlin: 90,00\s€ incl\. VAT ·/)).toBeTruthy();
     expect(screen.queryByText(/\bTTC\b|\bHT\b/)).toBeNull();
   });
 
@@ -184,7 +184,7 @@ describe("chiffrage row labels", () => {
     await renderWithProviders(
       <LibraryProductPickerSheet companyId="c1" onPick={jest.fn()} />,
     );
-    expect(await screen.findByText(/CIM35 · €9\.50 excl\. VAT/)).toBeTruthy();
+    expect(await screen.findByText(/CIM35 · 9,50\s€ excl\. VAT/)).toBeTruthy();
     expect(screen.queryByText(/\bHT\b/)).toBeNull();
   });
 });

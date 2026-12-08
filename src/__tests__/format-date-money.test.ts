@@ -42,36 +42,33 @@ describe("date helpers", () => {
     expect(parisDayKey("2026-10-09T22:37:13")).toBe("2026-10-10");
   });
 
-  it("formats in the active locale", async () => {
+  it("formats dd/MM/yyyy in every language (C6)", async () => {
     await i18n.changeLanguage("fr");
-    expect(formatDate("2026-09-03")).toMatch(/sept/);
+    expect(formatDate("2026-09-03")).toBe("03/09/2026");
     await i18n.changeLanguage("en");
-    expect(formatDate("2026-09-03")).toMatch(/Sep/);
+    expect(formatDate("2026-09-03")).toBe("03/09/2026");
   });
 });
 
 describe("money helpers", () => {
-  it("formats euros per locale and ignores empty input", () => {
-    expect(formatMoney(null)).toBe("");
-    expect(formatMoney("abc")).toBe("");
-    expect(formatMoney(1234.5).replace(/ /g, " ")).toContain("1,234.50");
+  it("formats euros the French way in every language (C6) and shows a dash for no amount", async () => {
+    expect(formatMoney(null)).toBe("\u2014");
+    expect(formatMoney("abc")).toBe("\u2014");
+    await i18n.changeLanguage("en");
+    expect(formatMoney(1234.5)).toBe("1\u202f234,50\u00a0€");
   });
 
   it("splits the integer part from decimals and currency for headline figures", async () => {
     await i18n.changeLanguage("vi");
-    const vi = splitMoney(97640);
-    expect(vi.main.replace(/\u00a0/g, " ")).toBe("97.640");
-    expect(vi.rest.replace(/\u00a0/g, " ")).toBe(",00 €");
+    expect(splitMoney(97640)).toEqual({ main: "97\u202f640", rest: ",00\u00a0€" });
     await i18n.changeLanguage("en");
-    const en = splitMoney(1234.5);
-    expect(en.main).toBe("€1,234");
-    expect(en.rest).toBe(".50");
-    expect(splitMoney(-2.5)).toEqual({ main: "-€2", rest: ".50" });
-    expect(splitMoney(0.999)).toEqual({ main: "€1", rest: ".00" });
-    expect(splitMoney(null)).toEqual({ main: "", rest: "" });
+    expect(splitMoney(1234.5)).toEqual({ main: "1\u202f234", rest: ",50\u00a0€" });
+    expect(splitMoney(-2.5)).toEqual({ main: "\u22122", rest: ",50\u00a0€" });
+    expect(splitMoney(0.999)).toEqual({ main: "1", rest: ",00\u00a0€" });
+    expect(splitMoney(null)).toEqual({ main: "\u2014", rest: "" });
   });
 
-  it("formats quantities and rates with the locale's decimal mark", async () => {
+  it("formats quantities and rates with a decimal comma in every language (C6)", async () => {
     await i18n.changeLanguage("fr");
     expect(formatNumber(1.5)).toBe("1,5");
     expect(formatNumber("5.5")).toBe("5,5");
@@ -79,9 +76,9 @@ describe("money helpers", () => {
     await i18n.changeLanguage("vi");
     expect(formatNumber(0.25)).toBe("0,25");
     await i18n.changeLanguage("en");
-    expect(formatNumber(1.5)).toBe("1.5");
-    expect(formatNumber(null)).toBe("");
-    expect(formatNumber("x")).toBe("");
+    expect(formatNumber(1.5)).toBe("1,5");
+    expect(formatNumber(null)).toBe("\u2014");
+    expect(formatNumber("x")).toBe("\u2014");
   });
 
   it("pre-fills amount fields in cents with the locale's decimal mark", async () => {
@@ -152,7 +149,7 @@ describe("money helpers", () => {
     expect(fr(1234.565)).toBe("1 234,565 €");
     expect(fr(200)).toBe("200,00 €");
     expect(fr(0.1 + 0.2)).toBe("0,30 €");
-    expect(formatUnitPrice(null)).toBe("");
+    expect(formatUnitPrice(null)).toBe("\u2014");
     await i18n.changeLanguage("en");
   });
 

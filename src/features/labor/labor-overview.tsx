@@ -17,7 +17,11 @@ import { KpiRow } from "@/features/labor/kpi-row";
 import { MonthClosurePanel } from "@/features/labor/month-closure";
 import type { Worker } from "@/features/labor/labor-types";
 import { kpiCardWidth } from "@/lib/dashboard/fit-figure";
-import { formatMonth, localeTag, toIsoDate } from "@/lib/format/date";
+import {
+  formatMonth,
+  formatMonthShortYear,
+  toIsoDate,
+} from "@/lib/format/date";
 import { formatMoney, formatNumber } from "@/lib/format/money";
 import { dayCount } from "@/lib/labor/day-count";
 import {
@@ -49,11 +53,7 @@ type Props = {
 
 /** "Sept 2026" — short month for the ledger cards, capitalised like the web. */
 function shortMonth(year: number, month: number): string {
-  const label = new Intl.DateTimeFormat(localeTag(), {
-    month: "short",
-    year: "numeric",
-  }).format(new Date(year, month - 1, 1));
-  return label.charAt(0).toUpperCase() + label.slice(1);
+  return formatMonthShortYear(`${year}-${String(month).padStart(2, "0")}`);
 }
 
 /** Day counts: whole numbers bare, fractions up to two decimals ("5,5"). */

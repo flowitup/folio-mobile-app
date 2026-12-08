@@ -133,7 +133,7 @@ describe("month spend card · one type without spend (L0-18)", () => {
     ).toHaveTextContent("+752 %");
     expect(
       screen.getByTestId("overview-type-open-materials_services"),
-    ).toHaveProp("accessibilityLabel", expect.stringContaining("+752 %"));
+    ).toHaveProp("accessibilityLabel", expect.stringMatching(/\+752\u00a0%/));
   });
 
   it("keeps the dash of an empty base on screen and words it for a screen reader", async () => {

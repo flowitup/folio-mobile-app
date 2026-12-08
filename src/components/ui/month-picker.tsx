@@ -4,7 +4,7 @@ import { Icon } from "@/components/ui/icon";
 import {
   capitalizeFirst,
   formatMonth,
-  localeTag,
+  formatMonthShort,
   shiftMonth,
 } from "@/lib/format/date";
 import { INK_BLOCK, useTokens } from "@/theme/tokens";
@@ -83,8 +83,5 @@ export function MonthPicker({
 
 /** `YYYY-MM` → short month in the active locale (`Thg 9`, `sept.`, `Sep`). */
 export function shortMonthLabel(month: string): string {
-  const [y, m] = month.split("-").map(Number);
-  return new Intl.DateTimeFormat(localeTag(), { month: "short" }).format(
-    new Date(y, m - 1, 1),
-  );
+  return formatMonthShort(month);
 }
