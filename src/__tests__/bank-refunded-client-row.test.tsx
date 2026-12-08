@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { Platform } from "react-native";
 
 import i18n from "@/i18n";
 import type { Invoice } from "@/features/invoices/invoice-types";
@@ -135,10 +136,8 @@ describe("bank tick on a client payment · may tick", () => {
       containing("Khi đánh dấu, khoản này được trừ vào “Chưa giải ngân”."),
     );
     expect(row.props.accessibilityRole).toBe("switch");
-    expect(row.props.accessibilityState).toMatchObject({
-      checked: false,
-      disabled: false,
-    });
+    expect(row).not.toBeChecked();
+    expect(row).toBeEnabled();
     expect(screen.queryByTestId("bank-refunded-client-caption")).toBeNull();
     // The whole row is the control, at least 44 pt / 48 dp.
     expect(row.props.className).toContain("min-h-[56px]");
@@ -162,9 +161,7 @@ describe("bank tick on a client payment · may tick", () => {
     expect(
       await screen.findByTestId("bank-refunded-client-caption"),
     ).toHaveTextContent(`Đã đánh dấu bởi Admin · ${formatInstant(TICKED_AT)}`);
-    expect(
-      screen.getByTestId("bank-refunded-client-row").props.accessibilityState,
-    ).toMatchObject({ checked: true });
+    expect(screen.getByTestId("bank-refunded-client-row")).toBeChecked();
   });
 
   it("unticks with the same tap", async () => {
@@ -203,9 +200,10 @@ describe("bank tick on a client payment · may tick", () => {
     const row = await renderRow();
     await fireEvent.press(row);
     await screen.findByTestId("bank-refunded-client-saving");
-    expect(
-      screen.getByTestId("bank-refunded-client-row").props.accessibilityState,
-    ).toMatchObject({ checked: false, disabled: true, busy: true });
+    const saving = screen.getByTestId("bank-refunded-client-row");
+    expect(saving).not.toBeChecked();
+    expect(saving).toBeDisabled();
+    expect(saving).toBeBusy();
     await fireEvent.press(screen.getByTestId("bank-refunded-client-row"));
     expect(mockPatch).toHaveBeenCalledTimes(1);
 
@@ -226,9 +224,8 @@ describe("bank tick on a client payment · may tick", () => {
     expect(
       await screen.findByTestId("bank-refunded-client-failed-message"),
     ).toHaveTextContent("Chưa lưu được.");
-    expect(
-      screen.getByTestId("bank-refunded-client-row").props.accessibilityState,
-    ).toMatchObject({ checked: false, disabled: false });
+    expect(screen.getByTestId("bank-refunded-client-row")).not.toBeChecked();
+    expect(screen.getByTestId("bank-refunded-client-row")).toBeEnabled();
     // The row says it; no toast on top.
     expect(mockShowToast).not.toHaveBeenCalled();
 
@@ -263,10 +260,8 @@ describe("bank tick on a client payment · who sees it", () => {
     mockPersona = persona("admin", { deny: ["project:manage_invoices"] });
     serve(clientPayment(true));
     const row = await renderRow();
-    expect(row.props.accessibilityState).toMatchObject({
-      checked: true,
-      disabled: true,
-    });
+    expect(row).toBeChecked();
+    expect(row).toBeDisabled();
     await fireEvent.press(row);
     expect(mockPatch).not.toHaveBeenCalled();
     // The state and its caption still read.
@@ -318,5 +313,26 @@ describe("bank tick on a client payment · who sees it", () => {
   it("names the switch for a screen reader", async () => {
     const row = await renderRow();
     expect(row.props.accessibilityLabel).toBe(i18n.t("bankRefundClient.label"));
+  });
+
+  it("keeps the switch out of the screen reader: the row is the control", async () => {
+    await renderRow();
+    const drawn = screen.getByTestId("bank-refunded-client-switch", {
+      includeHiddenElements: true,
+    });
+    // iOS and Android show the platform switch...
+    expect(drawn.type).not.toBe("View");
+    // ...hidden from assistive technologies, so it is not a second control.
+    expect(screen.queryByTestId("bank-refunded-client-switch")).toBeNull();
+  });
+
+  it("draws the switch on the web build instead of a second focusable input", async () => {
+    jest.replaceProperty(Platform, "OS", "web");
+    await renderRow();
+    const drawn = screen.getByTestId("bank-refunded-client-switch", {
+      includeHiddenElements: true,
+    });
+    expect(drawn.type).toBe("View");
+    expect(screen.queryByTestId("bank-refunded-client-switch")).toBeNull();
   });
 });

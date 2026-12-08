@@ -1,6 +1,13 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ActivityIndicator, Pressable, Switch, Text, View } from "react-native";
+import {
+  ActivityIndicator,
+  Platform,
+  Pressable,
+  Switch,
+  Text,
+  View,
+} from "react-native";
 
 import { OfflineNote } from "@/components/ui/offline-note";
 import { Card } from "@/components/ui/primitives";
@@ -89,7 +96,11 @@ export function BankRefundedClientRow({
           accessibilityRole="switch"
           accessibilityLabel={label}
           accessibilityHint={t("bankRefundClient.help")}
-          accessibilityState={{ checked: ticked, disabled, busy: saving }}
+          // aria-* rather than accessibilityState: React Native reads both, and react-native-web
+          // 0.21 writes only these to the page, so the web build says on/off too.
+          aria-checked={ticked}
+          aria-disabled={disabled}
+          aria-busy={saving}
           disabled={disabled}
           onPress={() => send(!ticked)}
           className="min-h-[56px] flex-row items-center gap-3 px-4 py-3 active:opacity-70"
@@ -119,15 +130,20 @@ export function BankRefundedClientRow({
           {/* The row is the control: the switch only shows the state. */}
           <View
             pointerEvents="none"
+            aria-hidden
             accessibilityElementsHidden
             importantForAccessibility="no-hide-descendants"
           >
-            <Switch
-              testID="bank-refunded-client-switch"
-              value={ticked}
-              disabled={disabled}
-              trackColor={{ true: tokens.accent, false: tokens.line }}
-            />
+            {Platform.OS === "web" ? (
+              <SwitchLook on={ticked} dimmed={disabled} />
+            ) : (
+              <Switch
+                testID="bank-refunded-client-switch"
+                value={ticked}
+                disabled={disabled}
+                trackColor={{ true: tokens.accent, false: tokens.lineStrong }}
+              />
+            )}
           </View>
         </Pressable>
       </Card>
@@ -142,6 +158,27 @@ export function BankRefundedClientRow({
           />
         </View>
       ) : null}
+    </View>
+  );
+}
+
+/**
+ * The web build draws the switch: react-native-web's Switch is an `<input>` that takes the Tab
+ * key and has no name, a second control inside the row. The row is the control on every
+ * platform; this only shows the state (off track: `lineStrong`, 3:1 against the card).
+ */
+function SwitchLook({ on, dimmed }: { on: boolean; dimmed: boolean }) {
+  const tokens = useTokens();
+  return (
+    <View
+      testID="bank-refunded-client-switch"
+      className={`h-[31px] w-[51px] justify-center rounded-full px-[2px] ${on ? "items-end" : "items-start"} ${dimmed ? "opacity-50" : ""}`}
+      style={{ backgroundColor: on ? tokens.accent : tokens.lineStrong }}
+    >
+      <View
+        className="h-[27px] w-[27px] rounded-full"
+        style={{ backgroundColor: "#ffffff" }}
+      />
     </View>
   );
 }
