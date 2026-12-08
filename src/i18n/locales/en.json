@@ -97,6 +97,11 @@
     "action": "Update Folio",
     "hint": "Your version: {{version}}. Already updated? Reopen the app."
   },
+  "notFound": {
+    "title": "Page not found",
+    "body": "This page doesn't exist, was deleted, or you don't have access to it.",
+    "back": "Back to overview"
+  },
   "home": {
     "noProjectAdmin": "Create your first project to track its budget, expenses, workers and schedule.",
     "noProjectMember": "An admin of your company has to add you to a project. It will show up here as soon as they do.",
