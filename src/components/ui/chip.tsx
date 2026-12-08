@@ -4,6 +4,19 @@ import { Pressable, ScrollView, Text, View } from "react-native";
 import { BUTTON_MIN_HEIGHT } from "@/components/ui/button";
 
 /**
+ * Wave 9: each chip's frame is at least the platform's touch minimum (44 pt iOS, 48 dp Android
+ * and the web build); the 34px pill keeps its drawn size inside it (Android measured the chips
+ * 34 dp tall). Object styles, never a function (css-interop). The scroller no longer caps its
+ * height at the pill's (`max-h-[34px]`): it does not grow (`flexGrow: 0`), so it is as tall as
+ * its frames.
+ */
+const CHIP_ROW_TOUCH = {
+  minHeight: BUTTON_MIN_HEIGHT.sm,
+  justifyContent: "center",
+} as const;
+const CHIP_ROW_SCROLL = { flexGrow: 0 } as const;
+
+/**
  * 2a filter chips: 34px pills, 1px line-2 when idle, ink fill + on-ink text when active.
  * Rendered in a horizontal scroller that bleeds 16px past the screen padding.
  */
@@ -24,7 +37,8 @@ export function ChipRow<T extends string>({
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
-      className="-mx-4 max-h-[34px]"
+      className="-mx-4"
+      style={CHIP_ROW_SCROLL}
       contentContainerClassName="flex-row items-center gap-1.5 px-4"
       testID={testID}
     >
@@ -36,13 +50,19 @@ export function ChipRow<T extends string>({
             testID={testID ? `${testID}-${option.value}` : undefined}
             onPress={() => onChange(option.value)}
             accessibilityState={{ selected: active }}
-            className={`h-[34px] justify-center rounded-full border px-[13px] active:opacity-70 ${active ? "border-ink bg-ink" : "border-line-2 bg-transparent"}`}
+            className="active:opacity-70"
+            style={CHIP_ROW_TOUCH}
           >
-            <Text
-              className={`font-sans-medium text-[13px] ${active ? "text-on-ink" : "text-ink"}`}
+            <View
+              testID={testID ? `${testID}-${option.value}-pill` : undefined}
+              className={`h-[34px] justify-center rounded-full border px-[13px] ${active ? "border-ink bg-ink" : "border-line-2 bg-transparent"}`}
             >
-              {option.label}
-            </Text>
+              <Text
+                className={`font-sans-medium text-[13px] ${active ? "text-on-ink" : "text-ink"}`}
+              >
+                {option.label}
+              </Text>
+            </View>
           </Pressable>
         );
       })}
