@@ -36,6 +36,32 @@ import { TEXT_LIMITS } from "@/lib/format/text-limits";
 import { searchIncludes } from "@/lib/utils/fold-for-search";
 import { refreshKeys, usePullToRefresh } from "@/lib/query/use-pull-to-refresh";
 
+type NoteDraft = { title: string; description: string; category: NoteCategory };
+
+const EMPTY_DRAFT: NoteDraft = {
+  title: "",
+  description: "",
+  category: "general",
+};
+/** Stands for the "new note" form next to the ids of the notes opened to edit. */
+const NEW_NOTE = "new";
+
+function noteDraft(note: Note): NoteDraft {
+  return {
+    title: note.title,
+    description: note.description ?? "",
+    category: note.category,
+  };
+}
+
+function sameDraft(a: NoteDraft, b: NoteDraft): boolean {
+  return (
+    a.title === b.title &&
+    a.description === b.description &&
+    a.category === b.category
+  );
+}
+
 /**
  * Project journal: category chips + search, date-grouped cards, open/done toggle,
  * create/edit/delete. Reading is open to every member; writing needs `project:update`, so the
@@ -61,6 +87,13 @@ export default function ProjectNotesSection() {
   const [draftCategory, setDraftCategory] = useState<NoteCategory>("general");
   const [titleError, setTitleError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<Note | null>(null);
+  // A swipe or a tap outside closes the sheet without saving, so what was typed outlives it:
+  // the "new note" draft for as long as this screen is mounted, a note's unsaved changes
+  // until another note is opened to edit. A saved form starts over at its next open (not at
+  // once, so the sheet does not empty while it slides away).
+  const newDraft = useRef<NoteDraft>(EMPTY_DRAFT);
+  const editDraft = useRef<{ id: string; draft: NoteDraft } | null>(null);
+  const savedForms = useRef(new Set<string>());
 
   const sections = useMemo(() => {
     // Accent- and case-insensitive: "eloise" finds "Éloïse", "quyet dinh" finds "Quyết định".
@@ -78,10 +111,28 @@ export default function ProjectNotesSection() {
   }, [notes.data, category, search]);
 
   function openForm(note: Note | null) {
+    // Keep what the form holds (a note only if it was changed), minus what was saved since.
+    const typed = { title, description, category: draftCategory };
+    if (editing === null) newDraft.current = typed;
+    else
+      editDraft.current = sameDraft(typed, noteDraft(editing))
+        ? null
+        : { id: editing.id, draft: typed };
+    const saved = savedForms.current;
+    savedForms.current = new Set();
+    if (saved.has(NEW_NOTE)) newDraft.current = EMPTY_DRAFT;
+    if (editDraft.current && saved.has(editDraft.current.id))
+      editDraft.current = null;
+    const draft =
+      note === null
+        ? newDraft.current
+        : editDraft.current?.id === note.id
+          ? editDraft.current.draft
+          : noteDraft(note);
     setEditing(note);
-    setTitle(note?.title ?? "");
-    setDescription(note?.description ?? "");
-    setDraftCategory(note?.category ?? "general");
+    setTitle(draft.title);
+    setDescription(draft.description);
+    setDraftCategory(draft.category);
     setTitleError(null);
     sheet.current?.present();
   }
@@ -94,7 +145,13 @@ export default function ProjectNotesSection() {
       description: description.trim() || null,
       category: draftCategory,
     };
-    const done = { onSuccess: () => sheet.current?.dismiss() };
+    const form = editing?.id ?? NEW_NOTE;
+    const done = {
+      onSuccess: () => {
+        savedForms.current.add(form);
+        sheet.current?.dismiss();
+      },
+    };
     if (editing) update.mutate({ noteId: editing.id, ...body }, done);
     else create.mutate(body, done);
   }
