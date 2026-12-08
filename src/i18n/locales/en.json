@@ -2322,5 +2322,10 @@
     "failed": "Could not pay. No payment was recorded.",
     "failedUnsure": "Could not pay.",
     "stale": "The figures just changed. Please check them again."
+  },
+  "s4h3RefundShare": {
+    "company": "{{percent}} company",
+    "both": "{{percent}} both",
+    "bank": "{{percent}} bank"
   }
 }

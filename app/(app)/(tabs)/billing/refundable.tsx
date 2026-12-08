@@ -44,7 +44,7 @@ import type {
 } from "@/features/invoices/invoice-types";
 import { openAttachment } from "@/features/invoices/invoices-api";
 import { formatDate } from "@/lib/format/date";
-import { formatMoney } from "@/lib/format/money";
+import { formatMoney, formatPercent } from "@/lib/format/money";
 import { refundSplit } from "@/lib/invoices/refund-split";
 import { useRefetchOnFocus } from "@/lib/query/use-refetch-on-focus";
 import { ApiError } from "@/lib/query/api-error";
@@ -365,8 +365,9 @@ export default function RefundableExpensesScreen() {
             </View>
             <View className="mt-1 flex-row justify-between gap-2">
               <Text className="font-sans text-xs text-muted">
-                {t("billing.refundable.summary.companyShare", {
-                  percent: split.companyPercent,
+                {/* C6: "43 %" through the shared format (S4-H-3, J3-044). */}
+                {t("s4h3RefundShare.company", {
+                  percent: formatPercent(split.companyPercent),
                 })}
               </Text>
               {summary.refunded_by_both > 0 ? (
@@ -374,14 +375,14 @@ export default function RefundableExpensesScreen() {
                   testID="refund-split-both"
                   className="font-sans text-xs text-muted"
                 >
-                  {t("billing.refundable.summary.bothShare", {
-                    percent: split.bothPercent,
+                  {t("s4h3RefundShare.both", {
+                    percent: formatPercent(split.bothPercent),
                   })}
                 </Text>
               ) : null}
               <Text className="font-sans text-xs text-muted">
-                {t("billing.refundable.summary.bankShare", {
-                  percent: split.bankPercent,
+                {t("s4h3RefundShare.bank", {
+                  percent: formatPercent(split.bankPercent),
                 })}
               </Text>
             </View>

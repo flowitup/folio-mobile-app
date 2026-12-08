@@ -2322,5 +2322,10 @@
     "failed": "Paiement impossible. Aucun paiement n'a été enregistré.",
     "failedUnsure": "Paiement impossible.",
     "stale": "Les chiffres viennent de changer. Vérifiez-les."
+  },
+  "s4h3RefundShare": {
+    "company": "{{percent}} entreprise",
+    "both": "{{percent}} les deux",
+    "bank": "{{percent}} banque"
   }
 }

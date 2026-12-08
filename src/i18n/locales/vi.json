@@ -2322,5 +2322,10 @@
     "failed": "Chưa trả được. Không khoản nào được ghi.",
     "failedUnsure": "Chưa trả được.",
     "stale": "Số liệu vừa thay đổi. Hãy xem lại."
+  },
+  "s4h3RefundShare": {
+    "company": "{{percent}} công ty",
+    "both": "{{percent}} cả hai",
+    "bank": "{{percent}} ngân hàng"
   }
 }

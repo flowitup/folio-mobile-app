@@ -2,7 +2,7 @@ import { screen } from "@testing-library/react-native";
 
 import RefundableExpensesScreen from "../../app/(app)/(tabs)/billing/refundable";
 import type { RefundableSummary } from "@/features/invoices/invoice-types";
-import { formatMoney } from "@/lib/format/money";
+import { formatMoney, formatPercent } from "@/lib/format/money";
 import {
   COMPANY_ID,
   ok,
@@ -34,9 +34,9 @@ jest.mock("@/auth/auth-context", () => ({
 const SUMMARY: RefundableSummary = {
   refundable_amount: 12368.91,
   bank_outstanding: 12029.19,
-  refunded_total: 2000,
-  refunded_by_company: 1500,
-  refunded_by_bank: 500,
+  refunded_total: 2425.32,
+  refunded_by_company: 1042.8,
+  refunded_by_bank: 1382.52,
   refunded_by_both: 0,
 };
 
@@ -139,4 +139,22 @@ it("keeps both amounts and shows no count (never a 0) when a count cannot be rea
   expect(screen.queryByTestId("summary-companyPending-count")).toBeNull();
   expect(screen.queryByTestId("summary-bankPending-count")).toBeNull();
   expect(screen.queryByText("0 khoản")).toBeNull();
+});
+
+it("keeps the other tiles' figures and writes the share line as C6 does ('43 %')", async () => {
+  await renderWithProviders(<RefundableExpensesScreen />);
+  await screen.findByTestId("summary-bankPending-count");
+
+  expect(screen.getByTestId("summary-refundedTotal")).toHaveTextContent(
+    formatMoney(2425.32),
+  );
+  expect(screen.getByTestId("summary-refundedByCompany")).toHaveTextContent(
+    formatMoney(1042.8),
+  );
+  expect(screen.getByTestId("summary-refundedByBank")).toHaveTextContent(
+    formatMoney(1382.52),
+  );
+  expect(screen.getByText(`${formatPercent(43)} công ty`)).toBeTruthy();
+  expect(screen.getByText(`${formatPercent(57)} ngân hàng`)).toBeTruthy();
+  expect(screen.queryByText("43% công ty")).toBeNull();
 });
