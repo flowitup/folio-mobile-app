@@ -163,14 +163,7 @@ describe("on the phone (css-interop as on a device)", () => {
   });
 });
 
-/**
- * Guard: no style function on any element of the app's own code. Lane MB's file below is listed
- * until MB's wave-7 commit replaces it (native-rootcause.md); remove the entry with that commit.
- */
-const ALLOWED_UNTIL_MB_FIXES = new Set<string>([
-  "src/components/shell/chat-fab.tsx",
-]);
-
+/** Guard: no element of the app's own code takes its style as a function (all five fixed in wave 7). */
 function sources(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
     const path = join(dir, name);
@@ -187,7 +180,6 @@ it("no element of app/ or src/ takes its style as a function", () => {
     .map((path) => relative(root, path))
     .filter((path) =>
       /style=\{\s*\(/.test(readFileSync(join(root, path), "utf8")),
-    )
-    .filter((path) => !ALLOWED_UNTIL_MB_FIXES.has(path));
+    );
   expect(offenders).toEqual([]);
 });

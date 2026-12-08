@@ -155,7 +155,11 @@ export function ChatFab({
         accessibilityValue={value}
         onPress={open}
         hitSlop={{ left: EDGE_TAB_SLOP }}
-        style={({ pressed }) => ({
+        // An object style, never a function: on iOS and Android NativeWind's css-interop turns a
+        // function-valued `style` into `{}` (native-rootcause.md, cause 1). The pressed look
+        // comes from `active:opacity-70`, as on the round button below.
+        className="active:opacity-70"
+        style={{
           position: "absolute",
           right: 0,
           bottom: tabBarHeight + EDGE_TAB_GAP,
@@ -170,8 +174,7 @@ export function ChatFab({
           alignItems: "center",
           justifyContent: "center",
           gap: 2,
-          opacity: pressed ? 0.7 : 1,
-        })}
+        }}
       >
         {unread > 0 ? (
           <UnreadBadge
