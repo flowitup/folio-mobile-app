@@ -111,10 +111,11 @@ function OverviewTabContent() {
       laborUnassigned: rows
         .filter((row) => row.type === "labor" && !row.worker_id)
         .reduce((sum, row) => sum + row.total_amount, 0),
-      // A client's payment on a facture is booked as a release but draws nothing on the bank
-      // credit: only the releases the bank made count against it.
+      // A client's payment on a facture is booked as a release and counts against the bank
+      // credit like every other release (owner's call, 2026-11-24; same as web and the API).
+      // The hero still says it apart on its own "client paid" line.
       clientPaid,
-      bank: computeBankReleaseMetrics(budgetValue, fundsReleased - clientPaid),
+      bank: computeBankReleaseMetrics(budgetValue, fundsReleased),
       buckets: buildTypeMonthlyBuckets(rows, 6, referenceDate),
     };
   }, [rows, budgetValue, fundsReleased, referenceDate]);

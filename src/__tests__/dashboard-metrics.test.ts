@@ -166,7 +166,7 @@ describe("agenda grouping", () => {
   });
 });
 
-describe("computeClientPaid (P-05)", () => {
+describe("computeClientPaid", () => {
   it("adds up only the releases generated from a facture", () => {
     const rows = [
       inv({
@@ -193,10 +193,25 @@ describe("computeClientPaid (P-05)", () => {
     expect(computeClientPaid(rows)).toBe(8169);
   });
 
-  it("leaves the bank credit whole when only the client paid", () => {
-    const released = 8169;
-    const clientPaid = 8169;
-    const bank = computeBankReleaseMetrics(25000, released - clientPaid);
-    expect(bank.remaining).toBe(25000);
+  // Owner's call, 2026-11-24: bank credit left = credit − ALL released funds, the
+  // automatic "client paid" releases included (web and the API count them the same way).
+  it("counts the client's facture payment against the bank credit like any release", () => {
+    const releasedByClientOnly = 8169;
+    const bank = computeBankReleaseMetrics(25000, releasedByClientOnly);
+    expect(bank.remaining).toBe(16831);
+  });
+
+  it("gives the web and API figure for Nhà 5 – Vitry, on the cent", () => {
+    // funds_released_total: 46 724,55 + 46 337,13 paid by the client on factures
+    // + 1 500 drawn from the bank (the API leaves cash advances out of it).
+    const bank = computeBankReleaseMetrics(185000, 94561.68);
+    expect(bank.remaining).toBe(90438.32);
+    expect(bank.pct).toBe(51);
+  });
+
+  it("rounds what is left to the cent, as web does", () => {
+    // 1 000 − 999,99 is 0,00999999999999 in floating point.
+    expect(computeBankReleaseMetrics(1000, 999.99).remaining).toBe(0.01);
+    expect(computeBankReleaseMetrics(1000, 1000.01).remaining).toBe(-0.01);
   });
 });

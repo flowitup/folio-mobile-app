@@ -20,7 +20,8 @@ export function computeBankReleaseMetrics(
   return {
     credit: creditValue,
     released: releasedTotal,
-    remaining: creditValue - releasedTotal,
+    // On the cent, as on web, so the shown remaining + released add up to the credit.
+    remaining: Math.round((creditValue - releasedTotal) * 100) / 100,
     hasCredit,
     pct,
     pctClamped: Math.min(Math.max(pct, 0), 100),
@@ -29,8 +30,9 @@ export function computeBankReleaseMetrics(
 
 /**
  * Money the client paid on a facture, booked as a release generated from it
- * (`source_billing_document_id`). It funds the project but is not a draw on the bank
- * credit, so the credit still to draw leaves it out (P-05).
+ * (`source_billing_document_id`). Like every release it counts against the bank credit
+ * (owner's call, 2026-11-24; same as web and the API): this total only lets the hero say
+ * it apart on its own line.
  */
 export function computeClientPaid(invoices: Invoice[]): number {
   return invoices

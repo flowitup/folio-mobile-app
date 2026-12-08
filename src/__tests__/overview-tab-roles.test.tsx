@@ -287,7 +287,7 @@ describe("overview tab · admin", () => {
     });
   });
 
-  it("does not count a client's facture payment against the bank credit", async () => {
+  it("counts a client's facture payment against the bank credit and still says it apart", async () => {
     const answer = answerGet(() => mockPersona);
     mockGet.mockImplementation(async (path: string, options?: unknown) => {
       const result = await answer(path, options as never);
@@ -318,10 +318,11 @@ describe("overview tab · admin", () => {
     await renderWithProviders(<OverviewTab />);
     await screen.findByTestId("overview-headline");
 
-    // Still 60 000 − 20 000 drawn from the bank: the client's 8 169 is no draw.
+    // Owner's call (2026-11-24), as on web and in the API: credit − ALL released funds,
+    // so 60 000 − (20 000 + the client's 8 169).
     await waitFor(() =>
       expect(screen.getByTestId("overview-figure-bank")).toHaveTextContent(
-        containing(formatMoney(40000)),
+        containing(formatMoney(31831)),
       ),
     );
     expect(screen.getByTestId("overview-figure-client-paid")).toHaveTextContent(
