@@ -33,7 +33,9 @@ jest.mock("expo-router", () => ({
     navigate: jest.fn(),
     replace: jest.fn(),
   }),
-  useLocalSearchParams: () => ({ id: "p1" }),
+  // A worker's months (`?worker=`): without it, whoever sees every worker opens on the owed
+  // list first (C4, `salaries-owed-list.test.tsx`).
+  useLocalSearchParams: () => ({ id: "p1", worker: "w-minh" }),
   useFocusEffect: () => undefined,
 }));
 

@@ -31,6 +31,7 @@ import {
   usePaymentMethods,
 } from "@/features/invoices/invoices-api";
 import { useLaborMonthlySummary, useWorkers } from "@/features/labor/labor-api";
+import { OwedWorkersList } from "@/features/labor/owed-workers";
 import { RestrictedNotice } from "@/features/labor/restricted-area";
 import { projectCan, useProject } from "@/features/projects/projects-api";
 import {
@@ -67,6 +68,11 @@ const STATUS_TONE = {
 /**
  * Salaries: one worker at a time, every month with work or a payment, earned vs paid, and
  * (admin / manager) mark a month paid — records a labor payment — or unpaid — removes them.
+ *
+ * As a route ("Lương" in the Menu), someone who sees every worker opens first on who is still
+ * owed (C4, po.md §4); a tap pushes this same route with `?worker=<id>` on that worker's months,
+ * so Back comes to the list where it was, refreshed on focus. Worker mode (a `projectId` prop)
+ * and a member without the full labor view open on the months straight away, as before.
  */
 export default function ProjectSalariesSection({
   projectId,
@@ -78,13 +84,15 @@ export default function ProjectSalariesSection({
   bottomPadding?: number;
 }) {
   const { t } = useTranslation();
-  const params = useLocalSearchParams<{ id: string }>();
+  const params = useLocalSearchParams<{ id: string; worker?: string }>();
   const id = projectId ?? params.id;
   const { user } = useAuth();
   const project = useProject(id);
   // Deactivated workers can still be owed wages.
   const workers = useWorkers(id, true, true);
-  const [workerId, setWorkerId] = useState<string | null>(null);
+  const [workerId, setWorkerId] = useState<string | null>(
+    projectId === undefined ? (params.worker ?? null) : null,
+  );
   const worker =
     (workers.data ?? []).find((w) => w.id === workerId) ??
     (workers.data ?? []).find((w) => w.is_active) ??
@@ -185,6 +193,33 @@ export default function ProjectSalariesSection({
     workers.isPending ||
     monthly.isPending ||
     (worker && laborInvoices.isPending);
+
+  // The owed list is the route's first screen for whoever sees every worker (C4).
+  const listFirst = projectId === undefined && !params.worker;
+  if (listFirst && (project.isPending || fullLaborView))
+    return (
+      <View className="flex-1 bg-paper">
+        <ScrollView
+          refreshControl={pullToRefresh}
+          contentContainerClassName="p-4 pb-12"
+          testID="salaries-owed-screen"
+        >
+          {project.isPending ? (
+            <ActivityIndicator className="mt-4" />
+          ) : (
+            <OwedWorkersList
+              projectId={id}
+              workers={workers.data}
+              onOpenWorker={(next) =>
+                router.push(
+                  `/projects/${id}/salaries?worker=${encodeURIComponent(next)}`,
+                )
+              }
+            />
+          )}
+        </ScrollView>
+      </View>
+    );
 
   return (
     <View className="flex-1 bg-paper">
