@@ -208,6 +208,40 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/app-version": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Minimum mobile app version still allowed to run */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Success */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/attachments/{attachment_id}": {
     parameters: {
       query?: never;
@@ -994,7 +1028,26 @@ export interface paths {
         };
       };
     };
-    delete?: never;
+    delete: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          product_id: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Success */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
     options?: never;
     head?: never;
     patch?: never;
@@ -1716,6 +1769,98 @@ export interface paths {
     };
     trace?: never;
   };
+  "/api/v1/chat/blocks": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** People the caller has blocked in chat */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["BlockedUsersResponse"];
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/chat/blocks/{user_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Block a person in chat (hides their messages and pushes) */
+    put: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          user_id: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Success */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    post?: never;
+    /** Unblock a person in chat */
+    delete: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          user_id: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Success */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/chat/channels": {
     parameters: {
       query?: never;
@@ -1915,7 +2060,7 @@ export interface paths {
         };
       };
       responses: {
-        /** @description Success */
+        /** @description OK */
         200: {
           headers: {
             [name: string]: unknown;
@@ -1939,7 +2084,7 @@ export interface paths {
       };
       requestBody?: never;
       responses: {
-        /** @description Success */
+        /** @description OK */
         200: {
           headers: {
             [name: string]: unknown;
@@ -1950,6 +2095,124 @@ export interface paths {
         };
       };
     };
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/chat/messages/{message_id}/report": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Report a message (channel members only) */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          message_id: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": components["schemas"]["ReportMessageBody"];
+        };
+      };
+      responses: {
+        /** @description Success */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/chat/reports": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Open reports on the company's chat messages (company admins only) */
+    get: {
+      parameters: {
+        query: {
+          company_id: string;
+        };
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["ReportListResponse"];
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/chat/reports/{report_id}/resolve": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Close a report: dismiss it, or delete the reported message (company admins only) */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          report_id: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": components["schemas"]["ResolveReportBody"];
+        };
+      };
+      responses: {
+        /** @description Success */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    delete?: never;
     options?: never;
     head?: never;
     patch?: never;
@@ -3126,6 +3389,46 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/invitations/accept-as-me": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Accept an invitation with the signed-in account the invitation was sent to */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": components["schemas"]["AcceptInviteAsMeRequest"];
+        };
+      };
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["AcceptInviteAsMeResponse"];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/invitations/accept/request-code": {
     parameters: {
       query?: never;
@@ -3283,7 +3586,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** List labor roles (scoped to the caller's company) with the suggested color palette */
+    /** List a company's labor roles (?company_id= or ?project_id=, else the caller's default company) and the color palette */
     get: {
       parameters: {
         query?: never;
@@ -3405,9 +3708,7 @@ export interface paths {
     };
     get: {
       parameters: {
-        query?: {
-          locale?: "vi" | "fr" | "en";
-        };
+        query?: never;
         header?: never;
         path?: never;
         cookie?: never;
@@ -3449,8 +3750,8 @@ export interface paths {
       };
       requestBody?: never;
       responses: {
-        /** @description No Content */
-        204: {
+        /** @description Success */
+        200: {
           headers: {
             [name: string]: unknown;
           };
@@ -4378,6 +4679,98 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/projects/{project_id}/chiffrage/phases/{phase_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          project_id: string;
+          phase_id: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Success */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    options?: never;
+    head?: never;
+    patch: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          project_id: string;
+          phase_id: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Success */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    trace?: never;
+  };
+  "/api/v1/projects/{project_id}/chiffrage/phases/{phase_id}/reorder": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          project_id: string;
+          phase_id: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Success */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/projects/{project_id}/chiffrage/postes": {
     parameters: {
       query?: never;
@@ -4477,6 +4870,62 @@ export interface paths {
       cookie?: never;
     };
     get?: never;
+    put?: never;
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          project_id: string;
+          poste_id: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Success */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/projects/{project_id}/chiffrage/postes/{poste_id}/phases": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          project_id: string;
+          poste_id: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Success */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
     put?: never;
     post: {
       parameters: {
@@ -5499,6 +5948,7 @@ export interface paths {
                 | "return"
               )
             | null;
+          locale?: "en" | "fr" | "vi";
         };
         header?: never;
         path: {
@@ -5664,6 +6114,47 @@ export interface paths {
     options?: never;
     head?: never;
     patch?: never;
+    trace?: never;
+  };
+  "/api/v1/projects/{project_id}/invoices/{invoice_id}/bank-refunded-client": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Tick or untick 'Ngân hàng đã hoàn cho khách' on a client payment */
+    patch: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          project_id: string;
+          invoice_id: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": components["schemas"]["BankRefundedClientSchema"];
+        };
+      };
+      responses: {
+        /** @description Success */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
     trace?: never;
   };
   "/api/v1/projects/{project_id}/labor-activities": {
@@ -6299,6 +6790,7 @@ export interface paths {
           from: string;
           to: string;
           format: "xlsx" | "pdf";
+          locale?: "en" | "fr" | "vi";
         };
         header?: never;
         path: {
@@ -6320,6 +6812,107 @@ export interface paths {
     put?: never;
     post?: never;
     delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/projects/{project_id}/labor-month-closures": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List the project's closed labor months, with the edits made after closing */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          project_id: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["LaborMonthClosureListResponse"];
+          };
+        };
+      };
+    };
+    put?: never;
+    /** Close a labor month (marker only: later edits still save and are recorded) */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          project_id: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": components["schemas"]["CloseLaborMonthSchema"];
+        };
+      };
+      responses: {
+        /** @description Created */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["LaborMonthClosureResponse"];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/projects/{project_id}/labor-month-closures/{month}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Reopen a closed labor month (undo the closure) */
+    delete: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          project_id: string;
+          month: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Success */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
     options?: never;
     head?: never;
     patch?: never;
@@ -6361,6 +6954,107 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/projects/{project_id}/labor-owed-workers": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Workers still owed on the project, month by month (largest first) */
+    get: {
+      parameters: {
+        query?: {
+          month?: string | null;
+          include_settled?: string | null;
+        };
+        header?: never;
+        path: {
+          project_id: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["OwedWorkersResponse"];
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/projects/{project_id}/labor-payment-notes": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List labor payment notes for a project, optionally for one month */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          project_id: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Success */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    /** Upsert (or clear) the note on a worker's labor charges for a month */
+    put: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          project_id: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": components["schemas"]["SetPaymentNoteSchema"];
+        };
+      };
+      responses: {
+        /** @description Success */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/projects/{project_id}/labor-payments-summary": {
     parameters: {
       query?: never;
@@ -6393,6 +7087,66 @@ export interface paths {
     };
     put?: never;
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/projects/{project_id}/labor-payments/bulk": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Pay a whole month on the site ("Trả cả tháng"): one labor payment per kept worker, all or nothing */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          project_id: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": components["schemas"]["PayMonthSchema"];
+        };
+      };
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["PayMonthResponse"];
+          };
+        };
+        /** @description Created */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["PayMonthResponse"];
+          };
+        };
+        /** @description Conflict */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["StalePreviewResponse"];
+          };
+        };
+      };
+    };
     delete?: never;
     options?: never;
     head?: never;
@@ -7117,6 +7871,7 @@ export interface paths {
           from: string;
           to: string;
           format: "xlsx" | "pdf";
+          locale?: "en" | "fr" | "vi";
         };
         header?: never;
         path: {
@@ -7488,41 +8243,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/v1/users/{user_id}": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get: {
-      parameters: {
-        query?: never;
-        header?: never;
-        path: {
-          user_id: string;
-        };
-        cookie?: never;
-      };
-      requestBody?: never;
-      responses: {
-        /** @description Success */
-        200: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content?: never;
-        };
-      };
-    };
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   "/health": {
     parameters: {
       query?: never;
@@ -7561,6 +8281,25 @@ export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
     /**
+     * AcceptInviteAsMeRequest
+     * @description POST /invitations/accept-as-me request body: the signed-in session proves the account.
+     */
+    AcceptInviteAsMeRequest: {
+      /** Token */
+      token: string;
+    };
+    /**
+     * AcceptInviteAsMeResponse
+     * @description POST /invitations/accept-as-me — the project the signed-in user just joined.
+     */
+    AcceptInviteAsMeResponse: {
+      /**
+       * Project Id
+       * Format: uuid
+       */
+      project_id: string;
+    };
+    /**
      * AcceptInviteRequest
      * @description POST /invitations/accept request body.
      */
@@ -7586,11 +8325,14 @@ export interface components {
     AcceptInviteResponse: {
       /** Access Token */
       access_token: string;
+      /**
+       * Project Id
+       * @default null
+       */
+      project_id: string | null;
       /** Refresh Token */
       refresh_token: string;
       user: components["schemas"]["AcceptedUserResponse"];
-      /** Project Id */
-      project_id?: string | null;
     };
     /**
      * AcceptedUserResponse
@@ -7639,11 +8381,6 @@ export interface components {
        * @default 409
        */
       status_code: number;
-    };
-    /** ActionAcceptedResponse */
-    ActionAcceptedResponse: {
-      /** Accepted */
-      accepted: boolean;
     };
     /**
      * AddMemberByPhoneRequest
@@ -7823,6 +8560,11 @@ export interface components {
        * @default null
        */
       email: string | null;
+      /**
+       * Is Active
+       * @default null
+       */
+      is_active: boolean | null;
       /** Is Primary */
       is_primary: boolean;
       /**
@@ -7869,6 +8611,19 @@ export interface components {
       signup: boolean;
     };
     /**
+     * BankRefundedClientSchema
+     * @description ``refunded``: true ticks, false unticks. A JSON boolean, nothing else.
+     */
+    BankRefundedClientSchema: {
+      /** Refunded */
+      refunded: boolean;
+    };
+    /** BlockedUsersResponse */
+    BlockedUsersResponse: {
+      /** Items */
+      items: components["schemas"]["MemberResponse"][];
+    };
+    /**
      * BulkAddRequest
      * @description POST /admin/users/<user_id>/memberships request body.
      */
@@ -7900,7 +8655,8 @@ export interface components {
        * Status
        * @enum {string}
        */
-      status: "added" | "already_member" | "project_not_found";
+      status:
+        "added" | "already_member" | "project_not_found" | "not_in_company";
     };
     /**
      * BulkLogAttendanceEntry
@@ -7986,6 +8742,30 @@ export interface components {
        * @default null
        */
       override_kind: ("devis" | "facture") | null;
+    };
+    /** CloseLaborMonthSchema */
+    CloseLaborMonthSchema: {
+      /** Month */
+      month: string;
+    };
+    /** ClosureEditResponse */
+    ClosureEditResponse: {
+      /** Edited At */
+      edited_at: string | null;
+      /** Entry Date */
+      entry_date: string | null;
+      /** Entry Id */
+      entry_id: string | null;
+      /** Kind */
+      kind: string;
+      /** User Id */
+      user_id: string | null;
+      /** User Name */
+      user_name: string | null;
+      /** Worker Id */
+      worker_id: string | null;
+      /** Worker Name */
+      worker_name: string | null;
     };
     /**
      * CompanySummary
@@ -8138,6 +8918,11 @@ export interface components {
       /** Legal Name */
       legal_name: string;
       /**
+       * Locale
+       * @default null
+       */
+      locale: string | null;
+      /**
        * Logo Url
        * @default null
        */
@@ -8229,6 +9014,12 @@ export interface components {
        */
       email: string;
       /**
+       * Locale
+       * @default en
+       * @enum {string}
+       */
+      locale: "en" | "fr" | "vi";
+      /**
        * Project Id
        * Format: uuid
        */
@@ -8260,7 +9051,7 @@ export interface components {
        * Kind
        * @enum {string}
        */
-      kind: "invitation_sent" | "direct_added";
+      kind: "invitation_sent" | "direct_added" | "already_member";
       /**
        * User Id
        * @default null
@@ -8309,6 +9100,11 @@ export interface components {
       issue_date: string;
       /** Items */
       items: components["schemas"]["InvoiceItemSchema"][];
+      /**
+       * Not Bank Money
+       * @default false
+       */
+      not_bank_money: boolean | null;
       /**
        * Notes
        * @default null
@@ -8365,6 +9161,16 @@ export interface components {
      * @description Request body for POST /companies/<id>/payment-methods.
      */
     CreatePaymentMethodRequest: {
+      /**
+       * Is Company Payment
+       * @default false
+       */
+      is_company_payment: boolean;
+      /**
+       * Is Personal Payment
+       * @default false
+       */
+      is_personal_payment: boolean;
       /** Label */
       label: string;
     };
@@ -8537,6 +9343,16 @@ export interface components {
       /** Display Name */
       display_name: string;
       /**
+       * Is Deleted
+       * @default false
+       */
+      is_deleted: boolean;
+      /**
+       * Phone
+       * @default null
+       */
+      phone: string | null;
+      /**
        * User Id
        * Format: uuid
        */
@@ -8667,7 +9483,13 @@ export interface components {
      *
      *     unit_price carries no ge=0 bound — sign validation is type-dependent and
      *     enforced in the use-case (mixed-sign allowed for materials_services + return).
-     *     quantity must be > 0; vat_rate is 0–100.
+     *     quantity must be > 0; vat_rate is 0–100. Both are capped like billing lines,
+     *     and inf/NaN are refused.
+     *
+     *     Precision matches what the web and mobile forms can show and re-save: quantity and
+     *     unit_price at most 4 decimals, vat_rate at most 2 (a stored 33.333 % blocked every
+     *     later web edit). The line's TTC amount is capped too: quantity and price were capped
+     *     separately, so their product could reach ~10^16 and lose cents in float maths.
      */
     InvoiceItemSchema: {
       /** Description */
@@ -8716,6 +9538,34 @@ export interface components {
     JoinCompanyRequest: {
       /** Code */
       code: string;
+    };
+    /** LaborMonthClosureListResponse */
+    LaborMonthClosureListResponse: {
+      /** Closures */
+      closures: components["schemas"]["LaborMonthClosureResponse"][];
+    };
+    /** LaborMonthClosureResponse */
+    LaborMonthClosureResponse: {
+      /** Closed At */
+      closed_at: string | null;
+      /** Closed By Name */
+      closed_by_name: string | null;
+      /** Closed By User Id */
+      closed_by_user_id: string | null;
+      /** Edited After Close */
+      edited_after_close: number;
+      /** Edits */
+      edits: components["schemas"]["ClosureEditResponse"][];
+      /** Last Edited At */
+      last_edited_at: string | null;
+      /** Last Edited By Name */
+      last_edited_by_name: string | null;
+      /** Last Edited By User Id */
+      last_edited_by_user_id: string | null;
+      /** Month */
+      month: string;
+      /** Project Id */
+      project_id: string;
     };
     /**
      * LaborPaymentsMonthSchema
@@ -8805,10 +9655,20 @@ export interface components {
      */
     LogAttendanceRequest: {
       /**
+       * Acknowledge Conflicts
+       * @default false
+       */
+      acknowledge_conflicts: boolean;
+      /**
        * Amount Override
        * @default null
        */
       amount_override: number | null;
+      /**
+       * Check Conflicts
+       * @default false
+       */
+      check_conflicts: boolean;
       /** Date */
       date: string;
       /**
@@ -8838,7 +9698,7 @@ export interface components {
       access_token: string;
       /**
        * Expires In
-       * @default 1800
+       * @default 604800
        */
       expires_in: number;
       /** Refresh Token */
@@ -8904,6 +9764,11 @@ export interface components {
       last_read_at: string | null;
       /** Name */
       name: string;
+      /**
+       * State
+       * @default null
+       */
+      state: ("deleted" | "unnamed") | null;
     };
     /** MessagePageResponse */
     MessagePageResponse: {
@@ -8948,6 +9813,11 @@ export interface components {
       sender_id: string | null;
       /** Sender Name */
       sender_name: string;
+      /**
+       * Sender State
+       * @default null
+       */
+      sender_state: ("deleted" | "unnamed") | null;
       /**
        * Sender Type
        * @enum {string}
@@ -9060,7 +9930,7 @@ export interface components {
        * Locale
        * @default null
        */
-      locale?: string | null;
+      locale: string | null;
       /** Phone */
       phone: string;
     };
@@ -9081,6 +9951,43 @@ export interface components {
       code: string;
       /** Phone */
       phone: string;
+    };
+    /** OwedMonthResponse */
+    OwedMonthResponse: {
+      /** Earned */
+      earned: string;
+      /** Month */
+      month: string;
+      /** Paid */
+      paid: string;
+      /** Remaining */
+      remaining: string;
+    };
+    /** OwedWorkerResponse */
+    OwedWorkerResponse: {
+      /** Is Active */
+      is_active: boolean;
+      /** Months */
+      months: components["schemas"]["OwedMonthResponse"][];
+      /** Name */
+      name: string;
+      /** Overpaid */
+      overpaid: string;
+      /** Owed */
+      owed: string;
+      /** Unassigned Paid */
+      unassigned_paid: string;
+      /** Worker Id */
+      worker_id: string;
+    };
+    /** OwedWorkersResponse */
+    OwedWorkersResponse: {
+      /** As Of */
+      as_of: string;
+      /** Total Owed */
+      total_owed: string;
+      /** Workers */
+      workers: components["schemas"]["OwedWorkerResponse"][];
     };
     /**
      * OwnAttendanceEntryResponse
@@ -9126,6 +10033,79 @@ export interface components {
       supplement_hours: number;
       /** Worker Id */
       worker_id: string;
+    };
+    /** PayMonthLineSchema */
+    PayMonthLineSchema: {
+      /** Amount */
+      amount: number | string;
+      /**
+       * Description
+       * @default null
+       */
+      description: string | null;
+      /**
+       * Worker Id
+       * Format: uuid
+       */
+      worker_id: string;
+    };
+    /** PayMonthResponse */
+    PayMonthResponse: {
+      /** Batch Id */
+      batch_id: string;
+      /**
+       * Closed Months
+       * @default null
+       */
+      closed_months: string[] | null;
+      /** Count */
+      count: number;
+      /** Invoices */
+      invoices: {
+        [key: string]: unknown;
+      }[];
+      /**
+       * Month Closed
+       * @default null
+       */
+      month_closed: boolean | null;
+      /**
+       * Replayed
+       * @default null
+       */
+      replayed: boolean | null;
+      /** Service Month */
+      service_month: string;
+      /** Total */
+      total: string;
+    };
+    /** PayMonthSchema */
+    PayMonthSchema: {
+      /** Expected */
+      expected: components["schemas"]["PayMonthLineSchema"][];
+      /**
+       * Idempotency Key
+       * Format: uuid
+       * @description Made by the client when the confirmation opens.
+       */
+      idempotency_key: string;
+      /**
+       * Issue Date
+       * Format: date
+       * @description One payment date for every row.
+       */
+      issue_date: string;
+      /**
+       * Payment Method Id
+       * @default null
+       */
+      payment_method_id: string | null;
+      /**
+       * Service Month
+       * Format: date
+       * @description The month paid: "YYYY-MM-01" (or "YYYY-MM").
+       */
+      service_month: string;
     };
     /**
      * PhoneChangeConfirmBody
@@ -9189,7 +10169,7 @@ export interface components {
        * Locale
        * @default null
        */
-      locale?: string | null;
+      locale: string | null;
       /** Phone */
       phone: string;
     };
@@ -9275,6 +10255,18 @@ export interface components {
        * @default 0
        */
       spent_personal: number;
+      /**
+       * Spent Unassigned
+       * @default 0
+       */
+      spent_unassigned: number;
+      /**
+       * Unassigned By Type
+       * @default {}
+       */
+      unassigned_by_type: {
+        [key: string]: number;
+      };
       /** User Count */
       user_count: number;
     };
@@ -9286,6 +10278,11 @@ export interface components {
       emoji: string;
       /** User Id */
       user_id: string;
+      /**
+       * User Name
+       * @default null
+       */
+      user_name: string | null;
     };
     /** ReactionsResponse */
     ReactionsResponse: {
@@ -9295,6 +10292,11 @@ export interface components {
     /**
      * RefreshResponse
      * @description Refresh token response.
+     *
+     *     ``refresh_token`` is a rotated refresh token (absent for a persistent session, whose token
+     *     never expires): storing it in place of the old one lets an active session slide instead of
+     *     ending when the first refresh token expires. The old one stays valid until its own expiry,
+     *     so a client that ignores this field keeps working as before.
      */
     RefreshResponse: {
       /** Access Token */
@@ -9306,9 +10308,9 @@ export interface components {
       expires_in: number;
       /**
        * Refresh Token
-       * @description A rotated refresh token, sent when the presented one expires.
+       * @default null
        */
-      refresh_token?: string | null;
+      refresh_token: string | null;
       /**
        * Token Type
        * @default Bearer
@@ -9317,8 +10319,11 @@ export interface components {
     };
     /** RegisterPushDeviceRequest */
     RegisterPushDeviceRequest: {
-      /** Locale */
-      locale?: ("vi" | "fr" | "en") | null;
+      /**
+       * Locale
+       * @default null
+       */
+      locale: ("vi" | "fr" | "en") | null;
       /**
        * Platform
        * @enum {string}
@@ -9340,6 +10345,35 @@ export interface components {
        */
       project_id: string | null;
     };
+    /** ReportListResponse */
+    ReportListResponse: {
+      /** Items */
+      items: components["schemas"]["ReportResponse"][];
+    };
+    /** ReportMessageBody */
+    ReportMessageBody: {
+      /**
+       * Reason
+       * @default null
+       */
+      reason: string | null;
+    };
+    /** ReportResponse */
+    ReportResponse: {
+      /** Channel Name */
+      channel_name: string;
+      /** Created At */
+      created_at: string;
+      /** Id */
+      id: string;
+      message: components["schemas"]["MessageResponse"];
+      /** Reason */
+      reason: string | null;
+      /** Reporter Id */
+      reporter_id: string;
+      /** Reporter Name */
+      reporter_name: string;
+    };
     /**
      * RequestInviteCodeRequest
      * @description POST /invitations/accept/request-code request body.
@@ -9352,11 +10386,22 @@ export interface components {
        * Locale
        * @default null
        */
-      locale?: string | null;
+      locale: string | null;
       /** Phone */
       phone: string;
       /** Token */
       token: string;
+    };
+    /**
+     * ResolveReportBody
+     * @description ``dismiss`` keeps the message; ``delete_message`` removes it for everyone.
+     */
+    ResolveReportBody: {
+      /**
+       * Action
+       * @enum {string}
+       */
+      action: "dismiss" | "delete_message";
     };
     /**
      * RosterResponse
@@ -9471,7 +10516,7 @@ export interface components {
      * @description JSON body of POST /chat/channels/<key>/messages (text-only messages).
      *
      *     Messages with an image or a voice note use multipart/form-data instead: ``body`` text
-     *     part + ``file`` (+ optional ``lang`` form field).
+     *     part + ``file`` (+ optional ``lang``/``reply_to_id`` form fields).
      */
     SendMessageBody: {
       /** Body */
@@ -9481,6 +10526,11 @@ export interface components {
        * @default null
        */
       lang: ("vi" | "fr" | "en") | null;
+      /**
+       * Reply To Id
+       * @default null
+       */
+      reply_to_id: string | null;
     };
     /**
      * SetDayDescriptionSchema
@@ -9514,6 +10564,21 @@ export interface components {
       project_id: string | null;
     };
     /**
+     * SetPaymentNoteSchema
+     * @description Request body for PUT /labor-payment-notes. A blank note clears the row.
+     */
+    SetPaymentNoteSchema: {
+      /** Month */
+      month: string;
+      /** Note */
+      note: string;
+      /**
+       * Worker Id
+       * Format: uuid
+       */
+      worker_id: string;
+    };
+    /**
      * SetPrimaryCompanyRequest
      * @description Request body for PUT /users/me/primary-company.
      */
@@ -9541,7 +10606,7 @@ export interface components {
        * Locale
        * @default null
        */
-      locale?: string | null;
+      locale: string | null;
       /** Phone */
       phone: string;
     };
@@ -9556,6 +10621,17 @@ export interface components {
       display_name: string;
       /** Phone */
       phone: string;
+    };
+    /** StalePreviewResponse */
+    StalePreviewResponse: {
+      /** Error */
+      error: string;
+      /** Message */
+      message: string;
+      /** Total Owed */
+      total_owed: string;
+      /** Workers */
+      workers: components["schemas"]["OwedWorkerResponse"][];
     };
     /** UnregisterPushDeviceRequest */
     UnregisterPushDeviceRequest: {
@@ -9693,10 +10769,20 @@ export interface components {
        */
       bic: string | null;
       /**
+       * Default Payment Method Id
+       * @default null
+       */
+      default_payment_method_id: string | null;
+      /**
        * Default Payment Terms
        * @default null
        */
       default_payment_terms: string | null;
+      /**
+       * Hidden Sections
+       * @default null
+       */
+      hidden_sections: string[] | null;
       /**
        * Iban
        * @default null
@@ -9827,6 +10913,11 @@ export interface components {
        * @default null
        */
       items: components["schemas"]["InvoiceItemSchema"][] | null;
+      /**
+       * Not Bank Money
+       * @default null
+       */
+      not_bank_money: boolean | null;
       /**
        * Notes
        * @default null
@@ -10061,6 +11152,10 @@ export interface components {
     /**
      * UpdateTaskSchema
      * @description All fields optional — partial update.
+     *
+     *     Unknown fields are refused (a misspelled ``assigne_id`` or a camelCase
+     *     ``dueDate`` used to answer 200 while changing nothing), and so is ``status``,
+     *     which only the move endpoint changes.
      */
     UpdateTaskSchema: {
       /**
@@ -10151,6 +11246,11 @@ export interface components {
      */
     UpdateWorkerRequest: {
       /**
+       * Is Active
+       * @default null
+       */
+      is_active: true | null;
+      /**
        * Name
        * @default null
        */
@@ -10176,6 +11276,11 @@ export interface components {
      * @description One company the user is attached to — company role, not global RBAC.
      */
     UserCompanySummary: {
+      /**
+       * Hidden Sections
+       * @default []
+       */
+      hidden_sections: string[];
       /**
        * Id
        * Format: uuid
@@ -10339,6 +11444,11 @@ export interface components {
        * @default null
        */
       role_name: string | null;
+      /**
+       * Role Slug
+       * @default null
+       */
+      role_slug: string | null;
       /**
        * User Id
        * @default null

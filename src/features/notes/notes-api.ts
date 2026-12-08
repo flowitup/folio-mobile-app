@@ -174,7 +174,9 @@ export function useNotifications() {
       const body = unwrapAs<Partial<NotificationsResponse>>(
         // The back end writes the activity entries in the language we ask for.
         await api.GET("/api/v1/notifications", {
-          params: { query: { locale: activeLocale() } },
+          // The back end reads `?locale=` but its OpenAPI does not declare it, so the
+          // generated type has no query for this route.
+          params: { query: { locale: activeLocale() } as never },
         }),
       );
       return {

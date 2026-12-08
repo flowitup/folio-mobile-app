@@ -18,14 +18,26 @@ import type { SupportedLocale } from "@/i18n";
 export type { ChatAccountState };
 
 export type ChatChannel = components["schemas"]["ChannelResponse"];
-// Fields added by the API after the generated schema; older servers leave them out.
-export type ChatMessage = components["schemas"]["MessageResponse"] & {
+// The generated schema lists `sender_state`, `state` and `user_name` as always
+// present (they have a server default); they stay optional here because older
+// servers leave them out.
+export type ChatMessage = Omit<
+  components["schemas"]["MessageResponse"],
+  "sender_state" | "reactions"
+> & {
   sender_state?: ChatAccountState | null;
+  reactions?: ChatReaction[];
 };
-export type ChatMember = components["schemas"]["MemberResponse"] & {
+export type ChatMember = Omit<
+  components["schemas"]["MemberResponse"],
+  "state"
+> & {
   state?: ChatAccountState | null;
 };
-export type ChatReaction = components["schemas"]["ReactionResponse"] & {
+export type ChatReaction = Omit<
+  components["schemas"]["ReactionResponse"],
+  "user_name"
+> & {
   /** The reactor's name, also for someone no longer in the channel. */
   user_name?: string | null;
 };

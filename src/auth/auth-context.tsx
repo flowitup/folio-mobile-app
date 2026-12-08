@@ -353,7 +353,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       // Identity only — no companies or permissions, which the backend resolves
       // per request — so applyLoginPayload takes its /auth/me path and fills in
       // the rest before the app renders.
-      await applyLoginPayload(session as LoginPayload);
+      await applyLoginPayload(session as unknown as LoginPayload);
     },
     [applyLoginPayload],
   );
