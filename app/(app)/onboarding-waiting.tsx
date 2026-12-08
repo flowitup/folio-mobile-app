@@ -1,4 +1,5 @@
 import { useRouter } from "expo-router";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Pressable,
@@ -11,6 +12,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useAuth } from "@/auth/auth-context";
 import { DeleteAccountAction } from "@/components/account/delete-account-action";
+import { SignOutConfirmDialog } from "@/components/auth/sign-out-confirm-dialog";
 import { LanguageChips } from "@/components/language-chips";
 import { LegalLinks } from "@/components/legal-links";
 import { Button } from "@/components/ui/button";
@@ -30,6 +32,8 @@ export default function OnboardingWaitingScreen() {
   const tokens = useTokens();
   const router = useRouter();
   const { signOut } = useAuth();
+  // S4-H-5: "Đăng xuất" asks first, with the account sheet's own dialog (Android Back cancels).
+  const [confirmingSignOut, setConfirmingSignOut] = useState(false);
   const companies = useMyCompanies();
   const projects = useProjects();
   // Every company the worker is attached to, primary first: the wait may be in any of them.
@@ -83,7 +87,7 @@ export default function OnboardingWaitingScreen() {
         <Pressable
           testID="onboarding-waiting-sign-out"
           accessibilityRole="button"
-          onPress={() => void signOut()}
+          onPress={() => setConfirmingSignOut(true)}
           hitSlop={8}
           className="self-start"
         >
@@ -101,6 +105,16 @@ export default function OnboardingWaitingScreen() {
         <LanguageChips className="mt-8" />
         <LegalLinks className="mt-3" />
       </ScrollView>
+      {/* Mounted only while asked, as on the account sheet and in Cài đặt. */}
+      {confirmingSignOut ? (
+        <SignOutConfirmDialog
+          onCancel={() => setConfirmingSignOut(false)}
+          onConfirm={() => {
+            setConfirmingSignOut(false);
+            void signOut();
+          }}
+        />
+      ) : null}
     </SafeAreaView>
   );
 }
