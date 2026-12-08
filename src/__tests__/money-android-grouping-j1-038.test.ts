@@ -16,15 +16,15 @@ import { splitDigitGroups } from "@/components/ui/ink-sheet-screen";
 
 describe("money grouping per platform (J1-038)", () => {
   it("groups with U+00A0 on Android and U+202F on iOS and the web build", () => {
-    expect(groupSeparatorFor("android")).toBe(" ");
-    expect(groupSeparatorFor("ios")).toBe(" ");
-    expect(groupSeparatorFor("web")).toBe(" ");
+    expect(groupSeparatorFor("android")).toBe("\u00a0");
+    expect(groupSeparatorFor("ios")).toBe("\u202f");
+    expect(groupSeparatorFor("web")).toBe("\u202f");
   });
 
   it("uses the separator of the platform it runs on (Jest runs as iOS)", () => {
     expect(Platform.OS).toBe("ios");
-    expect(GROUP_SEPARATOR).toBe(" ");
-    expect(formatMoney(90775.7)).toBe("90 775,70 €");
+    expect(GROUP_SEPARATOR).toBe("\u202f");
+    expect(formatMoney(90775.7)).toBe("90\u202f775,70\u00a0€");
   });
 
   it("prints the card-6 amount with a gap on Android, one path for every amount", () => {
@@ -42,21 +42,21 @@ describe("money grouping per platform (J1-038)", () => {
       });
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       const android = require("@/lib/format/money");
-      expect(android.GROUP_SEPARATOR).toBe(" ");
+      expect(android.GROUP_SEPARATOR).toBe("\u00a0");
       // The hero (splitMoney → InkFigure) and the lists (formatMoney) print the same string.
-      expect(android.formatMoney(90775.7)).toBe("90 775,70 €");
-      expect(android.formatMoney(-3684.6)).toBe("−3 684,60 €");
-      expect(android.formatMoney(9703.2)).toBe("9 703,20 €");
+      expect(android.formatMoney(90775.7)).toBe("90\u00a0775,70\u00a0€");
+      expect(android.formatMoney(-3684.6)).toBe("\u22123\u00a0684,60\u00a0€");
+      expect(android.formatMoney(9703.2)).toBe("9\u00a0703,20\u00a0€");
       const { main, rest } = android.splitMoney(50740.28);
       expect(main + rest).toBe(android.formatMoney(50740.28));
-      expect(main).toBe("50 740");
+      expect(main).toBe("50\u00a0740");
       // The hero keeps a gap between the digit groups (drawn narrower, but drawn).
       expect(splitDigitGroups(main)).toEqual([
         { text: "50", gap: false },
-        { text: " ", gap: true },
+        { text: "\u00a0", gap: true },
         { text: "740", gap: false },
       ]);
-      expect(android.formatNumber(1039.5)).toBe("1 039,5");
+      expect(android.formatNumber(1039.5)).toBe("1\u00a0039,5");
     });
   });
 
