@@ -17,7 +17,8 @@ type Props = {
 /**
  * 1b due tiles, first row of the paper sheet: "Chưa trả" (labor unpaid, warning tint, ink
  * "Trả ngay" pill) and "Chờ hoàn" (expenses awaiting the company refund, accent tint, outlined
- * "Xem" pill). 18px radius, 20px mono-semibold figures.
+ * "Xem" pill). 18px radius, 20px mono-semibold figures. Both pills are at least 44 pt tall, in
+ * px so that the phone gets 44 pt too (NativeWind's rem is 14 pt there): they are tapped on site.
  */
 export function OverviewDueTiles({
   laborUnpaid,
@@ -59,7 +60,7 @@ export function OverviewDueTiles({
             testID="overview-labor-unpaid"
             accessibilityRole="button"
             onPress={onPayLabor}
-            className="mt-3 h-[30px] flex-row items-center self-start rounded-full bg-ink px-3 active:opacity-70"
+            className="mt-3 min-h-[44px] flex-row items-center self-start rounded-full bg-ink px-3 active:opacity-70"
           >
             <Text className="font-sans-semibold text-xs text-on-ink">
               {t("dashboard.overview.payNow")}
@@ -85,7 +86,7 @@ export function OverviewDueTiles({
             testID="overview-pending-refunds"
             accessibilityRole="button"
             onPress={onOpenRefunds}
-            className="mt-3 h-[30px] flex-row items-center self-start rounded-full border-[1.5px] border-ink px-3 active:opacity-70"
+            className="mt-3 min-h-[44px] flex-row items-center self-start rounded-full border-[1.5px] border-ink px-3 active:opacity-70"
           >
             <Text className="font-sans-semibold text-xs text-ink">
               {t("expenses.view")}
