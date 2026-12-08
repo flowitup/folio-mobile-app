@@ -100,7 +100,8 @@
   "notFound": {
     "title": "Page introuvable",
     "body": "Cette page n'existe pas, a été supprimée, ou vous n'y avez pas accès.",
-    "back": "Retour à l'aperçu"
+    "back": "Retour à l'aperçu",
+    "project": "Impossible d'ouvrir ce chantier."
   },
   "home": {
     "noProjectAdmin": "Créez votre premier chantier pour suivre son budget, ses dépenses, ses ouvriers et son planning.",

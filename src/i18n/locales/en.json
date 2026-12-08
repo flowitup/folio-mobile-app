@@ -100,7 +100,8 @@
   "notFound": {
     "title": "Page not found",
     "body": "This page doesn't exist, was deleted, or you don't have access to it.",
-    "back": "Back to overview"
+    "back": "Back to overview",
+    "project": "Could not open this project."
   },
   "home": {
     "noProjectAdmin": "Create your first project to track its budget, expenses, workers and schedule.",

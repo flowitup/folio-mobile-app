@@ -100,7 +100,8 @@
   "notFound": {
     "title": "Không tìm thấy trang",
     "body": "Trang này không tồn tại, đã bị xóa hoặc bạn không có quyền truy cập.",
-    "back": "Về Tổng quan"
+    "back": "Về Tổng quan",
+    "project": "Không mở được công trình này."
   },
   "home": {
     "noProjectAdmin": "Tạo công trình đầu tiên để theo dõi ngân sách, chi phí, công nhân và lịch làm việc.",

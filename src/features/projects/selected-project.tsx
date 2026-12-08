@@ -5,10 +5,13 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import type { PropsWithChildren } from "react";
+import { useTranslation } from "react-i18next";
 
+import { showToast } from "@/components/ui/toast";
 import { useProjects } from "@/features/projects/projects-api";
 import type { Project } from "@/features/projects/projects-api";
 import { SELECTED_PROJECT_KEY } from "@/features/projects/selected-project-key";
@@ -39,6 +42,7 @@ export function selectProjectOnNextShell(id: string): void {
  * falls back to the first project of the list. Every tab reads it instead of a route param.
  */
 export function SelectedProjectProvider({ children }: PropsWithChildren) {
+  const { t } = useTranslation();
   const projects = useProjects();
   const [stored, setStored] = useState<string | null>(null);
   // A project asked for before the shell mounted (tapped push) wins over the stored one.
@@ -47,6 +51,12 @@ export function SelectedProjectProvider({ children }: PropsWithChildren) {
     pendingProjectId = null;
     return initial;
   });
+  // Each ask for a project (a link, a notification, a tapped push, the switcher), checked once
+  // against the list when it has loaded.
+  const [request, setRequest] = useState<{ id: string } | null>(() =>
+    chosen ? { id: chosen } : null,
+  );
+  const checked = useRef<{ id: string } | null>(null);
 
   useEffect(() => {
     SecureStore.getItemAsync(SELECTED_PROJECT_KEY)
@@ -56,6 +66,7 @@ export function SelectedProjectProvider({ children }: PropsWithChildren) {
 
   const select = useCallback((id: string) => {
     setChosen(id);
+    setRequest({ id });
     void SecureStore.setItemAsync(SELECTED_PROJECT_KEY, id).catch(
       () => undefined,
     );
@@ -72,6 +83,16 @@ export function SelectedProjectProvider({ children }: PropsWithChildren) {
     list.find((p) => p.id === chosen) ??
     list.find((p) => p.id === stored) ??
     list[0];
+
+  // One the user cannot open (no access, deleted) still falls back to the stored or first
+  // project, but a toast says so once instead of silently showing another site.
+  useEffect(() => {
+    if (!request || request === checked.current) return;
+    if (!projects.data || projects.isFetching) return;
+    checked.current = request;
+    if (!list.some((p) => p.id === request.id))
+      showToast(t("notFound.project"), "error");
+  }, [request, list, projects.data, projects.isFetching, t]);
 
   const value = useMemo<SelectedProjectValue>(
     () => ({
