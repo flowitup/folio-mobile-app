@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
+import { Profiler } from "react";
 import { Text } from "react-native";
 
 import i18n from "@/i18n";
@@ -138,6 +139,33 @@ describe("edge fade scroller", () => {
     expect(screen.getByTestId("row-fade-right").props.pointerEvents).toBe(
       "none",
     );
+  });
+
+  it("re-renders on scroll only when an edge changes (S-8)", async () => {
+    const commits = jest.fn();
+    await render(
+      <Profiler id="row" onRender={commits}>
+        <EdgeFadeScrollView testID="row" fadeColor="#f5f1ea">
+          <Text>Việc tồn đọng · Cần làm · Đang làm · Bị chặn · Xong</Text>
+        </EdgeFadeScrollView>
+      </Profiler>,
+    );
+    await layOut("row", 360, 480);
+    // Leaving the start cuts the left edge: one re-render.
+    await scrollTo("row", 30);
+    expect(screen.getByTestId("row-fade-left")).toBeTruthy();
+    const settled = commits.mock.calls.length;
+
+    // Scrolling on between the two edges changes nothing on screen, so it does not re-render
+    // per scroll event (React may render once more to see the flags did not change).
+    for (const x of [40, 50, 60, 70, 80, 90, 100, 110])
+      await scrollTo("row", x);
+    expect(commits.mock.calls.length - settled).toBeLessThanOrEqual(1);
+
+    // Reaching the end takes the right fade away.
+    await scrollTo("row", 120);
+    expect(commits.mock.calls.length).toBeGreaterThan(settled);
+    expect(screen.queryByTestId("row-fade-right")).toBeNull();
   });
 });
 

@@ -35,11 +35,12 @@ export const AA_TEXT = 4.5;
 const INK_TEXT = "#1a1a1a";
 
 /**
- * Text colour for a label on a coloured fill: white when it reaches AA there, otherwise ink
+ * Text colour for a label on a coloured fill: white or ink, whichever contrasts more there
  * (white on the orange accent is 2.7:1, ink 6.5:1). A fill that is not a hex colour keeps white.
  */
 export function readableTextOn(fill: string): string {
   const white = contrastRatio("#ffffff", fill);
-  if (white === null || white >= AA_TEXT) return "#ffffff";
+  const ink = contrastRatio(INK_TEXT, fill);
+  if (white === null || ink === null || white >= ink) return "#ffffff";
   return INK_TEXT;
 }

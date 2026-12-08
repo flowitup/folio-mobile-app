@@ -1924,6 +1924,8 @@
   },
   "shell": {
     "switchProject": "Đổi công trình",
+    "account": "Tài khoản",
+    "accountOf": "Tài khoản: {{name}}",
     "projectsCount": "Công trình · {{count}}",
     "newProject": "+ Công trình mới",
     "membersCount_one": "{{count}} thành viên",

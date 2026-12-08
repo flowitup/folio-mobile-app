@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react-native";
+import { act, render, screen } from "@testing-library/react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import i18n from "@/i18n";
@@ -172,7 +172,7 @@ describe("header buttons", () => {
     );
   });
 
-  it("names the account avatar after the account, not its initial", async () => {
+  it("names the account avatar after the account, not its initial, with the word 'account' (S-8)", async () => {
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false, gcTime: 0 } },
     });
@@ -185,7 +185,12 @@ describe("header buttons", () => {
         </QueryClientProvider>
       </SafeAreaProvider>,
     );
-    expect(screen.getByLabelText("Thanh Nguyễn")).toBe(
+    // This block runs in French.
+    expect(screen.getByLabelText("Compte : Thanh Nguyễn")).toBe(
+      screen.getByTestId("top-bar-account"),
+    );
+    await act(() => i18n.changeLanguage("vi"));
+    expect(screen.getByLabelText("Tài khoản: Thanh Nguyễn")).toBe(
       screen.getByTestId("top-bar-account"),
     );
   });

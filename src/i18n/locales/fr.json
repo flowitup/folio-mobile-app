@@ -1924,6 +1924,8 @@
   },
   "shell": {
     "switchProject": "Changer de chantier",
+    "account": "Compte",
+    "accountOf": "Compte : {{name}}",
     "projectsCount": "Chantiers · {{count}}",
     "newProject": "+ Nouveau chantier",
     "membersCount_one": "{{count}} membre",

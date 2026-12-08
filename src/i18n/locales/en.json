@@ -1924,6 +1924,8 @@
   },
   "shell": {
     "switchProject": "Switch project",
+    "account": "Account",
+    "accountOf": "Account: {{name}}",
     "projectsCount": "Projects · {{count}}",
     "newProject": "+ New project",
     "membersCount_one": "{{count}} member",

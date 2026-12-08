@@ -1,5 +1,5 @@
 import type { PropsWithChildren } from "react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Platform, ScrollView, View } from "react-native";
 import type { ViewStyle } from "react-native";
 
@@ -43,6 +43,9 @@ function fadeStyle(side: "left" | "right", color: string): ViewStyle {
  * Horizontal scroller (tabs, chips) that fades the edge where its content is cut, so a row that
  * does not fit the screen shows that it scrolls instead of ending on a clipped label. No fade
  * when everything fits; the left one appears once the row is scrolled.
+ *
+ * Sizes and the scroll offset are kept outside state; only the two "cut" flags are state, so a
+ * scroll re-renders the row only when an edge changes, not on every scroll event.
  */
 export function EdgeFadeScrollView({
   className,
@@ -52,11 +55,17 @@ export function EdgeFadeScrollView({
   testID,
   children,
 }: Props) {
-  const [width, setWidth] = useState(0);
-  const [contentWidth, setContentWidth] = useState(0);
-  const [offset, setOffset] = useState(0);
-  const cutLeft = offset > 1;
-  const cutRight = contentWidth - offset - width > 1;
+  const geometry = useRef({ width: 0, contentWidth: 0, offset: 0 });
+  const [cutLeft, setCutLeft] = useState(false);
+  const [cutRight, setCutRight] = useState(false);
+  const measure = (next: Partial<typeof geometry.current>) => {
+    const { width, contentWidth, offset } = Object.assign(
+      geometry.current,
+      next,
+    );
+    setCutLeft(offset > 1);
+    setCutRight(contentWidth - offset - width > 1);
+  };
 
   return (
     <View className={className}>
@@ -66,9 +75,11 @@ export function EdgeFadeScrollView({
         showsHorizontalScrollIndicator={false}
         className={scrollClassName}
         contentContainerClassName={contentContainerClassName}
-        onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
-        onContentSizeChange={(w) => setContentWidth(w)}
-        onScroll={(event) => setOffset(event.nativeEvent.contentOffset.x)}
+        onLayout={(event) => measure({ width: event.nativeEvent.layout.width })}
+        onContentSizeChange={(w) => measure({ contentWidth: w })}
+        onScroll={(event) =>
+          measure({ offset: event.nativeEvent.contentOffset.x })
+        }
         scrollEventThrottle={32}
       >
         {children}

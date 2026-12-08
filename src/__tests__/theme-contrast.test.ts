@@ -109,4 +109,14 @@ describe("readableTextOn (labels on a coloured fill)", () => {
   it("keeps white for a fill it cannot read", () => {
     expect(readableTextOn("tomato")).toBe("#ffffff");
   });
+
+  it("picks the higher contrast where neither reaches AA (S-8)", () => {
+    // Mid grey: white 4.29:1, ink 4.05:1. Ink used to win only because white missed 4.5.
+    expect(ratio("#ffffff", "#7a7a7a")).toBeGreaterThan(
+      ratio("#1a1a1a", "#7a7a7a"),
+    );
+    expect(readableTextOn("#7a7a7a")).toBe("#ffffff");
+    // The other way round: a violet role colour, white 3.96:1, ink 4.40:1.
+    expect(readableTextOn("#a855f7")).toBe("#1a1a1a");
+  });
 });

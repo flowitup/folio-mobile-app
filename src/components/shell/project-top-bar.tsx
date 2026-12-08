@@ -149,8 +149,12 @@ export function ProjectTopBar({ tone = "paper" }: Props) {
         testID="top-bar-account"
         accessibilityRole="button"
         hitSlop={TOP_BAR_HIT_SLOP.avatar}
-        // Named after the account it opens, as the account sheet titles it (not its initial).
-        accessibilityLabel={userDisplayName(user) || undefined}
+        // Named after the account it opens (not its initial), with the word "account" first.
+        accessibilityLabel={
+          userDisplayName(user)
+            ? t("shell.accountOf", { name: userDisplayName(user) })
+            : t("shell.account")
+        }
         onPress={() => openSheet("account")}
         className="active:opacity-70"
       >
