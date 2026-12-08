@@ -6,6 +6,7 @@ import { Modal, Platform, Pressable, Text, View } from "react-native";
 
 import { Button } from "@/components/ui/button";
 import { ToastViewport } from "@/components/ui/toast";
+import { Eyebrow } from "@/components/ui/typography";
 import {
   formatDate,
   parseIsoDate,
@@ -29,7 +30,9 @@ type Props = {
 
 /**
  * Date field. iOS opens an inline spinner in a modal, Android the native dialog. A screen reader
- * hears the field's label with its value ("Ngày, 08/12/2026"), not the bare date.
+ * hears the field's label with its value ("Ngày, 08/12/2026"), not the bare date. Drawn as the
+ * other fields (design spec §1.1, L5, L8): sentence-case label 13 / 500, a field at least 48
+ * high with a 1 px `lineStrong` edge, radius 12, 16 sp text.
  */
 export function DatePicker({
   label,
@@ -62,11 +65,7 @@ export function DatePicker({
 
   return (
     <View className="mb-4">
-      {label ? (
-        <Text className="mb-1.5 font-sans-medium text-[11px] uppercase tracking-[1.1px] text-muted">
-          {label}
-        </Text>
-      ) : null}
+      {label ? <Eyebrow className="mb-1.5">{label}</Eyebrow> : null}
       <View className="flex-row items-center">
         <Pressable
           testID={testID}
@@ -78,14 +77,10 @@ export function DatePicker({
             setDraft(parseIsoDate(value) ?? new Date());
             setOpen(true);
           }}
-          className="h-12 flex-1 justify-center rounded-[10px] border border-line-2 bg-card px-3.5"
+          className="min-h-[48px] flex-1 justify-center rounded-[12px] border border-line-strong bg-card px-[14px] py-[10px]"
         >
           <Text
-            className={
-              value
-                ? "text-base text-primary"
-                : "text-base text-muted-foreground"
-            }
+            className={`font-sans text-[16px] leading-[22px] ${value ? "text-ink" : "text-muted"}`}
           >
             {value ? formatDate(value) : (placeholder ?? "—")}
           </Text>
@@ -100,10 +95,9 @@ export function DatePicker({
                 : t("common.clearDate")
             }
             onPress={() => onChange(null)}
-            hitSlop={8}
-            className="ml-2 px-2"
+            className="ml-1 min-h-[48px] min-w-[48px] items-center justify-center active:opacity-70"
           >
-            <Text className="text-muted-foreground">✕</Text>
+            <Text className="font-sans text-[16px] text-muted">✕</Text>
           </Pressable>
         ) : null}
       </View>
