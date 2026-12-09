@@ -13,7 +13,7 @@ import { renderWithProviders } from "./helpers/release-qa-fixtures";
  * S3-MOB-13 (po.md §11.4; sprint-3 po.md §17.8, §14.5, §14.8): the (i) of "Chưa giải ngân" and
  * its sheet, on Vitry's figures (D2 `explainer-chua-giai-ngan-*`): 185 000,00 € − 1 500,00 € −
  * 0,00 € − 0,00 € = 183 500,00 €, the home's own string; 93 061,68 € of client payments not
- * marked, in the "Không trừ:" box with their two dates. Not mounted yet (LOCAL).
+ * marked, in the "Không trừ:" box with their two dates. The mount: hero-bank-explainer-s3-mob-13.
  */
 const VITRY: BankExplainerMeta = {
   funds_released_total: 1500,

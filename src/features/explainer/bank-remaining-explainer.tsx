@@ -37,8 +37,8 @@ export type BankRemainingExplainerProps = {
  * The (i) of "Chưa giải ngân" and its sheet (S3-MOB-13, po.md §11.4; sprint-3 po.md §17.8, §14.5,
  * §14.8; D2 `explainer-chua-giai-ngan-*`): the web's `buildBankExplainer` on the phone's list
  * meta. Credit − Giải ngân − bank refunds − marked client payments = the home's own string; the
- * unmarked client payments and G11's flagged releases in the "Không trừ:" box. LOCAL: not mounted
- * yet (the mount goes in MB's `overview-hero.tsx`, in MB's window).
+ * unmarked client payments and G11's flagged releases in the "Không trừ:" box. Mounted after the
+ * amount on the home hero's bank line (`overview-hero.tsx`).
  */
 export function BankRemainingExplainer({
   credit,

@@ -5,6 +5,8 @@ import { Icon } from "@/components/ui/icon";
 import { InkFigure } from "@/components/ui/ink-sheet-screen";
 import { HeroSpentExplainer } from "@/features/explainer/hero-spent-explainer";
 import type { HeroSpentExplainerData } from "@/features/explainer/hero-spent-explainer";
+import { BankRemainingExplainer } from "@/features/explainer/bank-remaining-explainer";
+import type { BankRemainingExplainerProps } from "@/features/explainer/bank-remaining-explainer";
 import { RingGauge } from "@/components/ui/ring-gauge";
 import type { BudgetMetrics } from "@/lib/dashboard/overview-metrics";
 import { BUTTON_MIN_HEIGHT } from "@/components/ui/button";
@@ -59,6 +61,12 @@ type Props = {
    * "Lương chưa trả", retry and "Xem các khoản chi"). Absent: no (i).
    */
   spendExplainer?: HeroSpentExplainerData;
+  /**
+   * S3-MOB-13: what the (i) after "Chưa giải ngân" needs (the home's own list answer and rows,
+   * the site's credit and name, retry and the sheet's two links). The sheet's result is this
+   * line's own string. Absent, or no bank line: no (i).
+   */
+  bankExplainer?: Omit<BankRemainingExplainerProps, "figureText" | "color">;
   onAddInvoice: () => void;
   onAddRelease: () => void;
   onPayLabor: () => void;
@@ -75,6 +83,18 @@ const HERO_TOUCH = { minHeight: BUTTON_MIN_HEIGHT.sm } as const;
 const HERO_LINE_TOUCH = {
   minHeight: BUTTON_MIN_HEIGHT.sm,
   justifyContent: "center",
+} as const;
+
+/**
+ * S3-MOB-13: the (i) after the "Chưa giải ngân" amount keeps its 44 pt / 48 dp target with no hit
+ * slop, and the line keeps its own height and length: the target counts 0 high (as on the hero's
+ * label), starts 8 before the line's end (over the amount, which is not tappable) and its right
+ * inset counts for nothing, so the line only grows by the icon's width (20) and a 4-6 gap.
+ */
+const TRIGGER_AFTER_BANK = {
+  marginVertical: -BUTTON_MIN_HEIGHT.sm / 2,
+  marginLeft: -8,
+  marginRight: -(BUTTON_MIN_HEIGHT.sm - 20) / 2,
 } as const;
 
 /** The ring's size at the default text size, and the most it grows to at large text. */
@@ -103,6 +123,7 @@ export function OverviewHero({
   canPayLabor = true,
   showMoney = true,
   spendExplainer,
+  bankExplainer,
 }: Props) {
   const { t } = useTranslation();
   // No budget and nothing released: a "remaining" figure would only be minus the spending,
@@ -187,18 +208,33 @@ export function OverviewHero({
               </Text>
             ) : null}
             {bankRemaining !== null ? (
-              <Text
-                className="mt-0.5 font-sans text-[12.5px] leading-[17px] text-ink-block-muted"
-                testID="overview-figure-bank"
-              >
-                {/* Drawn above the credit: "Vượt quá" and the amount over, as the web's card. */}
-                {bankRemaining < 0
-                  ? t("dashboard.bankRelease.overDrawn")
-                  : t("dashboard.overview.bankRemaining")}{" "}
-                <Text className="font-mono text-on-ink-block">
-                  {formatMoney(Math.abs(bankRemaining))}
+              <View className="mt-0.5 flex-row items-center">
+                <Text
+                  className="shrink-0 font-sans text-[12.5px] leading-[17px] text-ink-block-muted"
+                  testID="overview-figure-bank"
+                >
+                  {/* Drawn above the credit: "Vượt quá" and the amount over, as the web's card. */}
+                  {bankRemaining < 0
+                    ? t("dashboard.bankRelease.overDrawn")
+                    : t("dashboard.overview.bankRemaining")}{" "}
+                  <Text className="font-mono text-on-ink-block">
+                    {formatMoney(Math.abs(bankRemaining))}
+                  </Text>
                 </Text>
-              </Text>
+                {bankExplainer ? (
+                  <View
+                    testID="overview-bank-explainer-slot"
+                    style={TRIGGER_AFTER_BANK}
+                  >
+                    {/* S3-MOB-13: the sheet's result is this line's own string. */}
+                    <BankRemainingExplainer
+                      {...bankExplainer}
+                      figureText={formatMoney(Math.abs(bankRemaining))}
+                      color={INK_BLOCK.muted}
+                    />
+                  </View>
+                ) : null}
+              </View>
             ) : null}
             {clientPaid > 0 ? (
               <ClientPaidLine

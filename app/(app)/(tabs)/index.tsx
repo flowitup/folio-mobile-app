@@ -238,6 +238,17 @@ function OverviewTabContent() {
           onRetry: () => void invoices.refetch(),
           onOpenExpenses: () => openExpenses(),
         }}
+        // S3-MOB-13: the (i) after "Chưa giải ngân" reads the same list answer as that line; its
+        // two links open the Chi phí list on "Giải ngân", as "Khách đã trả" does.
+        bankExplainer={{
+          credit: budgetValue,
+          meta: invoices.data,
+          rows,
+          siteName: project.name,
+          onRetry: () => void invoices.refetch(),
+          onOpenReleases: () => openExpenses({ type: "released_funds" }),
+          onOpenClientPayments: () => openExpenses({ type: "released_funds" }),
+        }}
       />
     ) : null;
   // On ink above the sheet when the money card comes first (the order shipped).
