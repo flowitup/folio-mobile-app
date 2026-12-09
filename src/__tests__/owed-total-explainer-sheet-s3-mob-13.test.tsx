@@ -47,7 +47,7 @@ afterAll(() => i18n.changeLanguage("vi"));
 describe("(i) Lương chưa trả: the sheet (S3-MOB-13)", () => {
   it("opens a sheet whose months add up to the line's own string", async () => {
     await renderWithProviders(<ProjectSalariesSection />);
-    fireEvent.press(await screen.findByTestId("owed-total-explainer"));
+    await fireEvent.press(await screen.findByTestId("owed-total-explainer"));
     const sheet = screen.getByTestId("explainer-sheet");
     expect(within(sheet).getByTestId("explainer-subline")).toHaveTextContent(
       "Lương chưa trả · Folio QA Project · 08/12/2026",
@@ -73,7 +73,7 @@ describe("(i) Lương chưa trả: the sheet (S3-MOB-13)", () => {
       `Không có trong phép cộng: 10/2026 trả dư ${formatMoney(500)}: tiền trả dư của một tháng không trừ vào nợ của tháng khác, nên không làm số này nhỏ đi.`,
     );
     // "Xem các lần trả lương" opens today's list, Nhân công › Thanh toán.
-    fireEvent.press(within(sheet).getByTestId("explainer-wages-see-payments"));
+    await fireEvent.press(within(sheet).getByTestId("explainer-wages-see-payments"));
     expect(mockNavigate).toHaveBeenCalledWith(
       expect.objectContaining({
         pathname: "/(app)/(tabs)/labor",

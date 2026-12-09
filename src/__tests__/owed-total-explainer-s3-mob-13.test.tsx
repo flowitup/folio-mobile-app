@@ -70,7 +70,7 @@ describe("(i) Lương chưa trả on the Lương list (S3-MOB-13)", () => {
     const { by_month: _drop, ...older } = OWED;
     mockGet.mockImplementation(owedAnswer(() => mockCurrent, older));
     await renderWithProviders(<ProjectSalariesSection />);
-    fireEvent.press(await screen.findByTestId("owed-total-explainer"));
+    await fireEvent.press(await screen.findByTestId("owed-total-explainer"));
     const sheet = screen.getByTestId("explainer-sheet");
     expect(within(sheet).queryByTestId("explainer-equation")).toBeNull();
     expect(within(sheet).queryByText(formatMoney(1350))).toBeNull();
