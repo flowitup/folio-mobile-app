@@ -100,6 +100,15 @@ const TRIGGER_AFTER_BANK = {
   marginRight: -(BUTTON_MIN_HEIGHT.sm - 8 - BANK_TRIGGER_COUNTED_WIDTH),
 } as const;
 
+/**
+ * S3-MOB-13: the label's (i) counts 0 high, so the lower 11 of its 48 box hang over the top of
+ * the figure's line, where nothing is drawn. The figure comes later in the tree, so without this
+ * it is first in the hit test on iOS, Android and the web, and a tap there did nothing (35 of 49
+ * grid points reached the (i)). Drawn above the figure, the label row gives the whole box to the
+ * (i); nothing moves and the figure is not tappable.
+ */
+const HERO_LABEL_ROW = { zIndex: 1 } as const;
+
 /** The ring's size at the default text size, and the most it grows to at large text. */
 const RING_SIZE = 104;
 const RING_SIZE_LARGE_TEXT_MAX = 200;
@@ -165,7 +174,11 @@ export function OverviewHero({
           className={`${stacked ? "items-start" : "flex-row items-center"} gap-[18px] px-5 pb-[30px] pt-[26px]`}
         >
           <View className={stacked ? "self-stretch" : "min-w-0 flex-1"}>
-            <View className="flex-row items-center">
+            <View
+              className="flex-row items-center"
+              style={HERO_LABEL_ROW}
+              testID="overview-hero-label-row"
+            >
               <Text className="shrink font-sans text-[11px] uppercase tracking-[1.1px] text-ink-block-muted">
                 {measured
                   ? t("dashboard.remainingToSpend")

@@ -180,6 +180,22 @@ describe("(i) of the home hero's spend figure (S3-MOB-13)", () => {
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
 
+  it("draws the label row above the figure, so the lower part of the (i)'s 48 box, over the figure's empty top, takes the taps (wave 7 rig: 35 of 49 points before)", async () => {
+    await renderHero();
+    const row = screen.getByTestId("overview-hero-label-row");
+    expect(StyleSheet.flatten(row.props.style).zIndex).toBe(1);
+    expect(within(row).getByTestId("hero-remaining-explainer")).toBeTruthy();
+    // The figure is the row's later sibling, not inside it: without the zIndex it would be first
+    // in the hit test over the 11 px where the two overlap.
+    expect(within(row).queryByTestId("overview-remaining")).toBeNull();
+    expect(screen.getByTestId("overview-remaining")).toBeTruthy();
+
+    await renderHero({ budget: null, canViewBudget: false });
+    const managerRow = screen.getByTestId("overview-hero-label-row");
+    expect(StyleSheet.flatten(managerRow.props.style).zIndex).toBe(1);
+    expect(within(managerRow).getByTestId("hero-spent-explainer")).toBeTruthy();
+  });
+
   it("draws no (i) without a budget (rule 8), for a caller who sees no money, or without the home's data", async () => {
     // Measured against the released funds, not a budget: "Còn lại để chi" has no budget part.
     await renderHero({ budget: null, released: 120000 });
