@@ -109,6 +109,20 @@ const TRIGGER_AFTER_BANK = {
  */
 const HERO_LABEL_ROW = { zIndex: 1 } as const;
 
+/**
+ * Mac round 5, check 1 (iOS): the "Ể" of "ĐỂ" carries two marks. In Inter its top is 1.105 em
+ * above the baseline, 0.136 em above the font's ascent (0.969 em), and iOS draws a Text only
+ * inside its own box, which starts at the ascent: the hook was cut and the label read "CÒN LẠI
+ * ĐÊ CHI". The label gets 0.2 em of room above its line (its 11 px, with the text size) and gives
+ * it back with a negative margin, so nothing moves on any platform and iOS draws the hook.
+ * Android (font padding) and the web drew it already.
+ */
+const HERO_LABEL_SIZE = 11;
+function heroLabelRoom(fontScale: number) {
+  const room = Math.ceil(HERO_LABEL_SIZE * 0.2 * Math.max(1, fontScale));
+  return { paddingTop: room, marginTop: -room };
+}
+
 /** The ring's size at the default text size, and the most it grows to at large text. */
 const RING_SIZE = 104;
 const RING_SIZE_LARGE_TEXT_MAX = 200;
@@ -179,7 +193,11 @@ export function OverviewHero({
               style={HERO_LABEL_ROW}
               testID="overview-hero-label-row"
             >
-              <Text className="shrink font-sans text-[11px] uppercase tracking-[1.1px] text-ink-block-muted">
+              <Text
+                className="shrink font-sans text-[11px] uppercase tracking-[1.1px] text-ink-block-muted"
+                style={heroLabelRoom(fontScale)}
+                testID="overview-hero-label"
+              >
                 {measured
                   ? t("dashboard.remainingToSpend")
                   : t("invoices.summary.spent")}
