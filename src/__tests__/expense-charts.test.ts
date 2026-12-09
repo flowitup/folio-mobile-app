@@ -192,6 +192,127 @@ describe("buildExpenseCharts (Chi phí › Biểu đồ, Sprint 5)", () => {
   });
 });
 
+describe("buildExpenseCharts · one year (owner, 09/12/2026)", () => {
+  // The same site with a first expense in 2025 and a return of January 2026 that refunds it.
+  const twoYears: Invoice[] = [
+    inv({
+      id: "old",
+      type: "others",
+      total_amount: 400,
+      issue_date: "2025-11-10",
+      paid_by_company: true,
+    }),
+    inv({
+      id: "old-mat",
+      type: "materials_services",
+      total_amount: 90,
+      issue_date: "2025-12-01",
+      recipient_name: "Point P",
+      paid_by_company: true,
+    }),
+    inv({
+      id: "old-ret",
+      type: "return",
+      total_amount: -100,
+      issue_date: "2026-01-08",
+      refunds_invoice_id: "old",
+    }),
+    inv({
+      id: "old-cash",
+      type: "released_funds",
+      total_amount: 50,
+      issue_date: "2025-11-12",
+      is_cash_advance: true,
+    }),
+    ...rows,
+  ];
+  const all = buildExpenseCharts(twoYears, REF);
+  const y2026 = buildExpenseCharts(twoYears, REF, undefined, "2026");
+  const y2025 = buildExpenseCharts(twoYears, REF, undefined, "2025");
+
+  it("is every month since the first expense by default, and lists the years that hold rows", () => {
+    expect(all.period).toBe("all");
+    expect(all.years).toEqual(["2026", "2025"]);
+    expect(all.months[0].key).toBe("2025-11");
+    expect(all.months).toHaveLength(14);
+    expect(all.lastMonthKey).toBe("2026-12");
+  });
+
+  it("shows a year as its twelve months, January to December, the empty ones at 0", () => {
+    expect(y2026.period).toBe("2026");
+    expect(y2026.months.map((m) => m.key)).toEqual(
+      Array.from(
+        { length: 12 },
+        (_, i) => `2026-${String(i + 1).padStart(2, "0")}`,
+      ),
+    );
+    expect(y2026.months.map((m) => m.total)).toEqual([
+      -100, 0, 0, 0, 0, 0, 0, 0, 1000, 0, 150.05, 200.7,
+    ]);
+    expect(y2026.months.map((m) => m.count)).toEqual([
+      0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 4,
+    ]);
+    expect(y2025.months.map((m) => m.total)).toEqual([
+      0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 400, 90,
+    ]);
+  });
+
+  it("splits the site's spend between its years to the cent: nothing lost, nothing twice", () => {
+    expect(y2026.total).toBe(1250.75);
+    expect(y2025.total).toBe(490);
+    expect(Math.round((y2026.total + y2025.total) * 100) / 100).toBe(all.total);
+    expect(y2026.count + y2025.count).toBe(all.count);
+  });
+
+  it("makes the type, purse and seller cards follow the year", () => {
+    // The return of January 2026 lowers "Khác", the type it refunds, though that row is of 2025.
+    expect(y2026.byType).toEqual([
+      { type: "labor", total: 1000, count: 1 },
+      { type: "materials_services", total: 350.45, count: 3 },
+      { type: "others", total: -99.7, count: 2 },
+    ]);
+    const purseTotal = (charts: typeof y2026) =>
+      Math.round(charts.purses.reduce((sum, p) => sum + p.total, 0) * 100) /
+      100;
+    expect(purseTotal(y2026)).toBe(y2026.total);
+    expect(purseTotal(y2025)).toBe(y2025.total);
+    expect(
+      y2026.purses.reduce((n, p) => n + p.count, 0) +
+        y2025.purses.reduce((n, p) => n + p.count, 0),
+    ).toBe(all.count);
+    // "Point P" of 2025 (90,00) is not in 2026's list.
+    expect(y2026.suppliers.find((s) => s.name === "Point P")?.total).toBe(
+      280.1,
+    );
+    expect(y2025.suppliers).toEqual([{ name: "Point P", total: 90, count: 1 }]);
+    expect(y2026.cashAdvanceCount).toBe(1);
+    expect(y2025.cashAdvanceCount).toBe(1);
+  });
+
+  it("keeps what waits today whatever the year: the two refund figures are not of a period", () => {
+    expect(y2025.companyRefund).toEqual(all.companyRefund);
+    expect(y2025.bankRefund).toEqual(all.bankRefund);
+  });
+
+  it("a site inside one year shows the same figures by year and since the first expense", () => {
+    const whole = buildExpenseCharts(rows, REF);
+    const year = buildExpenseCharts(rows, REF, undefined, "2026");
+    expect(year.total).toBe(whole.total);
+    expect(year.count).toBe(whole.count);
+    expect(year.byType).toEqual(whole.byType);
+    expect(year.purses).toEqual(whole.purses);
+    expect(year.suppliers).toEqual(whole.suppliers);
+    expect(year.months.slice(8)).toEqual(whole.months);
+  });
+
+  it("falls back to every month for a year the site does not hold", () => {
+    expect(buildExpenseCharts(rows, REF, undefined, "2031").period).toBe("all");
+    expect(buildExpenseCharts(rows, REF, undefined, "2031").months).toEqual(
+      buildExpenseCharts(rows, REF).months,
+    );
+  });
+});
+
 describe("purses of Biểu đồ", () => {
   const cell = (total: number | string, count: number) => ({ total, count });
   const FIELD = {

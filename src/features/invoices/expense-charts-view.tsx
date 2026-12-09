@@ -5,10 +5,13 @@ import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, Text, View } from "react-native";
 
 import { BUTTON_MIN_HEIGHT } from "@/components/ui/button";
+import { ChipRow } from "@/components/ui/chip";
 import { MonoMoney } from "@/components/ui/mono-money";
 import { Card, EmptyState, ErrorState } from "@/components/ui/primitives";
 import { Skeleton } from "@/components/ui/skeleton";
 import { monthTick } from "@/features/dashboard/overview-cards";
+import { BankRemainingExplainer } from "@/features/explainer/bank-remaining-explainer";
+import type { BankRemainingExplainerProps } from "@/features/explainer/bank-remaining-explainer";
 import { purseCardState } from "@/features/invoices/expense-cards";
 import type { ExpenseType } from "@/lib/dashboard/overview-metrics";
 import {
@@ -25,10 +28,12 @@ import {
 } from "@/lib/format/money";
 import { useLargeText } from "@/lib/hooks/use-large-text";
 import {
+  EXPENSE_PERIOD_ALL,
   barShare,
   columnSegments,
   shareOfTotal,
   type ExpenseChartMonth,
+  type ExpenseChartPeriod,
   type ExpenseCharts,
 } from "@/lib/invoices/expense-charts";
 import { CHART, useTokens } from "@/theme/tokens";
@@ -41,6 +46,8 @@ export const EXPENSE_CHART_COLUMN_MIN = 76;
 export const EXPENSE_CHART_FIT = 4;
 /** A column's floor while the months fit: a full tap target, the count may take two lines. */
 export const EXPENSE_CHART_COLUMN_FIT_MIN = 56;
+/** A year's twelve columns share the card; from the large text sizes each keeps this width. */
+export const EXPENSE_CHART_YEAR_COLUMN_LARGE = 44;
 const BAR_WIDTH_MAX = 54;
 
 /** Series colours of the charts (design spec §1.1): orange wages, blue materials, grey rest. */
@@ -142,10 +149,29 @@ export type ExpensePurseFigures = {
   unassigned: { count: number; spent: number } | null;
 };
 
+/**
+ * The site's money as the home already shows it (hero and "Cần xử lý"): the screen hands over
+ * the home's own numbers and this view prints them, nothing is worked out here.
+ */
+export type ExpenseSiteFigures = {
+  /** "Còn lại để chi", the home hero's figure; null when the home shows "Đã chi" instead. */
+  remaining: number | null;
+  /** "Chưa giải ngân" (below 0: "Vượt quá"), the hero's bank line; null without a bank credit. */
+  bankRemaining: number | null;
+  /** What the (i) of "Chưa giải ngân" needs, as on the home; absent: no (i). */
+  bankExplainer?: Omit<BankRemainingExplainerProps, "figureText" | "color">;
+  /** "Lương chưa trả", the site's own figure (all months). */
+  laborUnpaid: number;
+};
+
 type Props = {
   charts: ExpenseCharts | null;
   /** The purse block on top; null or absent: no block (nothing new for a role without it). */
   purses?: ExpensePurseFigures | null;
+  /** The site's three figures under the purse block; null or absent: no card. */
+  siteFigures?: ExpenseSiteFigures | null;
+  /** A tap on a period chip; absent: no chips, the charts keep the period they were built on. */
+  onPeriodChange?: (period: ExpenseChartPeriod) => void;
   /** "loading" while no answer is in; "error" when the list could not be read. */
   state: "ready" | "loading" | "error";
   /** The tab's own business day (`YYYY-MM-DD`): its month is "up to today". */
@@ -168,6 +194,8 @@ type Props = {
 export function ExpenseChartsView({
   charts,
   purses,
+  siteFigures,
+  onPeriodChange,
   state,
   today,
   onRetry,
@@ -192,13 +220,22 @@ export function ExpenseChartsView({
       <View testID="expense-charts-empty" style={{ gap: 14 }}>
         {/* Money can be in a purse before the first expense is written. */}
         {purses ? <PurseBalanceCard purses={purses} /> : null}
+        {siteFigures ? <SiteFiguresCard figures={siteFigures} /> : null}
         <EmptyState message={t("expenseCharts.empty")} />
       </View>
     );
   return (
     <View testID="expense-charts" style={{ gap: 14 }}>
       {purses ? <PurseBalanceCard purses={purses} /> : null}
-      <MonthsCard charts={charts} today={today} onOpenMonth={onOpenMonth} />
+      {siteFigures ? <SiteFiguresCard figures={siteFigures} /> : null}
+      <MonthsCard
+        // A period starts with no column tapped and its own scroll position.
+        key={charts.period}
+        charts={charts}
+        today={today}
+        onOpenMonth={onOpenMonth}
+        onPeriodChange={onPeriodChange}
+      />
       <RefundsCard charts={charts} onOpenRefunds={onOpenRefunds} />
       <TypesCard charts={charts} onOpenType={onOpenType} />
       <PursesCard charts={charts} />
@@ -207,14 +244,33 @@ export function ExpenseChartsView({
   );
 }
 
+/** "Năm 2026" under the title of a card that follows the period; nothing on the whole site. */
+function PeriodNote({
+  charts,
+  testID,
+}: {
+  charts: ExpenseCharts;
+  testID: string;
+}) {
+  const { t } = useTranslation();
+  if (charts.period === EXPENSE_PERIOD_ALL) return null;
+  return (
+    <Note testID={testID}>
+      {t("expenseCharts.periodYear", { year: charts.period })}
+    </Note>
+  );
+}
+
 function MonthsCard({
   charts,
   today,
   onOpenMonth,
+  onPeriodChange,
 }: {
   charts: ExpenseCharts;
   today: string;
   onOpenMonth: (monthKey: string) => void;
+  onPeriodChange?: (period: ExpenseChartPeriod) => void;
 }) {
   const { t } = useTranslation();
   const tokens = useTokens();
@@ -223,6 +279,8 @@ function MonthsCard({
   const scroll = useRef<ScrollView>(null);
   const [tapped, setTapped] = useState<string | null>(null);
   const max = Math.max(0, ...charts.months.map((m) => m.total));
+  // A year: twelve columns in the card, "T1" to "T12" under them, the amount on a tap.
+  const year = charts.period !== EXPENSE_PERIOD_ALL;
   const currentKey = today.slice(0, 7);
   const selected = charts.months.find((m) => m.key === tapped) ?? null;
   // "Tháng 12" while the columns stay inside one year, "Tháng 12 năm 2026" once they do not.
@@ -251,8 +309,11 @@ function MonthsCard({
     }) as const;
   const column = {
     flex: 1,
-    minWidth:
-      charts.months.length > EXPENSE_CHART_FIT
+    minWidth: year
+      ? large
+        ? EXPENSE_CHART_YEAR_COLUMN_LARGE
+        : 0
+      : charts.months.length > EXPENSE_CHART_FIT
         ? EXPENSE_CHART_COLUMN_MIN
         : EXPENSE_CHART_COLUMN_FIT_MIN,
   } as const;
@@ -277,10 +338,32 @@ function MonthsCard({
         />
       </View>
       <Note testID="expense-chart-caption">
-        {t("expenseCharts.wholeSite", { spend: spendCount(charts.count) })}
+        {year
+          ? t("expenseCharts.yearCaption", {
+              year: charts.period,
+              spend: spendCount(charts.count),
+            })
+          : t("expenseCharts.wholeSite", { spend: spendCount(charts.count) })}
       </Note>
+      {onPeriodChange && charts.years.length > 0 ? (
+        <View style={{ marginTop: 6 }}>
+          <ChipRow<ExpenseChartPeriod>
+            testID="expense-chart-period"
+            value={charts.period}
+            onChange={onPeriodChange}
+            options={[
+              {
+                value: EXPENSE_PERIOD_ALL,
+                label: t("expenseCharts.periodAll"),
+              },
+              ...charts.years.map((value) => ({ value, label: value })),
+            ]}
+          />
+        </View>
+      ) : null}
 
-      {/* Four months fill the card; more scroll sideways and open on the newest. */}
+      {/* Four months fill the card; more scroll sideways and open on the newest. A year's
+          twelve share the card and start on January. */}
       <ScrollView
         ref={scroll}
         horizontal
@@ -290,9 +373,9 @@ function MonthsCard({
         overScrollMode="never"
         style={{ marginTop: 12 }}
         contentContainerStyle={{ flexGrow: 1, flexDirection: "column" }}
-        onContentSizeChange={() =>
-          scroll.current?.scrollToEnd({ animated: false })
-        }
+        onContentSizeChange={() => {
+          if (!year) scroll.current?.scrollToEnd({ animated: false });
+        }}
       >
         <View
           style={{
@@ -324,10 +407,10 @@ function MonthsCard({
                   minHeight: BUTTON_MIN_HEIGHT.sm,
                   alignItems: "center",
                   justifyContent: "flex-end",
-                  paddingHorizontal: 5,
+                  paddingHorizontal: year ? 2 : 5,
                 }}
               >
-                {large && parts ? (
+                {year ? null : large && parts ? (
                   <View testID={`expense-chart-label-${month.key}`}>
                     <Text style={labelStyle(on)}>{parts.number}</Text>
                     <Text style={labelStyle(on)}>{parts.unit}</Text>
@@ -381,19 +464,27 @@ function MonthsCard({
                 onPress={() => setTapped(month.key)}
                 style={column}
               >
-                <Text style={tickStyle(on, 13)}>{monthTick(month.key)}</Text>
+                <Text style={tickStyle(on, year ? 12 : 13)}>
+                  {year
+                    ? t("expenseCharts.monthTick", {
+                        n: Number(month.key.slice(5, 7)),
+                      })
+                    : monthTick(month.key)}
+                </Text>
                 {/* Regular weight tapped or not, so a tap never re-wraps the line; on a
                     narrow phone "30 khoản chi" takes two lines instead of touching its
-                    neighbour. */}
-                <Text
-                  style={{
-                    ...tickStyle(false, 12),
-                    color: on ? tokens.ink : tokens.muted,
-                    paddingHorizontal: 2,
-                  }}
-                >
-                  {spendCount(month.count)}
-                </Text>
+                    neighbour. A year's column has no room for it: the tap says it. */}
+                {year ? null : (
+                  <Text
+                    style={{
+                      ...tickStyle(false, 12),
+                      color: on ? tokens.ink : tokens.muted,
+                      paddingHorizontal: 2,
+                    }}
+                  >
+                    {spendCount(month.count)}
+                  </Text>
+                )}
               </Pressable>
             );
           })}
@@ -410,11 +501,18 @@ function MonthsCard({
               : null
           }
           spend={spendCount(selected.count)}
-          onOpen={() => onOpenMonth(selected.key)}
+          // A month of the year that has not come yet has no page in the ledger.
+          onOpen={
+            selected.key <= charts.lastMonthKey
+              ? () => onOpenMonth(selected.key)
+              : undefined
+          }
         />
       ) : null}
       <View style={{ marginTop: 8 }}>
-        <Note>{t("expenseCharts.roundedNote")}</Note>
+        <Note testID="expense-chart-note">
+          {t(year ? "expenseCharts.yearNote" : "expenseCharts.roundedNote")}
+        </Note>
       </View>
       <View
         style={{
@@ -453,7 +551,8 @@ function TappedMonth({
   name: string;
   upTo: string | null;
   spend: string;
-  onOpen: () => void;
+  /** "Mở sổ ›"; absent for a month the ledger cannot open. */
+  onOpen?: () => void;
 }) {
   const { t } = useTranslation();
   const tokens = useTokens();
@@ -508,32 +607,36 @@ function TappedMonth({
           {` · ${spend}`}
         </Text>
       </View>
-      <Pressable
-        testID="expense-chart-open-ledger"
-        accessibilityRole="button"
-        accessibilityLabel={t("expenseCharts.openLedgerA11y", { month: name })}
-        onPress={onOpen}
-        className="active:opacity-60"
-        style={{
-          minHeight: BUTTON_MIN_HEIGHT.sm,
-          minWidth: BUTTON_MIN_HEIGHT.sm,
-          paddingHorizontal: 8,
-          alignItems: "center",
-          justifyContent: "center",
-          marginLeft: "auto",
-        }}
-      >
-        <Text
+      {onOpen ? (
+        <Pressable
+          testID="expense-chart-open-ledger"
+          accessibilityRole="button"
+          accessibilityLabel={t("expenseCharts.openLedgerA11y", {
+            month: name,
+          })}
+          onPress={onOpen}
+          className="active:opacity-60"
           style={{
-            fontFamily: "Inter_600SemiBold",
-            fontSize: 14,
-            lineHeight: 20,
-            color: tokens.accentInk,
+            minHeight: BUTTON_MIN_HEIGHT.sm,
+            minWidth: BUTTON_MIN_HEIGHT.sm,
+            paddingHorizontal: 8,
+            alignItems: "center",
+            justifyContent: "center",
+            marginLeft: "auto",
           }}
         >
-          {t("expenseCharts.openLedger")} ›
-        </Text>
-      </Pressable>
+          <Text
+            style={{
+              fontFamily: "Inter_600SemiBold",
+              fontSize: 14,
+              lineHeight: 20,
+              color: tokens.accentInk,
+            }}
+          >
+            {t("expenseCharts.openLedger")} ›
+          </Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -658,17 +761,180 @@ function PurseBalanceCard({ purses }: { purses: ExpensePurseFigures }) {
       </View>
       {purses.unassigned ? (
         <View style={{ marginTop: 4 }}>
-          <Note testID="expense-chart-balance-no-purse">
-            {t("invoices.summary.noPurseSpend", {
-              count: purses.unassigned.count,
-              amount: formatMoney(purses.unassigned.spent),
-            })}
-          </Note>
+          <NoteWithAmount
+            testID="expense-chart-balance-no-purse"
+            amount={formatMoney(purses.unassigned.spent)}
+            text={(amount) =>
+              t("invoices.summary.noPurseSpend", {
+                count: purses.unassigned?.count ?? 0,
+                amount,
+              })
+            }
+          />
         </View>
       ) : null}
     </Card>
   );
 }
+
+/**
+ * A note that holds an amount: the sentence in the text face, the amount drawn by MonoMoney as
+ * every other amount of the view. In the text face the space between the groups of three is
+ * hair-thin and "1 861,20 €" read "1861,20 €" (owner, 09/12/2026). Same characters as before.
+ */
+function NoteWithAmount({
+  amount,
+  text,
+  testID,
+}: {
+  /** The amount as formatMoney wrote it. */
+  amount: string;
+  /** The sentence around it, in the language shown. */
+  text: (amount: string) => string;
+  testID: string;
+}) {
+  const tokens = useTokens();
+  const sentence = text(amount);
+  const at = sentence.lastIndexOf(amount);
+  if (at < 0) return <Note testID={testID}>{sentence}</Note>;
+  return (
+    <Text testID={testID} style={{ ...BODY, color: tokens.muted }}>
+      {sentence.slice(0, at)}
+      <MonoMoney
+        testID={`${testID}-amount`}
+        text={amount}
+        size={BODY.fontSize}
+        className="font-mono"
+      />
+      {sentence.slice(at + amount.length)}
+    </Text>
+  );
+}
+
+/**
+ * "Số liệu công trình": the three figures the home shows for the site, under the purses, for
+ * the caller who sees them there (owner, admin). "Chưa giải ngân" keeps its (i) and its sheet.
+ */
+function SiteFiguresCard({ figures }: { figures: ExpenseSiteFigures }) {
+  const { t } = useTranslation();
+  const tokens = useTokens();
+  const bank = figures.bankRemaining;
+  const bankText = bank === null ? null : formatMoney(Math.abs(bank));
+  const rows: {
+    key: string;
+    label: string;
+    amount: string;
+    negative: boolean;
+    trigger?: ReactNode;
+  }[] = [
+    ...(figures.remaining !== null
+      ? [
+          {
+            key: "remaining",
+            label: t("dashboard.remainingToSpend"),
+            amount: formatMoney(figures.remaining),
+            negative: figures.remaining < 0,
+          },
+        ]
+      : []),
+    ...(bank !== null && bankText
+      ? [
+          {
+            key: "bank",
+            // Drawn above the credit: "Vượt quá" and the amount over, as on the home.
+            label:
+              bank < 0
+                ? t("dashboard.bankRelease.overDrawn")
+                : t("dashboard.overview.bankRemaining"),
+            amount: bankText,
+            negative: false,
+            trigger: figures.bankExplainer ? (
+              <BankRemainingExplainer
+                {...figures.bankExplainer}
+                figureText={bankText}
+                color={tokens.muted}
+              />
+            ) : undefined,
+          },
+        ]
+      : []),
+    {
+      key: "labor",
+      label: t("dashboard.overview.unpaid"),
+      amount: formatMoney(figures.laborUnpaid),
+      negative: false,
+    },
+  ];
+  return (
+    <Card radius={20} elevated testID="expense-chart-site">
+      <CardTitle>{t("expenseCharts.siteTitle")}</CardTitle>
+      <View style={{ marginTop: 6 }}>
+        {rows.map((row, index) => (
+          <View
+            key={row.key}
+            testID={`expense-chart-site-${row.key}`}
+            style={{
+              flexDirection: "row",
+              flexWrap: "wrap",
+              alignItems: "center",
+              columnGap: 10,
+              paddingVertical: 7,
+              borderTopWidth: index === 0 ? 0 : 1,
+              borderTopColor: tokens.line,
+            }}
+          >
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                flexShrink: 1,
+              }}
+            >
+              <Text
+                style={{
+                  fontFamily: "Inter_400Regular",
+                  fontSize: 14,
+                  lineHeight: 20,
+                  color: tokens.ink,
+                  flexShrink: 1,
+                }}
+              >
+                {row.label}
+              </Text>
+              {/* The (i) keeps its whole touch target; the line keeps the height of the
+                  others (the target hangs over the lines around it, which are not tappable). */}
+              {row.trigger ? (
+                <View
+                  testID={`expense-chart-site-${row.key}-explainer`}
+                  style={SITE_TRIGGER}
+                >
+                  {row.trigger}
+                </View>
+              ) : null}
+            </View>
+            <MonoMoney
+              testID={`expense-chart-site-${row.key}-amount`}
+              text={row.amount}
+              size={15}
+              className="font-mono-semibold leading-[20px]"
+              style={{
+                marginLeft: "auto",
+                color: row.negative ? tokens.negativeInk : tokens.ink,
+              }}
+            />
+          </View>
+        ))}
+      </View>
+    </Card>
+  );
+}
+
+/** The (i) of a line of "Số liệu công trình": counted 20 high and 28 wide in its line. */
+const SITE_TRIGGER = {
+  marginVertical: -(BUTTON_MIN_HEIGHT.sm - 20) / 2,
+  marginLeft: -6,
+  marginRight: -(BUTTON_MIN_HEIGHT.sm - 6 - 28),
+} as const;
 
 function RefundsCard({
   charts,
@@ -799,6 +1065,7 @@ function TypesCard({
   return (
     <Card radius={20} elevated testID="expense-chart-types">
       <CardTitle>{t("expenseCharts.byType")}</CardTitle>
+      <PeriodNote charts={charts} testID="expense-chart-types-period" />
       <View style={{ marginTop: 6 }}>
         {charts.byType.map((row) => {
           const share = shareText(row.total);
@@ -896,6 +1163,7 @@ function PursesCard({ charts }: { charts: ExpenseCharts }) {
   return (
     <Card radius={20} elevated testID="expense-chart-purses">
       <CardTitle>{t("expenseCharts.byPurse")}</CardTitle>
+      <PeriodNote charts={charts} testID="expense-chart-purses-period" />
       <View style={{ marginTop: 4 }}>
         {charts.purses.map((purse, index) => (
           <View
@@ -1011,6 +1279,9 @@ function SuppliersCard({ charts }: { charts: ExpenseCharts }) {
       <CardTitle>{t("expenseCharts.bySupplier")}</CardTitle>
       <Note>
         {t("expenseCharts.supplierCaption", { count: charts.suppliers.length })}
+        {charts.period === EXPENSE_PERIOD_ALL
+          ? ""
+          : ` ${t("expenseCharts.periodYear", { year: charts.period })}.`}
       </Note>
       <View style={{ marginTop: 8, gap: 10 }}>
         {charts.suppliers.map((row, index) => (

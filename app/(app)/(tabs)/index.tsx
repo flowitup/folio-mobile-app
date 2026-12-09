@@ -35,23 +35,20 @@ import { useSelectedProject } from "@/features/projects/selected-project";
 import { useProjectCan } from "@/features/projects/use-project-can";
 import { useTasks } from "@/features/tasks/tasks-api";
 import {
-  bankCreditDrawnTotal,
-  computeBankReleaseMetrics,
   computeClientPayments,
   computeNotBankMoney,
 } from "@/lib/dashboard/bank-release-metrics";
 import { buildFourMonthSpend } from "@/lib/dashboard/four-month-spend";
+import { buildSiteMoney } from "@/lib/dashboard/site-money";
 import { countWorkersOnSite } from "@/lib/dashboard/weather";
 import { groupAgendaTasks } from "@/lib/dashboard/overview-agenda";
 import {
   buildMonthlySpendSeries,
   buildTypeMonthlyBuckets,
   computeBankOutstanding,
-  computeBudgetMetrics,
   computeMonthDelta,
   computeMonthToDateDelta,
   computePendingRefunds,
-  computeSpentTotal,
 } from "@/lib/dashboard/overview-metrics";
 import { businessToday, parseIsoDate, toIsoDate } from "@/lib/format/date";
 import { useRefetchOnFocus } from "@/lib/query/use-refetch-on-focus";
@@ -110,14 +107,19 @@ function OverviewTabContent() {
   );
   const list = invoices.data;
   const rows = useMemo(() => list?.invoices ?? [], [list]);
-  const fundsReleased = list?.funds_released_total ?? 0;
   const budgetValue = project?.budget == null ? null : Number(project.budget);
   const metrics = useMemo(() => {
-    const spentTotal = computeSpentTotal(rows);
+    // "Đã chi", "Còn lại để chi" and "Chưa giải ngân": named once (`buildSiteMoney`), since
+    // Chi phí › Biểu đồ prints the same three.
+    const { spentTotal, budget, bank } = buildSiteMoney(
+      list,
+      rows,
+      budgetValue,
+    );
     const series = buildMonthlySpendSeries(rows, 6, referenceDate);
     return {
       spentTotal,
-      budget: computeBudgetMetrics(budgetValue, spentTotal, fundsReleased),
+      budget,
       // The percentage compares days 1–today of both months, like the web.
       monthDelta: {
         ...computeMonthDelta(series),
@@ -137,14 +139,14 @@ function OverviewTabContent() {
       // "Chưa giải ngân", rule A (owner, 2026-12-08, po.md §14): the bank credit minus what the
       // server counts as drawn (manual releases, bank refunds, client payments ticked "Ngân hàng
       // đã hoàn cho khách"). Read from the API like the web, never summed here.
-      bank: computeBankReleaseMetrics(budgetValue, bankCreditDrawnTotal(list)),
+      bank,
       buckets: buildTypeMonthlyBuckets(rows, 6, referenceDate),
       // S3-MOB-14 "Chi 4 tháng": the same rows, the same day, the hero's own "Đã chi".
       fourMonths: list
         ? buildFourMonthSpend(rows, referenceDate, spentTotal)
         : null,
     };
-  }, [list, rows, budgetValue, fundsReleased, referenceDate]);
+  }, [list, rows, budgetValue, referenceDate]);
   const fourMonthState = useFourMonthCardState(invoices, businessDay);
   const agenda = useMemo(
     () => groupAgendaTasks(tasks.data ?? [], referenceDate),

@@ -63,13 +63,30 @@ export interface ExpenseChartSupplier {
   count: number;
 }
 
+/**
+ * What "Chi theo tháng" and the three cards under it cover (owner, 09/12/2026): `"all"`, every
+ * month from the site's first expense to now, or one calendar year ("2026"), January to
+ * December with the empty months at 0.
+ */
+export type ExpenseChartPeriod = string;
+export const EXPENSE_PERIOD_ALL = "all";
+
 export interface ExpenseCharts {
-  /** No expense and no return on the site: the empty state, never empty axes. */
+  /** No expense and no return on the whole site: the empty state, never empty axes. */
   empty: boolean;
-  /** The site's net spend and its expenses: the sum and the count of `months`. */
+  /** The period shown: `"all"` or a year of `years` (an unknown year falls back to `"all"`). */
+  period: ExpenseChartPeriod;
+  /** The years that hold an expense or a return, newest first: one chip each. */
+  years: string[];
+  /** The newest month the ledger can open (the current month, or a later one with rows). */
+  lastMonthKey: string;
+  /** The period's net spend and its expenses: the sum and the count of `months`. */
   total: number;
   count: number;
-  /** Oldest first, every month from the first expense to the current one (or the newest). */
+  /**
+   * Oldest first. `"all"`: every month from the first expense to the current one (or the
+   * newest). A year: its twelve months.
+   */
   months: ExpenseChartMonth[];
   byType: ExpenseChartType[];
   purses: ExpenseChartPurse[];
@@ -77,7 +94,10 @@ export interface ExpenseCharts {
   /** Two separate figures: an expense can wait in both queues, so they are never added up. */
   companyRefund: PendingRefunds;
   bankRefund: PendingRefunds;
-  /** Company cash handed out: listed under "Khác" in the ledger, not an expense here. */
+  /**
+   * Company cash handed out in the period: listed under "Khác" in the ledger, not an expense
+   * here.
+   */
   cashAdvanceCount: number;
 }
 
@@ -147,9 +167,15 @@ export function pursesByTypeFromAnswer(
   return purses;
 }
 
-/** The same table from the rows, with the ledger's purse rule (`buildPursesSummary`). */
-function pursesByTypeFromRows(invoices: Invoice[]): ExpenseChartPurse[] {
-  const summary = buildPursesSummary(invoices);
+/**
+ * The same table from the rows, with the ledger's purse rule (`buildPursesSummary`). `all` is
+ * the whole list when `invoices` is one year of it: a return finds the type it refunds there.
+ */
+function pursesByTypeFromRows(
+  invoices: Invoice[],
+  all: Invoice[] = invoices,
+): ExpenseChartPurse[] {
+  const summary = buildPursesSummary(invoices, all);
   return EXPENSE_PURSE_KEYS.map((key) => {
     const purse = summary[key];
     return {
@@ -192,12 +218,18 @@ export function topSuppliers(
 
 /**
  * `referenceDate` is the tab's own business day. `pursesField` is the list answer's
- * `spent_by_purse_and_type`, passed as received.
+ * `spent_by_purse_and_type`, passed as received. `period` is `"all"` or a year.
+ *
+ * A year is the same builder on the twelve months of that year: a row belongs to the year of
+ * its spend month (wages: the month of work; a return: its own month), as its column does. The
+ * purses of a year come from the rows, since the server's table covers the whole site; the two
+ * refund figures are what waits today, whatever the period.
  */
 export function buildExpenseCharts(
   invoices: Invoice[],
   referenceDate: Date,
   pursesField?: unknown,
+  period: ExpenseChartPeriod = EXPENSE_PERIOD_ALL,
 ): ExpenseCharts {
   const credits = buildReturnCredits(invoices);
   const keys = [
@@ -211,12 +243,15 @@ export function buildExpenseCharts(
     : keys[keys.length - 1] > currentKey
       ? keys[keys.length - 1]
       : currentKey;
+  const years = [...new Set(keys.map((key) => key.slice(0, 4)))].reverse();
+  const year = years.includes(period) ? period : null;
   const span = empty ? 1 : monthsBetween(keys[0], lastKey);
-  const buckets = buildTypeMonthlyBuckets(
-    invoices,
-    span,
-    monthKeyToDate(lastKey),
-  );
+  const buckets = year
+    ? buildTypeMonthlyBuckets(invoices, 12, new Date(Number(year), 11, 1))
+    : buildTypeMonthlyBuckets(invoices, span, monthKeyToDate(lastKey));
+  const scoped = year
+    ? invoices.filter((inv) => spendMonthKey(inv).slice(0, 4) === year)
+    : invoices;
   const months: ExpenseChartMonth[] = buckets[0].monthly.map((point, i) => ({
     key: point.key,
     total: roundCents(buckets.reduce((s, b) => s + b.monthly[i].total, 0)),
@@ -227,6 +262,9 @@ export function buildExpenseCharts(
   }));
   return {
     empty,
+    period: year ?? EXPENSE_PERIOD_ALL,
+    years,
+    lastMonthKey: lastKey,
     total: roundCents(buckets.reduce((s, b) => s + b.total, 0)),
     count: buckets.reduce((n, b) => n + b.count, 0),
     months,
@@ -235,12 +273,13 @@ export function buildExpenseCharts(
       total: roundCents(b.total),
       count: b.count,
     })),
-    purses:
-      pursesByTypeFromAnswer(pursesField) ?? pursesByTypeFromRows(invoices),
-    suppliers: topSuppliers(invoices),
+    purses: year
+      ? pursesByTypeFromRows(scoped, invoices)
+      : (pursesByTypeFromAnswer(pursesField) ?? pursesByTypeFromRows(invoices)),
+    suppliers: topSuppliers(scoped),
     companyRefund: computePendingRefunds(invoices),
     bankRefund: computeBankOutstanding(invoices),
-    cashAdvanceCount: invoices.filter(
+    cashAdvanceCount: scoped.filter(
       (inv) => inv.type === "released_funds" && inv.is_cash_advance,
     ).length,
   };

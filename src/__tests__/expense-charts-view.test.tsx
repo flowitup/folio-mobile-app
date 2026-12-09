@@ -1,14 +1,20 @@
 import { fireEvent, screen, within } from "@testing-library/react-native";
+import { StyleSheet } from "react-native";
 
 import {
   EXPENSE_CHART_COLUMN_FIT_MIN,
   EXPENSE_CHART_COLUMN_MIN,
+  EXPENSE_CHART_YEAR_COLUMN_LARGE,
   ExpenseChartsView,
 } from "@/features/invoices/expense-charts-view";
 import { MONO_GAP_SCALE } from "@/components/ui/mono-money";
 import i18n from "@/i18n";
 import { formatMoney } from "@/lib/format/money";
 import type { ExpenseCharts } from "@/lib/invoices/expense-charts";
+import type {
+  ExpensePurseFigures,
+  ExpenseSiteFigures,
+} from "@/features/invoices/expense-charts-view";
 import { containing, renderWithProviders } from "./helpers/release-qa-fixtures";
 
 // The phone's text size: 1 by default; 1.5 is Android "Font size" 150 %.
@@ -32,6 +38,9 @@ const TODAY = "2026-12-09";
 /** Nhà 5 – Vitry on 09/12/2026, the figures of drawing B-390 (gate: checked to the cent). */
 const VITRY: ExpenseCharts = {
   empty: false,
+  period: "all",
+  years: ["2026"],
+  lastMonthKey: "2026-12",
   total: 94724.3,
   count: 93,
   months: [
@@ -428,5 +437,225 @@ describe("Chi phí › Biểu đồ · states", () => {
       containing("Chưa có khoản chi nào"),
     );
     expect(screen.queryByTestId("expense-chart-months")).toBeNull();
+  });
+});
+
+/** Vitry as the year 2026: January to August empty, then the four months of the site. */
+const VITRY_2026: ExpenseCharts = {
+  ...VITRY,
+  period: "2026",
+  months: [
+    ...Array.from({ length: 8 }, (_, i) => ({
+      key: `2026-0${i + 1}`,
+      total: 0,
+      count: 0,
+      byType: { labor: 0, materials_services: 0, others: 0 },
+    })),
+    ...VITRY.months,
+  ],
+};
+
+async function renderWith(
+  props: Partial<React.ComponentProps<typeof ExpenseChartsView>>,
+) {
+  const handlers = {
+    onRetry: jest.fn(),
+    onOpenMonth: jest.fn(),
+    onOpenType: jest.fn(),
+    onPeriodChange: jest.fn(),
+  };
+  await renderWithProviders(
+    <ExpenseChartsView
+      charts={VITRY}
+      state="ready"
+      today={TODAY}
+      {...handlers}
+      {...props}
+    />,
+  );
+  return handlers;
+}
+
+describe("Chi phí › Biểu đồ · the period of Chi theo tháng (owner, 09/12/2026)", () => {
+  it("offers every month since the first entry, chosen, and one chip per year", async () => {
+    const handlers = await renderWith({});
+    expect(screen.getByTestId("expense-chart-period-all")).toHaveTextContent(
+      "Từ ngày nhập đầu tiên",
+    );
+    expect(
+      screen.getByTestId("expense-chart-period-all").props.accessibilityState,
+    ).toEqual({ selected: true });
+    expect(screen.getByTestId("expense-chart-period-2026")).toHaveTextContent(
+      "2026",
+    );
+    await fireEvent.press(screen.getByTestId("expense-chart-period-2026"));
+    expect(handlers.onPeriodChange).toHaveBeenCalledWith("2026");
+    // The whole site: no year under the titles of the cards that follow the period.
+    expect(screen.queryByTestId("expense-chart-types-period")).toBeNull();
+    expect(screen.queryByTestId("expense-chart-purses-period")).toBeNull();
+  });
+
+  it("has no chips where nothing listens to them", async () => {
+    await renderView();
+    expect(screen.queryByTestId("expense-chart-period")).toBeNull();
+  });
+
+  it("draws a year as twelve columns T1 to T12, the empty months too", async () => {
+    await renderWith({ charts: VITRY_2026 });
+    expect(
+      screen.getByTestId("expense-chart-period-2026").props.accessibilityState,
+    ).toEqual({ selected: true });
+    expect(screen.getByTestId("expense-chart-caption")).toHaveTextContent(
+      "Năm 2026 · 93 khoản chi.",
+    );
+    for (let n = 1; n <= 12; n += 1) {
+      const key = `2026-${String(n).padStart(2, "0")}`;
+      expect(screen.getByTestId(`expense-chart-col-${key}`)).toBeTruthy();
+      expect(screen.getByTestId(`expense-chart-tick-${key}`)).toHaveTextContent(
+        `T${n}`,
+      );
+      // Twelve columns leave no room for a rounded label: the tap gives the amount.
+      expect(screen.queryByTestId(`expense-chart-label-${key}`)).toBeNull();
+    }
+    expect(screen.getByTestId("expense-chart-note")).toHaveTextContent(
+      i18n.t("expenseCharts.yearNote"),
+    );
+    // A screen reader still hears each month in full.
+    expect(
+      screen.getByTestId("expense-chart-col-2026-11").props.accessibilityLabel,
+    ).toBe(`Tháng 11: ${formatMoney(21862.54)}, 27 khoản chi`);
+    expect(
+      screen.getByTestId("expense-chart-col-2026-03").props.accessibilityLabel,
+    ).toBe(`Tháng 3: ${formatMoney(0)}, 0 khoản chi`);
+    // The cards that follow the period say which year they cover.
+    expect(screen.getByTestId("expense-chart-types-period")).toHaveTextContent(
+      "Năm 2026",
+    );
+    expect(screen.getByTestId("expense-chart-purses-period")).toHaveTextContent(
+      "Năm 2026",
+    );
+  });
+
+  it("a tap on a column of the year shows the exact amount and Mở sổ", async () => {
+    const handlers = await renderWith({ charts: VITRY_2026 });
+    await fireEvent.press(screen.getByTestId("expense-chart-col-2026-11"));
+    expect(screen.getByTestId("expense-chart-tapped")).toHaveTextContent(
+      containing("Đã chạm cột Tháng 11"),
+    );
+    expect(screen.getByTestId("expense-chart-tapped-amount")).toHaveTextContent(
+      formatMoney(21862.54),
+    );
+    await fireEvent.press(screen.getByTestId("expense-chart-open-ledger"));
+    expect(handlers.onOpenMonth).toHaveBeenCalledWith("2026-11");
+  });
+
+  it("a month of the year that has not come has no page to open in the ledger", async () => {
+    await renderWith({
+      charts: { ...VITRY_2026, lastMonthKey: "2026-11" },
+    });
+    await fireEvent.press(screen.getByTestId("expense-chart-col-2026-12"));
+    expect(screen.getByTestId("expense-chart-tapped")).toBeTruthy();
+    expect(screen.queryByTestId("expense-chart-open-ledger")).toBeNull();
+  });
+
+  it("at large text a year's columns keep a width and scroll, T-labels whole", async () => {
+    mockFontScale = 1.5;
+    await renderWith({ charts: VITRY_2026 });
+    const style = StyleSheet.flatten(
+      screen.getByTestId("expense-chart-col-2026-01").props.style,
+    );
+    expect(style.minWidth).toBe(EXPENSE_CHART_YEAR_COLUMN_LARGE);
+  });
+});
+
+const PURSES: ExpensePurseFigures = {
+  company: {
+    name: "Xây Dựng Minh An",
+    released: 93061.68,
+    spent: 88578.5,
+    cashAdvanced: 900,
+  },
+  personal: { released: 1500, spent: 5184.6 },
+  unassigned: { count: 6, spent: 1861.2 },
+};
+
+describe("Chi phí › Biểu đồ · the amount of the no-purse line", () => {
+  it("is drawn as every other amount, with its space between the thousands", async () => {
+    await renderWith({ purses: PURSES });
+    expect(
+      screen.getByTestId("expense-chart-balance-no-purse"),
+    ).toHaveTextContent(
+      `6 khoản chi không thuộc quỹ nào · ${formatMoney(1861.2)}`,
+    );
+    // The amount is MonoMoney's: formatMoney's characters, in the mono face.
+    const amount = screen.getByTestId("expense-chart-balance-no-purse-amount");
+    expect(amount).toHaveTextContent(formatMoney(1861.2));
+    expect(formatMoney(1861.2)).toMatch(/^1[\u202f\u00a0]861,20\u00a0€$/);
+    expect(String(amount.props.className)).toContain("font-mono");
+  });
+});
+
+const SITE: ExpenseSiteFigures = {
+  remaining: 55275.7,
+  bankRemaining: 56938.32,
+  laborUnpaid: 4610,
+};
+
+describe("Chi phí › Biểu đồ · Số liệu công trình", () => {
+  it("prints the three figures it is given, under the purses and above the chart", async () => {
+    await renderWith({ purses: PURSES, siteFigures: SITE });
+    expect(screen.getByTestId("expense-chart-site")).toHaveTextContent(
+      containing("Số liệu công trình"),
+    );
+    expect(
+      screen.getByTestId("expense-chart-site-remaining"),
+    ).toHaveTextContent(`Còn lại để chi${formatMoney(55275.7)}`);
+    expect(screen.getByTestId("expense-chart-site-bank")).toHaveTextContent(
+      `Chưa giải ngân${formatMoney(56938.32)}`,
+    );
+    expect(screen.getByTestId("expense-chart-site-labor")).toHaveTextContent(
+      `Lương chưa trả${formatMoney(4610)}`,
+    );
+    const cards = screen
+      .getByTestId("expense-charts")
+      .children.map(
+        (card) => (card as { props: { testID?: string } }).props.testID,
+      );
+    expect(cards.slice(0, 3)).toEqual([
+      "expense-chart-balance",
+      "expense-chart-site",
+      "expense-chart-months",
+    ]);
+    // No (i) without what its sheet needs.
+    expect(screen.queryByTestId("bank-remaining-explainer")).toBeNull();
+  });
+
+  it("says Vượt quá for a credit drawn past its amount, and leaves out a figure the home does not show", async () => {
+    await renderWith({
+      siteFigures: { remaining: null, bankRemaining: -1200.5, laborUnpaid: 0 },
+    });
+    expect(screen.queryByTestId("expense-chart-site-remaining")).toBeNull();
+    expect(screen.getByTestId("expense-chart-site-bank")).toHaveTextContent(
+      `Vượt quá${formatMoney(1200.5)}`,
+    );
+    expect(screen.getByTestId("expense-chart-site-labor")).toHaveTextContent(
+      `Lương chưa trả${formatMoney(0)}`,
+    );
+  });
+
+  it("has no bank line without a bank credit, and writes a remaining below zero in red with its minus", async () => {
+    await renderWith({
+      siteFigures: { remaining: -300, bankRemaining: null, laborUnpaid: 10 },
+    });
+    expect(screen.queryByTestId("expense-chart-site-bank")).toBeNull();
+    expect(
+      screen.getByTestId("expense-chart-site-remaining-amount"),
+    ).toHaveTextContent(formatMoney(-300));
+    expect(formatMoney(-300)).toBe("\u2212300,00\u00a0€");
+  });
+
+  it("is not there for a caller the screen gives no figures to", async () => {
+    await renderWith({ purses: PURSES });
+    expect(screen.queryByTestId("expense-chart-site")).toBeNull();
   });
 });

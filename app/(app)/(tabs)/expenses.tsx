@@ -45,13 +45,18 @@ import {
   shiftMonth,
 } from "@/lib/format/date";
 import { formatMoney } from "@/lib/format/money";
-import { buildExpenseCharts } from "@/lib/invoices/expense-charts";
+import {
+  EXPENSE_PERIOD_ALL,
+  buildExpenseCharts,
+  type ExpenseChartPeriod,
+} from "@/lib/invoices/expense-charts";
 import { buildPursesSummary } from "@/lib/invoices/expense-purses";
 import {
   groupInvoicesByMonth,
   ledgerTypeOf,
 } from "@/lib/invoices/group-invoices-by-month";
 import { computeMonthToDateDelta } from "@/lib/dashboard/overview-metrics";
+import { buildSiteMoney } from "@/lib/dashboard/site-money";
 import { useRefetchOnFocus } from "@/lib/query/use-refetch-on-focus";
 import { DARK, INK_BLOCK, useTokens } from "@/theme/tokens";
 import { useInkStatusBar } from "@/theme/use-ink-status-bar";
@@ -113,6 +118,9 @@ function ExpensesTabContent() {
   const [view, setView] = useState<ExpensesView>(() =>
     params.focus ? "ledger" : "charts",
   );
+  // "Chi theo tháng" and the cards that follow it: every month since the first expense, or one
+  // year (owner, 09/12/2026). A year the site does not hold falls back to every month.
+  const [period, setPeriod] = useState<ExpenseChartPeriod>(EXPENSE_PERIOD_ALL);
   // Opens on the business's (Paris) month, the one the overview calls "this month".
   const [month, setMonth] = useState(() => businessToday().slice(0, 7));
   useEffect(() => {
@@ -197,9 +205,10 @@ function ExpensesTabContent() {
             rows,
             parseIsoDate(today) ?? new Date(),
             invoices.data.spent_by_purse_and_type,
+            period,
           )
         : null,
-    [canViewBudget, invoices.data, rows, today],
+    [canViewBudget, invoices.data, rows, today, period],
   );
   const headline = useMemo(() => {
     // The figure above it is the month's SPEND — `expenseSubtotal` leaves the release
@@ -283,6 +292,27 @@ function ExpensesTabContent() {
       summary.unassigned.spent,
     ],
   );
+  // "Số liệu công trình" under the purses: the home's own three figures, from the home's own
+  // rules on this same list answer (`buildSiteMoney`) and the site's "Lương chưa trả". Owner and
+  // admin only, as the purse block.
+  const budgetValue = project?.budget == null ? null : Number(project.budget);
+  const laborUnpaid = project?.labor_unpaid ?? 0;
+  const hasProject = Boolean(project);
+  const siteMoney = useMemo(() => {
+    if (!meta || !hasProject || !canViewBudget) return null;
+    const money = buildSiteMoney(meta, rows, budgetValue);
+    return {
+      remaining: money.budget.hasDenominator ? money.budget.left : null,
+      bankRemaining: money.bank.hasCredit ? money.bank.remaining : null,
+      laborUnpaid,
+    };
+  }, [meta, hasProject, canViewBudget, rows, budgetValue, laborUnpaid]);
+  // The (i) sheet's two links, and the home's "Khách đã trả": the ledger on "Giải ngân".
+  const openReleases = () => {
+    setMonth(latestMonth);
+    setFilter("released_funds");
+    setView("ledger");
+  };
   // One button, one place at a time: beside the month total on "Sổ chi" (as before), beside the
   // title on "Biểu đồ", which has no month total.
   const addExpense =
@@ -489,6 +519,24 @@ function ExpensesTabContent() {
           <ExpenseChartsView
             charts={charts}
             purses={purses}
+            siteFigures={
+              siteMoney
+                ? {
+                    ...siteMoney,
+                    // The same sheet as on the home, on the same list answer.
+                    bankExplainer: {
+                      credit: budgetValue,
+                      meta,
+                      rows,
+                      siteName: project?.name,
+                      onRetry: () => void invoices.refetch(),
+                      onOpenReleases: openReleases,
+                      onOpenClientPayments: openReleases,
+                    },
+                  }
+                : null
+            }
+            onPeriodChange={setPeriod}
             state={
               invoices.data ? "ready" : invoices.isError ? "error" : "loading"
             }

@@ -1,5 +1,7 @@
 import { fireEvent, screen } from "@testing-library/react-native";
 
+import type { Invoice } from "@/features/invoices/invoice-types";
+import { buildSiteMoney } from "@/lib/dashboard/site-money";
 import { formatMoney } from "@/lib/format/money";
 import ExpensesTab from "../../app/(app)/(tabs)/expenses";
 import {
@@ -348,7 +350,78 @@ describe("Chi phí · Biểu đồ · the purse block on top", () => {
   });
 });
 
+describe("Chi phí · Biểu đồ · Số liệu công trình and the period (owner, 09/12/2026)", () => {
+  beforeEach(() => {
+    mockPersona = persona("admin");
+  });
+
+  it("prints the home's three figures under the purses: same rules, same answer", async () => {
+    await renderWithProviders(<ExpensesTab />);
+    await screen.findByTestId("expense-chart-site");
+    // The fixtures' site: a bank credit of 60 000, 20 000 released, wages owed 230.
+    const list = (await answerGet(() => mockPersona)(
+      "/api/v1/projects/{project_id}/invoices",
+      { params: { path: { project_id: PROJECT_ID }, query: {} } } as never,
+    )) as { data: { invoices: Invoice[]; funds_released_total: number } };
+    const money = buildSiteMoney(list.data, list.data.invoices, 60000);
+    expect(money.budget.left).toBe(60000 - money.spentTotal);
+    expect(
+      screen.getByTestId("expense-chart-site-remaining-amount"),
+    ).toHaveTextContent(formatMoney(money.budget.left));
+    expect(
+      screen.getByTestId("expense-chart-site-bank-amount"),
+    ).toHaveTextContent(formatMoney(40000));
+    expect(
+      screen.getByTestId("expense-chart-site-labor-amount"),
+    ).toHaveTextContent(formatMoney(230));
+    // "Chưa giải ngân" keeps its (i), as on the home.
+    expect(screen.getByTestId("bank-remaining-explainer")).toBeTruthy();
+  });
+
+  it("opens on every month since the first entry; a year chip draws twelve months and back", async () => {
+    await renderWithProviders(<ExpensesTab />);
+    await screen.findByTestId("expense-charts");
+    const year = MONTH.slice(0, 4);
+    expect(
+      screen.getByTestId("expense-chart-period-all").props.accessibilityState,
+    ).toEqual({ selected: true });
+    expect(screen.queryByTestId(`expense-chart-col-${year}-01`)).toBeNull();
+    expect(screen.getByTestId("expense-chart-total")).toHaveTextContent(
+      formatMoney(720),
+    );
+
+    await fireEvent.press(screen.getByTestId(`expense-chart-period-${year}`));
+    for (let n = 1; n <= 12; n += 1)
+      expect(
+        screen.getByTestId(
+          `expense-chart-col-${year}-${String(n).padStart(2, "0")}`,
+        ),
+      ).toBeTruthy();
+    expect(screen.getByTestId("expense-chart-caption")).toHaveTextContent(
+      containing(`Năm ${year}`),
+    );
+    // The fixtures' site lies inside one year: the year's sum is the site's.
+    expect(screen.getByTestId("expense-chart-total")).toHaveTextContent(
+      formatMoney(720),
+    );
+    // The purses on top and the site's figures do not follow the period.
+    expect(screen.getByTestId("expense-chart-balance")).toBeTruthy();
+    expect(screen.getByTestId("expense-chart-site")).toBeTruthy();
+
+    await fireEvent.press(screen.getByTestId("expense-chart-period-all"));
+    expect(screen.queryByTestId(`expense-chart-col-${year}-01`)).toBeNull();
+  });
+});
+
 describe("Chi phí · Biểu đồ | Sổ chi · other roles", () => {
+  it("a manager gets no site figures and no period chips", async () => {
+    mockPersona = persona("manager");
+    await renderWithProviders(<ExpensesTab />);
+    await screen.findByTestId("expenses-total");
+    expect(screen.queryByTestId("expense-chart-site")).toBeNull();
+    expect(screen.queryByTestId("expense-chart-period")).toBeNull();
+  });
+
   it("a manager keeps today's page: no switch, no charts", async () => {
     mockPersona = persona("manager");
     await renderWithProviders(<ExpensesTab />);
