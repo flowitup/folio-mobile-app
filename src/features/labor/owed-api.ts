@@ -1,7 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { api } from "@/api/client";
-import type { WagesMonthRow } from "@/features/explainer/wages-explainer";
 import { ApiError, unwrapAs } from "@/lib/query/api-error";
 
 /**
@@ -27,6 +26,18 @@ export type OwedWorker = {
   overpaid: string;
   unassigned_paid: string;
   months: OwedMonth[];
+};
+
+/** One row of `by_month` of `GET /projects/<id>/labor-owed-workers` (S3-BE-11, oldest first). */
+export type WagesMonthRow = {
+  /** "YYYY-MM" */
+  month: string;
+  earned: string;
+  paid: string;
+  /** The workers' months still due, never netted with another month. */
+  owed: string;
+  /** Paid beyond what the month earned; it settles no other month. */
+  overpaid: string;
 };
 
 export type OwedWorkersResponse = {

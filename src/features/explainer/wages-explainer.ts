@@ -1,6 +1,7 @@
 import type { TFunction } from "i18next";
 
 import { formatDate } from "@/lib/format/date";
+import type { WagesMonthRow } from "@/features/labor/owed-api";
 import { formatMoney } from "@/lib/format/money";
 
 import { explainerEquation } from "./explainer-equation";
@@ -9,17 +10,6 @@ import type {
   ExplainerPartInput,
 } from "./explainer-equation";
 
-/** One row of `by_month` of `GET /projects/<id>/labor-owed-workers` (S3-BE-11, oldest first). */
-export type WagesMonthRow = {
-  /** "YYYY-MM" */
-  month: string;
-  earned: string;
-  paid: string;
-  /** The workers' months still due, never netted with another month. */
-  owed: string;
-  /** Paid beyond what the month earned; it settles no other month. */
-  overpaid: string;
-};
 
 /** The part of the same answer the Lương list draws its total line "Còn phải trả" from. */
 export type WagesAnswer = {

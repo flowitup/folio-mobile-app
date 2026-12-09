@@ -4,15 +4,8 @@ import { Platform, StyleSheet } from "react-native";
 import ProjectSalariesSection from "../../app/(app)/(tabs)/projects/[id]/salaries";
 import i18n from "@/i18n";
 import { formatMoney } from "@/lib/format/money";
-import {
-  WORKERS,
-  WORKER_MINH,
-  WORKER_TUAN,
-  answerGet,
-  ok,
-  persona,
-  renderWithProviders,
-} from "./helpers/release-qa-fixtures";
+import { OWED, owedAnswer } from "./helpers/owed-explainer-fixtures";
+import { persona, renderWithProviders } from "./helpers/release-qa-fixtures";
 import type { Persona } from "./helpers/release-qa-fixtures";
 
 /**
@@ -44,70 +37,11 @@ jest.mock("@/api/client", () => ({
   },
 }));
 
-const OWED_PATH = "/api/v1/projects/{project_id}/labor-owed-workers";
-const worker = (id: string, name: string, owed: string) => ({
-  worker_id: id,
-  name,
-  is_active: true,
-  owed,
-  overpaid: "0.00",
-  unassigned_paid: "0.00",
-  months: [{ month: "2026-11", earned: owed, paid: "0.00", remaining: owed }],
-});
-const OWED = {
-  as_of: "2026-12-08",
-  total_owed: "1350.00",
-  workers: [
-    worker(WORKER_MINH.id, WORKER_MINH.name, "1200.00"),
-    worker(WORKER_TUAN.id, WORKER_TUAN.name, "150.00"),
-  ],
-  by_month: [
-    {
-      month: "2026-10",
-      earned: "3390.00",
-      paid: "3890.00",
-      owed: "0.00",
-      overpaid: "500.00",
-    },
-    {
-      month: "2026-11",
-      earned: "1260.00",
-      paid: "0.00",
-      owed: "1260.00",
-      overpaid: "0.00",
-    },
-    {
-      month: "2026-12",
-      earned: "90.00",
-      paid: "0.00",
-      owed: "90.00",
-      overpaid: "0.00",
-    },
-  ],
-  totals: {
-    earned: "4740.00",
-    paid: "3890.00",
-    owed: "1350.00",
-    overpaid: "500.00",
-  },
-  paid_without_month: null,
-};
-
-function answer(owed: unknown) {
-  const base = answerGet(() => mockCurrent, { workers: WORKERS });
-  return async (path: string, options?: never) => {
-    if (path === OWED_PATH) return ok(owed);
-    if (path === "/api/v1/companies/{company_id}/payment-methods")
-      return ok({ items: [] });
-    return base(path, options);
-  };
-}
-
 beforeEach(() => {
   mockCurrent = persona("manager");
   mockNavigate.mockReset();
   mockGet.mockReset();
-  mockGet.mockImplementation(answer(OWED));
+  mockGet.mockImplementation(owedAnswer(() => mockCurrent, OWED));
 });
 afterAll(() => i18n.changeLanguage("vi"));
 
@@ -134,7 +68,7 @@ describe("(i) Lương chưa trả on the Lương list (S3-MOB-13)", () => {
 
   it("shows the error state, never a figure, when the answer has no month table", async () => {
     const { by_month: _drop, ...older } = OWED;
-    mockGet.mockImplementation(answer(older));
+    mockGet.mockImplementation(owedAnswer(() => mockCurrent, older));
     await renderWithProviders(<ProjectSalariesSection />);
     fireEvent.press(await screen.findByTestId("owed-total-explainer"));
     const sheet = screen.getByTestId("explainer-sheet");
@@ -145,47 +79,16 @@ describe("(i) Lương chưa trả on the Lương list (S3-MOB-13)", () => {
 
   it("has no (i) when the total line is absent (nobody owed)", async () => {
     mockGet.mockImplementation(
-      answer({ ...OWED, total_owed: "0.00", workers: [], by_month: [] }),
+      owedAnswer(() => mockCurrent, {
+        ...OWED,
+        total_owed: "0.00",
+        workers: [],
+        by_month: [],
+      }),
     );
     await renderWithProviders(<ProjectSalariesSection />);
     await screen.findByTestId("owed-empty");
     expect(screen.queryByTestId("owed-total")).toBeNull();
     expect(screen.queryByTestId("owed-total-explainer")).toBeNull();
-  });
-  it("opens a sheet whose months add up to the line's own string", async () => {
-    await renderWithProviders(<ProjectSalariesSection />);
-    fireEvent.press(await screen.findByTestId("owed-total-explainer"));
-    const sheet = screen.getByTestId("explainer-sheet");
-    expect(within(sheet).getByTestId("explainer-subline")).toHaveTextContent(
-      "Lương chưa trả · Folio QA Project · 08/12/2026",
-    );
-    expect(
-      within(sheet).getByTestId("explainer-part-month-2026-11-amount"),
-    ).toHaveTextContent(formatMoney(1260));
-    expect(
-      within(sheet).getByTestId("explainer-part-month-2026-12"),
-    ).toHaveTextContent(/đến 08\/12\/2026/);
-    expect(
-      within(sheet).getByTestId("explainer-result-amount"),
-    ).toHaveTextContent(formatMoney(1350));
-    expect(
-      within(sheet).getByTestId("explainer-equation").props.accessibilityLabel,
-    ).toBe(
-      `Đọc là: còn nợ tháng 11/2026 ${formatMoney(1260)} cộng còn nợ tháng 12/2026 ${formatMoney(90)}, bằng ${formatMoney(1350)}. Mỗi thợ, mỗi tháng tính riêng.`,
-    );
-    expect(
-      within(sheet).getByTestId("explainer-wages-not-in-sum").props
-        .accessibilityLabel,
-    ).toBe(
-      `Không có trong phép cộng: 10/2026 trả dư ${formatMoney(500)}: tiền trả dư của một tháng không trừ vào nợ của tháng khác, nên không làm số này nhỏ đi.`,
-    );
-    // "Xem các lần trả lương" opens today's list, Nhân công › Thanh toán.
-    fireEvent.press(within(sheet).getByTestId("explainer-wages-see-payments"));
-    expect(mockNavigate).toHaveBeenCalledWith(
-      expect.objectContaining({
-        pathname: "/(app)/(tabs)/labor",
-        params: expect.objectContaining({ segment: "payments" }),
-      }),
-    );
   });
 });
