@@ -12,6 +12,7 @@ import type { Invoice, InvoiceType } from "@/features/invoices/invoice-types";
 import { isNotBankMoney } from "@/lib/dashboard/bank-release-metrics";
 import { capitalizeFirst } from "@/lib/format/date";
 import { formatMoney } from "@/lib/format/money";
+import { useLargeText } from "@/lib/hooks/use-large-text";
 import { ledgerTypeOf } from "@/lib/invoices/group-invoices-by-month";
 import { highlightRowTint, invoiceTotals } from "@/lib/invoices/invoice-totals";
 import { useTokens } from "@/theme/tokens";
@@ -308,6 +309,11 @@ export function ExpenseRow({
  * "Tháng 8   31.480,00 €" line above an older month's card. The total ends 33 from the screen
  * edge, in the column of the row amounts (`pr-[17px]`; was 20): the chat tab is 28 wide and
  * covers no "€" (S4-H-6, po.md §11.3 ruling 16).
+ *
+ * The total is never cut (Mac round 5, Android 150 % at 360 dp: "Tháng 11 năm 202621 862,54"
+ * with the "€" off the screen; PO W8-6). From the large text size on (`useLargeText`) it goes
+ * under the month's title, as the rows of S4-H-2 do; below that size the title gives way and
+ * wraps at a space, the total keeps its width. Same words, same sizes.
  */
 export function MonthSectionHeader({
   label,
@@ -316,16 +322,23 @@ export function MonthSectionHeader({
   label: string;
   total: number;
 }) {
+  const stacked = useLargeText();
   return (
     <View
       testID="expenses-month-header"
-      className="flex-row items-baseline justify-between pl-1 pr-[17px] pt-1.5"
+      className={`${stacked ? "" : "flex-row items-baseline justify-between gap-2"} pl-1 pr-[17px] pt-1.5`}
     >
       {/* First letter only: a capitalize class gave "Tháng 9 Năm 2026". */}
-      <Text className="font-sans-semibold text-[15px] leading-[18px] text-ink">
+      <Text
+        testID="expenses-month-header-title"
+        className={`${stacked ? "" : "min-w-0 shrink"} font-sans-semibold text-[15px] leading-[18px] text-ink`}
+      >
         {capitalizeFirst(label)}
       </Text>
-      <Text className="font-mono text-[14px] text-muted">
+      <Text
+        testID="expenses-month-header-total"
+        className={`${stacked ? "mt-0.5" : "shrink-0"} font-mono text-[14px] text-muted`}
+      >
         {formatMoney(total)}
       </Text>
     </View>
