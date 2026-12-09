@@ -1,4 +1,5 @@
 import { splitDigitGroups } from "@/components/ui/ink-sheet-screen";
+import { monoMoneyParts } from "@/components/ui/mono-money";
 import { businessToday, capitalizeFirst } from "@/lib/format/date";
 
 describe("capitalizeFirst", () => {
@@ -23,6 +24,42 @@ describe("splitDigitGroups", () => {
 
   it("leaves a figure without grouping whole", () => {
     expect(splitDigitGroups("€420")).toEqual([{ text: "€420", gap: false }]);
+  });
+});
+
+describe("monoMoneyParts", () => {
+  const narrow = (text: string) =>
+    monoMoneyParts(text)
+      .filter((part) => part.narrow)
+      .map((part) => part.text);
+
+  it("marks the space before the unit, which the mono face draws a digit wide", () => {
+    // iOS and the web build: U+202F between groups, U+00A0 before "€".
+    const text = "94\u202f724,30\u00a0€";
+    expect(monoMoneyParts(text)).toEqual([
+      { text: "94", narrow: false },
+      { text: "\u202f", narrow: false },
+      { text: "724,30", narrow: false },
+      { text: "\u00a0", narrow: true },
+      { text: "€", narrow: false },
+    ]);
+    expect(
+      monoMoneyParts(text)
+        .map((part) => part.text)
+        .join(""),
+    ).toBe(text);
+  });
+
+  it("marks Android's group space too: there it is U+00A0, a mono digit wide", () => {
+    expect(narrow("1\u00a0584,60\u00a0€")).toEqual(["\u00a0", "\u00a0"]);
+    expect(narrow("\u22123\u00a0684,60\u00a0€")).toEqual(["\u00a0", "\u00a0"]);
+  });
+
+  it("leaves a figure with no space, and the em dash, whole", () => {
+    expect(monoMoneyParts("9,60")).toEqual([{ text: "9,60", narrow: false }]);
+    expect(monoMoneyParts("\u2014")).toEqual([
+      { text: "\u2014", narrow: false },
+    ]);
   });
 });
 

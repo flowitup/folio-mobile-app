@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, Text, View } from "react-native";
 
 import { BUTTON_MIN_HEIGHT } from "@/components/ui/button";
+import { MonoMoney } from "@/components/ui/mono-money";
 import { Card, EmptyState, ErrorState } from "@/components/ui/primitives";
 import { Skeleton } from "@/components/ui/skeleton";
 import { monthTick } from "@/features/dashboard/overview-cards";
@@ -241,12 +242,12 @@ function MonthsCard({
         }}
       >
         <CardTitle>{t("expenseCharts.byMonth")}</CardTitle>
-        <Text
+        <MonoMoney
           testID="expense-chart-total"
-          className="font-mono-semibold text-[15px] leading-[22px] text-ink"
-        >
-          {formatMoney(charts.total)}
-        </Text>
+          text={formatMoney(charts.total)}
+          size={15}
+          className="font-mono-semibold leading-[22px] text-ink"
+        />
       </View>
       <Note testID="expense-chart-caption">
         {t("expenseCharts.wholeSite", { spend: spendCount(charts.count) })}
@@ -471,12 +472,12 @@ function TappedMonth({
             color: tokens.ink,
           }}
         >
-          <Text
+          <MonoMoney
             testID="expense-chart-tapped-amount"
+            text={formatMoney(month.total)}
+            size={14}
             className="font-mono-semibold"
-          >
-            {formatMoney(month.total)}
-          </Text>
+          />
           {` · ${spend}`}
         </Text>
       </View>
@@ -606,13 +607,13 @@ function RefundTile({
         {label}
       </Text>
       <Text style={{ ...BODY, color: tokens.muted }}>{count}</Text>
-      <Text
+      <MonoMoney
         testID={`${testID}-amount`}
-        className="font-mono-semibold text-[17px] leading-[24px] text-ink"
+        text={amount}
+        size={17}
+        className="font-mono-semibold leading-[24px] text-ink"
         style={{ marginTop: 2 }}
-      >
-        {amount}
-      </Text>
+      />
     </Pressable>
   );
 }
@@ -689,12 +690,13 @@ function TypesCard({
                     {detail}
                   </Text>
                 </View>
-                <Text
-                  className="font-mono-semibold text-[14px] leading-[20px] text-ink"
+                <MonoMoney
+                  testID={`expense-chart-type-${row.type}-amount`}
+                  text={formatMoney(row.total)}
+                  size={14}
+                  className="font-mono-semibold leading-[20px] text-ink"
                   style={{ marginLeft: "auto" }}
-                >
-                  {formatMoney(row.total)}
-                </Text>
+                />
               </View>
               <Track
                 share={barShare(row.total, max)}
@@ -824,12 +826,12 @@ function MoneyRow({
           {label}
         </Text>
       </View>
-      <Text
-        className={`${strong ? "font-mono-semibold" : "font-mono"} text-[14px] leading-[20px] text-ink`}
+      <MonoMoney
+        text={amount}
+        size={14}
+        className={`${strong ? "font-mono-semibold" : "font-mono"} leading-[20px] text-ink`}
         style={{ marginLeft: "auto" }}
-      >
-        {amount}
-      </Text>
+      />
     </View>
   );
 }

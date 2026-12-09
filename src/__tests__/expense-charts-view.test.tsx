@@ -5,6 +5,7 @@ import {
   EXPENSE_CHART_COLUMN_MIN,
   ExpenseChartsView,
 } from "@/features/invoices/expense-charts-view";
+import { MONO_GAP_SCALE } from "@/components/ui/mono-money";
 import i18n from "@/i18n";
 import { formatMoney } from "@/lib/format/money";
 import type { ExpenseCharts } from "@/lib/invoices/expense-charts";
@@ -260,6 +261,39 @@ describe("Chi phí › Biểu đồ · Chi theo tháng", () => {
     // Two texts, one above the other: the number, then the unit.
     expect(within(label).getByText("35,0")).toBeTruthy();
     expect(within(label).getByText("k€")).toBeTruthy();
+  });
+});
+
+describe("Chi phí › Biểu đồ · amounts in the mono face", () => {
+  // SM review 09/12/2026: "1 584,60  €" read spaced out, the mono face draws the space before
+  // "€" one digit wide. The space is drawn at half the figure's size; the text does not change.
+  it.each([
+    ["expense-chart-total", 94724.3, 15],
+    ["expense-chart-refund-company-amount", 1584.6, 17],
+    ["expense-chart-refund-bank-amount", 1977.96, 17],
+    ["expense-chart-type-labor-amount", 65802.5, 14],
+  ])(
+    "%s keeps formatMoney's text and draws its unit space narrow",
+    async (testID, amount, size) => {
+      await renderView();
+      const figure = screen.getByTestId(testID);
+      expect(figure).toHaveTextContent(formatMoney(amount));
+      expect(figure).toHaveStyle({ fontSize: size });
+      const gaps = within(figure).getAllByTestId(`${testID}-gap`);
+      expect(gaps).toHaveLength(1);
+      expect(gaps[0].props.children).toBe("\u00a0");
+      expect(gaps[0]).toHaveStyle({ fontSize: size * MONO_GAP_SCALE });
+    },
+  );
+
+  it("does the same in the box of a tapped column", async () => {
+    await renderView();
+    await fireEvent.press(screen.getByTestId("expense-chart-col-2026-12"));
+    const figure = screen.getByTestId("expense-chart-tapped-amount");
+    expect(figure).toHaveTextContent(formatMoney(4815.6));
+    expect(
+      within(figure).getByTestId("expense-chart-tapped-amount-gap"),
+    ).toHaveStyle({ fontSize: 14 * MONO_GAP_SCALE });
   });
 });
 
