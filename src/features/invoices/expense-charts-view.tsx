@@ -615,7 +615,8 @@ function TappedMonth({
             color: tokens.ink,
           }}
         >
-          {t("expenseCharts.tappedLead")}{" "}
+          {/* With the arrows the box follows them, not a tap: the month alone. */}
+          {step ? null : `${t("expenseCharts.tappedLead")} `}
           <Text style={{ fontFamily: "Inter_600SemiBold" }}>{name}</Text>
           {upTo ? ` · ${upTo}` : ""}
         </Text>

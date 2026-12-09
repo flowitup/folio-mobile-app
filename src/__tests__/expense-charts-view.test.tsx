@@ -540,7 +540,10 @@ describe("Chi phí › Biểu đồ · the period of Chi theo tháng (owner, 09/
     const handlers = await renderWith({ charts: VITRY_2026 });
     await fireEvent.press(screen.getByTestId("expense-chart-col-2026-11"));
     expect(screen.getByTestId("expense-chart-tapped")).toHaveTextContent(
-      containing("Đã chạm cột Tháng 11"),
+      containing("Tháng 11"),
+    );
+    expect(screen.getByTestId("expense-chart-tapped")).not.toHaveTextContent(
+      containing("Đã chạm cột"),
     );
     expect(screen.getByTestId("expense-chart-tapped-amount")).toHaveTextContent(
       formatMoney(21862.54),
