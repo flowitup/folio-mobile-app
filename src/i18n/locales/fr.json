@@ -2434,6 +2434,8 @@
     "column": "{{month}} : {{amount}}, {{spend}}",
     "columnHint": "Touchez pour voir le montant au centime",
     "tappedLead": "Colonne touchée :",
+    "prevMonth": "Mois précédent",
+    "nextMonth": "Mois suivant",
     "upTo": "jusqu'au {{date}}",
     "openLedger": "Ouvrir le journal",
     "openLedgerA11y": "Ouvrir le journal de {{month}}",

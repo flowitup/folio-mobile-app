@@ -2434,6 +2434,8 @@
     "column": "{{month}}: {{amount}}, {{spend}}",
     "columnHint": "Chạm để xem số đúng đến xu",
     "tappedLead": "Đã chạm cột",
+    "prevMonth": "Tháng trước",
+    "nextMonth": "Tháng sau",
     "upTo": "đến {{date}}",
     "openLedger": "Mở sổ",
     "openLedgerA11y": "Mở Sổ chi của {{month}}",

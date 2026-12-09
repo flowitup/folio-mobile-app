@@ -6,6 +6,7 @@ import { Pressable, ScrollView, Text, View } from "react-native";
 
 import { BUTTON_MIN_HEIGHT } from "@/components/ui/button";
 import { ChipRow } from "@/components/ui/chip";
+import { Icon } from "@/components/ui/icon";
 import { MonoMoney } from "@/components/ui/mono-money";
 import { Card, EmptyState, ErrorState } from "@/components/ui/primitives";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -501,6 +502,23 @@ function MonthsCard({
               : null
           }
           spend={spendCount(selected.count)}
+          // A year's columns are narrower than a finger: once one is tapped, two arrows
+          // of full size move to the month before or after.
+          step={
+            year
+              ? (() => {
+                  const index = charts.months.findIndex(
+                    (m) => m.key === selected.key,
+                  );
+                  const before = charts.months[index - 1];
+                  const after = charts.months[index + 1];
+                  return {
+                    prev: before ? () => setTapped(before.key) : undefined,
+                    next: after ? () => setTapped(after.key) : undefined,
+                  };
+                })()
+              : undefined
+          }
           // A month of the year that has not come yet has no page in the ledger.
           onOpen={
             selected.key <= charts.lastMonthKey
@@ -545,12 +563,15 @@ function TappedMonth({
   name,
   upTo,
   spend,
+  step,
   onOpen,
 }: {
   month: ExpenseChartMonth;
   name: string;
   upTo: string | null;
   spend: string;
+  /** A year's view: the month before and after; an end of the year has no arrow to press. */
+  step?: { prev?: () => void; next?: () => void };
   /** "Mở sổ ›"; absent for a month the ledger cannot open. */
   onOpen?: () => void;
 }) {
@@ -568,8 +589,8 @@ function TappedMonth({
         flexWrap: large ? "wrap" : "nowrap",
         alignItems: "center",
         justifyContent: "space-between",
-        columnGap: 10,
-        paddingLeft: 12,
+        columnGap: step ? 2 : 10,
+        paddingLeft: step ? 0 : 12,
         paddingRight: 4,
         borderWidth: 1,
         borderColor: tokens.lineStrong,
@@ -577,6 +598,14 @@ function TappedMonth({
         backgroundColor: tokens.paper2,
       }}
     >
+      {step ? (
+        <StepArrow
+          testID="expense-chart-prev-month"
+          icon="chevron-left"
+          label={t("expenseCharts.prevMonth")}
+          onPress={step.prev}
+        />
+      ) : null}
       <View style={{ flexShrink: 1, minWidth: 0, paddingVertical: 8 }}>
         <Text
           style={{
@@ -607,6 +636,14 @@ function TappedMonth({
           {` · ${spend}`}
         </Text>
       </View>
+      {step ? (
+        <StepArrow
+          testID="expense-chart-next-month"
+          icon="chevron-right"
+          label={t("expenseCharts.nextMonth")}
+          onPress={step.next}
+        />
+      ) : null}
       {onOpen ? (
         <Pressable
           testID="expense-chart-open-ledger"
@@ -638,6 +675,41 @@ function TappedMonth({
         </Pressable>
       ) : null}
     </View>
+  );
+}
+
+/** One arrow of the tapped box: a full-size target; greyed and silent at an end of the year. */
+function StepArrow({
+  testID,
+  icon,
+  label,
+  onPress,
+}: {
+  testID: string;
+  icon: "chevron-left" | "chevron-right";
+  label: string;
+  onPress?: () => void;
+}) {
+  const tokens = useTokens();
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: !onPress }}
+      disabled={!onPress}
+      onPress={onPress}
+      className="active:opacity-60"
+      style={{
+        minHeight: BUTTON_MIN_HEIGHT.sm,
+        minWidth: BUTTON_MIN_HEIGHT.sm,
+        alignItems: "center",
+        justifyContent: "center",
+        opacity: onPress ? 1 : 0.35,
+      }}
+    >
+      <Icon name={icon} size={20} color={tokens.ink} />
+    </Pressable>
   );
 }
 

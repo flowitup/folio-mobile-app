@@ -2434,6 +2434,8 @@
     "column": "{{month}}: {{amount}}, {{spend}}",
     "columnHint": "Tap to see the amount to the cent",
     "tappedLead": "Tapped column:",
+    "prevMonth": "Previous month",
+    "nextMonth": "Next month",
     "upTo": "up to {{date}}",
     "openLedger": "Open ledger",
     "openLedgerA11y": "Open the ledger for {{month}}",

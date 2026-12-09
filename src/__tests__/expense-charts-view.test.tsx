@@ -549,6 +549,42 @@ describe("Chi phí › Biểu đồ · the period of Chi theo tháng (owner, 09/
     expect(handlers.onOpenMonth).toHaveBeenCalledWith("2026-11");
   });
 
+  it("after a tap, two full-size arrows step to the month before and after", async () => {
+    await renderWith({ charts: VITRY_2026 });
+    expect(screen.queryByTestId("expense-chart-prev-month")).toBeNull();
+    await fireEvent.press(screen.getByTestId("expense-chart-col-2026-11"));
+    const prev = screen.getByTestId("expense-chart-prev-month");
+    expect(
+      StyleSheet.flatten(prev.props.style).minHeight,
+    ).toBeGreaterThanOrEqual(44);
+    expect(
+      StyleSheet.flatten(prev.props.style).minWidth,
+    ).toBeGreaterThanOrEqual(44);
+    expect(prev.props.accessibilityLabel).toBe("Tháng trước");
+    await fireEvent.press(prev);
+    expect(screen.getByTestId("expense-chart-tapped")).toHaveTextContent(
+      containing("Tháng 10"),
+    );
+    expect(
+      screen.getByTestId("expense-chart-col-2026-10").props.accessibilityState,
+    ).toEqual({ selected: true });
+    await fireEvent.press(screen.getByTestId("expense-chart-col-2026-12"));
+    expect(
+      screen.getByTestId("expense-chart-next-month").props.accessibilityState,
+    ).toEqual({ disabled: true });
+    await fireEvent.press(screen.getByTestId("expense-chart-col-2026-01"));
+    expect(
+      screen.getByTestId("expense-chart-prev-month").props.accessibilityState,
+    ).toEqual({ disabled: true });
+  });
+
+  it("the period since the first entry keeps the box without arrows", async () => {
+    await renderView();
+    await fireEvent.press(screen.getByTestId("expense-chart-col-2026-11"));
+    expect(screen.getByTestId("expense-chart-tapped")).toBeTruthy();
+    expect(screen.queryByTestId("expense-chart-prev-month")).toBeNull();
+  });
+
   it("a month of the year that has not come has no page to open in the ledger", async () => {
     await renderWith({
       charts: { ...VITRY_2026, lastMonthKey: "2026-11" },
