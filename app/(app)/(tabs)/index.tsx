@@ -230,6 +230,14 @@ function OverviewTabContent() {
         canManageInvoices={canManageInvoices}
         canPayLabor={canPayLabor}
         showMoney={canSeeSpend}
+        // S3-MOB-13: the (i) beside the hero's label reads the same list answer as the hero.
+        spendExplainer={{
+          answer: invoices.data,
+          siteName: project.name,
+          laborUnpaid: project.labor_unpaid,
+          onRetry: () => void invoices.refetch(),
+          onOpenExpenses: () => openExpenses(),
+        }}
       />
     ) : null;
   // On ink above the sheet when the money card comes first (the order shipped).

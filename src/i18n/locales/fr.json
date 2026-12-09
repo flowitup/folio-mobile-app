@@ -2331,6 +2331,7 @@
     "errorBody": "Il manque des chiffres pour afficher ce calcul.",
     "triggerName": "Comment ce chiffre est calculé : {{name}}",
     "notInSum": "Pas dans l’addition :",
+    "notDeducted": "Non déduit :",
     "wages": {
       "figure": "Salaires impayés",
       "monthOwed": "{{month}} · reste dû",

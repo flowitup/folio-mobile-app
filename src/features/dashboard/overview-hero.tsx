@@ -3,6 +3,8 @@ import { Pressable, Text, View, useWindowDimensions } from "react-native";
 
 import { Icon } from "@/components/ui/icon";
 import { InkFigure } from "@/components/ui/ink-sheet-screen";
+import { HeroSpentExplainer } from "@/features/explainer/hero-spent-explainer";
+import type { HeroSpentExplainerData } from "@/features/explainer/hero-spent-explainer";
 import { RingGauge } from "@/components/ui/ring-gauge";
 import type { BudgetMetrics } from "@/lib/dashboard/overview-metrics";
 import { BUTTON_MIN_HEIGHT } from "@/components/ui/button";
@@ -52,6 +54,11 @@ type Props = {
   canPayLabor?: boolean;
   /** False for a member who may see neither the ledger nor the budget: figures are omitted. */
   showMoney?: boolean;
+  /**
+   * S3-MOB-13: what the (i) beside the label needs (the home's list answer, the site's name,
+   * "Lương chưa trả", retry and "Xem các khoản chi"). Absent: no (i).
+   */
+  spendExplainer?: HeroSpentExplainerData;
   onAddInvoice: () => void;
   onAddRelease: () => void;
   onPayLabor: () => void;
@@ -95,6 +102,7 @@ export function OverviewHero({
   canManageInvoices = true,
   canPayLabor = true,
   showMoney = true,
+  spendExplainer,
 }: Props) {
   const { t } = useTranslation();
   // No budget and nothing released: a "remaining" figure would only be minus the spending,
@@ -113,6 +121,16 @@ export function OverviewHero({
   const ringSize = stacked
     ? Math.min(Math.round(RING_SIZE * fontScale), RING_SIZE_LARGE_TEXT_MAX)
     : RING_SIZE;
+  // S3-MOB-13 (sprint-3 po.md §17.2 rules 7 and 8): the (i) beside the label. Owner and admin
+  // beside "Còn lại để chi" when it is measured against the budget; a site manager (no budget
+  // right) beside "Đã chi", purses only; no (i) without a budget, nor without the home's data.
+  const explainerMode = !spendExplainer
+    ? null
+    : measured && budget.usesBudget
+      ? "remaining"
+      : canViewBudget
+        ? null
+        : "spent";
   const actionWidth = stacked ? "" : "flex-1 ";
   const actionLabel = stacked ? " shrink text-center" : "";
   return (
@@ -123,11 +141,23 @@ export function OverviewHero({
           className={`${stacked ? "items-start" : "flex-row items-center"} gap-[18px] px-5 pb-[30px] pt-[26px]`}
         >
           <View className={stacked ? "self-stretch" : "min-w-0 flex-1"}>
-            <Text className="font-sans text-[11px] uppercase tracking-[1.1px] text-ink-block-muted">
-              {measured
-                ? t("dashboard.remainingToSpend")
-                : t("invoices.summary.spent")}
-            </Text>
+            <View className="flex-row items-center">
+              <Text className="shrink font-sans text-[11px] uppercase tracking-[1.1px] text-ink-block-muted">
+                {measured
+                  ? t("dashboard.remainingToSpend")
+                  : t("invoices.summary.spent")}
+              </Text>
+              {explainerMode && spendExplainer ? (
+                <HeroSpentExplainer
+                  {...spendExplainer}
+                  mode={explainerMode}
+                  budget={budget.usesBudget ? budget.denominator : null}
+                  spent={spentTotal}
+                  left={budget.left}
+                  color={INK_BLOCK.muted}
+                />
+              ) : null}
+            </View>
             <View className="mt-1.5">
               <InkFigure
                 amount={measured ? budget.left : spentTotal}

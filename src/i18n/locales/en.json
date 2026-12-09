@@ -2331,6 +2331,7 @@
     "errorBody": "Some figures are missing, so the calculation cannot be shown.",
     "triggerName": "How this figure is worked out: {{name}}",
     "notInSum": "Not in the sum:",
+    "notDeducted": "Not deducted:",
     "wages": {
       "figure": "Unpaid wages",
       "monthOwed": "{{month}} · still owed",

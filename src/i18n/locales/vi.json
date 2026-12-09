@@ -2331,6 +2331,7 @@
     "errorBody": "Chưa đủ số để hiện phép tính này.",
     "triggerName": "Số này tính thế nào: {{name}}",
     "notInSum": "Không có trong phép cộng:",
+    "notDeducted": "Không trừ:",
     "wages": {
       "figure": "Lương chưa trả",
       "monthOwed": "Tháng {{month}} · còn nợ",

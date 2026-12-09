@@ -25,6 +25,7 @@ import {
   PurseCard,
   PurseCardRow,
 } from "@/features/invoices/expense-cards";
+import { companyPurseCardSpent } from "@/features/explainer/site-spent-explainer";
 import { InvoiceExportSheet } from "@/features/invoices/invoice-export-sheet";
 import type { InvoiceType } from "@/features/invoices/invoice-types";
 import { useInvoices } from "@/features/invoices/invoices-api";
@@ -209,7 +210,8 @@ function ExpensesTabContent() {
     (meta?.funds_released_total ?? 0) - releasedPersonal;
   // Company purse spend = company-paid expenses + cash handed out to people (as on
   // the web): the handover left the company's hands, even though what it pays for
-  // is booked elsewhere. The month headline and total expenses leave it out.
+  // is booked elsewhere. The month headline and total expenses leave it out. The sum is
+  // `companyPurseCardSpent`, the one the home hero's (i) sheet quotes (S3-MOB-13).
   const cashAdvanced = meta?.company_cash_advanced_total ?? 0;
 
   return (
@@ -349,10 +351,7 @@ function ExpensesTabContent() {
                         meta.company_name ?? t("invoices.summary.companyPurse")
                       }
                       released={releasedCompany}
-                      spent={
-                        (meta.company_spent_total ?? summary.company.spent) +
-                        cashAdvanced
-                      }
+                      spent={companyPurseCardSpent(meta, summary.company.spent)}
                       cashAdvanced={cashAdvanced}
                       tone="company"
                     />

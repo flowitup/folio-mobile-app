@@ -67,6 +67,35 @@ export function pursesFromAnswer(field: unknown): SitePurses | null {
     : null;
 }
 
+/** The two fields of the list answer that make the "Quỹ công ty" purse card's "Đã chi". */
+export type CompanyPurseCardMeta = {
+  company_spent_total?: number;
+  company_cash_advanced_total?: number;
+};
+
+/**
+ * The "Quỹ công ty" purse card's own "Đã chi" (Chi phí tab): company-paid expenses plus the cash
+ * handed out, two fields of the same list answer. One sum in one place: the card prints it and the
+ * hero sheet's cash sentence quotes it (TL 00:16Z, PO W4-12: the same figure to the cent). Without
+ * `company_spent_total` (an older server) the card passes its own rows' company sum; the sheet
+ * passes nothing and gets null, so it prints no cash sentence rather than a second figure.
+ */
+export function companyPurseCardSpent(
+  meta: CompanyPurseCardMeta,
+  rowsCompanySpent: number,
+): number;
+export function companyPurseCardSpent(
+  meta: CompanyPurseCardMeta,
+): number | null;
+export function companyPurseCardSpent(
+  meta: CompanyPurseCardMeta,
+  rowsCompanySpent?: number,
+): number | null {
+  const spent = meta.company_spent_total ?? rowsCompanySpent;
+  if (typeof spent !== "number") return null;
+  return spent + (meta.company_cash_advanced_total ?? 0);
+}
+
 export type SiteSpentInput = {
   /** The project's budget; null without one (no "Còn lại để chi", so no owner sheet). */
   budget: number | null;
