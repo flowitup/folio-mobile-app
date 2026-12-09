@@ -240,7 +240,11 @@ export function siteSpentExplainer(
   input: SiteSpentInput,
   t: TFunction,
 ): SiteSpentExplainer {
-  const { cashLine, wagesLine } = sideLines(input, t);
+  // PO W5-6 (b): no cash sentence here. It squares the sheet with the "Quỹ công ty" card, which
+  // a caller without `project:view_budget` does not have (Chi phí draws the purse cards only
+  // with that right), so it would name a box he cannot open (sprint-3 po.md §17.2 rule 7).
+  const { wagesLine } = sideLines(input, t);
+  const cashLine = null;
   const { purses } = input;
   if (!purses)
     return {

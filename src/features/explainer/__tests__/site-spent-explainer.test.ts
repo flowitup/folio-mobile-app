@@ -200,7 +200,8 @@ describe("(i) Đã chi, site manager (S3-MOB-13, gate 7c)", () => {
     // No budget, no "Còn lại để chi", no purse legend repeating the boxes (gate 7c).
     expect(sheet.madeOf).toBeNull();
     expect(JSON.stringify(sheet)).not.toMatch(/Ngân sách|Còn lại để chi/);
-    expect(sheet.cashLine).toMatch(/^Ô “Quỹ công ty” ghi Đã chi/);
+    // PO W5-6 (b): he has no "Quỹ công ty" card, so no sentence about it.
+    expect(sheet.cashLine).toBeNull();
   });
 
   it("draws a purse of 0,00 € as a part, never drops it", () => {

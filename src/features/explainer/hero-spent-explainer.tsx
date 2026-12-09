@@ -65,13 +65,13 @@ const NOT_READY: SiteSpentExplainer = {
 };
 
 /**
- * The 44 pt / 48 dp target sits on a label line about 16 high: its extra height is taken back
- * with negative margins, so the label and the figure stay where they were. The target keeps its
- * full size (no hit slop) and nothing tappable is under it.
+ * The 44 pt / 48 dp target sits on the label's line: its whole height is taken back with
+ * negative margins (its box counts 0 high in the row), so the row keeps the label's own line
+ * height on every platform and the figure does not move (MB's pre-read, 01:04Z). The row centres
+ * the target on the label; it keeps its full size (no hit slop) and nothing tappable is under it.
  */
-const LABEL_LINE = 16;
 const TRIGGER_ON_LABEL = {
-  marginVertical: (LABEL_LINE - BUTTON_MIN_HEIGHT.sm) / 2,
+  marginVertical: -BUTTON_MIN_HEIGHT.sm / 2,
 } as const;
 
 /**

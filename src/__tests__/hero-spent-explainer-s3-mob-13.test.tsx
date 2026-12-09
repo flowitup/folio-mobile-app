@@ -145,6 +145,10 @@ describe("(i) of the home hero's spend figure (S3-MOB-13)", () => {
     ).toHaveTextContent(formatMoney(SPENT));
     expect(within(sheet).queryByTestId("explainer-site-purses")).toBeNull();
     expect(within(sheet).queryByText(/Ngân sách/)).toBeNull();
+    // PO W5-6 (b): no cash sentence for a caller without the "Quỹ công ty" card; the owner's
+    // sheet above keeps it word for word.
+    expect(within(sheet).queryByTestId("explainer-site-cash")).toBeNull();
+    expect(within(sheet).queryByText(/Quỹ công ty”/)).toBeNull();
     // He sees "Lương chưa trả" on his home today: the sentence carries its amount (gate 7c),
     // after "Không có trong phép cộng:" since his figure is a sum.
     expect(within(sheet).getByTestId("explainer-site-wages")).toHaveTextContent(
