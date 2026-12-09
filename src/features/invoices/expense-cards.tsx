@@ -41,6 +41,36 @@ export function PurseCardRow({ children }: { children: ReactNode }) {
 }
 
 /**
+ * What a purse card says about a purse: share spent, what is left, and the figure it prints.
+ * One rule for the card on "Sổ chi" and the purse block on "Biểu đồ", so both show one amount.
+ */
+export function purseCardState(
+  released: number,
+  spent: number,
+): {
+  pct: number;
+  left: number;
+  unfunded: boolean;
+  over: boolean;
+  figure: string;
+} {
+  // The label keeps the real share (a purse can be spent 5× over); only the bar is clamped.
+  const pct = released > 0 ? Math.round((spent / released) * 100) : 0;
+  const left = Math.round((released - spent) * 100) / 100;
+  // Spent with nothing released: say what was spent, not "−X left".
+  const unfunded = released <= 0 && spent > 0;
+  const over = !unfunded && left < 0;
+  // An overspent purse carries a real minus sign (U+2212): the status word was the only
+  // negative cue, and it was the part a narrow card cut off.
+  const figure = unfunded
+    ? formatMoney(spent)
+    : over
+      ? `−${formatMoney(-left)}`
+      : formatMoney(left);
+  return { pct, left, unfunded, over, figure };
+}
+
+/**
  * 1b purse card on the ink hero: outlined r14, muted label + "71 %", 16px mono remaining
  * with its status word on the line below, 5px bar (company on-ink, personal accent).
  */
@@ -61,20 +91,8 @@ export function PurseCard({
   cashAdvanced?: number;
 }) {
   const { t } = useTranslation();
-  // The label keeps the real share (a purse can be spent 5× over); only the bar is clamped.
-  const pct = released > 0 ? Math.round((spent / released) * 100) : 0;
+  const { pct, unfunded, over, figure } = purseCardState(released, spent);
   const barPct = Math.min(100, Math.max(0, pct));
-  const left = Math.round((released - spent) * 100) / 100;
-  // Spent with nothing released: say what was spent, not "−X left".
-  const unfunded = released <= 0 && spent > 0;
-  const over = !unfunded && left < 0;
-  // An overspent purse carries a real minus sign (U+2212): the status word was the only
-  // negative cue, and it was the part a narrow card cut off.
-  const figure = unfunded
-    ? formatMoney(spent)
-    : over
-      ? `−${formatMoney(-left)}`
-      : formatMoney(left);
   const stacked = usePurseCardsStacked();
   return (
     <View

@@ -122,6 +122,8 @@ describe("“Quỹ công ty”: the card and the hero sheet print one “Đã ch
 
   it("the Chi phí card's line and the sheet's cash sentence quote the same string", async () => {
     await renderWithProviders(<ExpensesTab />);
+    // The page opens on "Biểu đồ" (owner, 09/12/2026); the card is on "Sổ chi".
+    await fireEvent.press(await screen.findByTestId("expenses-view-ledger"));
     const cardLine = await screen.findByTestId("expenses-purse-company-line");
     const fromCard = amountAfterSpent(String(cardLine.props.children));
     expect(fromCard).toBe(formatMoney(88578.5));

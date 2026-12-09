@@ -2446,6 +2446,8 @@
     "othersNote": "« Autres » dans le journal compte {{rows}} lignes : {{spend}} + {{advances}}.",
     "cashAdvances_one": "{{count}} avance en espèces",
     "cashAdvances_other": "{{count}} avances en espèces",
+    "purseTitle": "Argent restant dans les caisses",
+    "purseCashAdvance": "dont espèces avancées",
     "byPurse": "Quelle caisse a payé quoi",
     "bySupplier": "À qui va le plus d'argent",
     "supplierCaption_one": "Matériaux et services, le premier fournisseur.",

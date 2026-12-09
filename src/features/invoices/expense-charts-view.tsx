@@ -9,6 +9,7 @@ import { MonoMoney } from "@/components/ui/mono-money";
 import { Card, EmptyState, ErrorState } from "@/components/ui/primitives";
 import { Skeleton } from "@/components/ui/skeleton";
 import { monthTick } from "@/features/dashboard/overview-cards";
+import { purseCardState } from "@/features/invoices/expense-cards";
 import type { ExpenseType } from "@/lib/dashboard/overview-metrics";
 import {
   capitalizeFirst,
@@ -121,8 +122,30 @@ function Track({ share, color }: { share: number; color: string }) {
   );
 }
 
+/**
+ * The purses as "Sổ chi" already shows them in its two cards: the screen hands over the very
+ * numbers it gives those cards, and this view only prints them (`purseCardState` for what is
+ * left, as the card does).
+ */
+export type ExpensePurseFigures = {
+  company: {
+    /** The company's name, when the answer carries it. */
+    name?: string | null;
+    released: number;
+    /** Company-paid spend plus the cash handed to people, as on the purse card. */
+    spent: number;
+    /** Part of `spent` that is cash handed to people. */
+    cashAdvanced: number;
+  };
+  personal: { released: number; spent: number };
+  /** Spend that sits in neither purse; null when there is none. */
+  unassigned: { count: number; spent: number } | null;
+};
+
 type Props = {
   charts: ExpenseCharts | null;
+  /** The purse block on top; null or absent: no block (nothing new for a role without it). */
+  purses?: ExpensePurseFigures | null;
   /** "loading" while no answer is in; "error" when the list could not be read. */
   state: "ready" | "loading" | "error";
   /** The tab's own business day (`YYYY-MM-DD`): its month is "up to today". */
@@ -144,6 +167,7 @@ type Props = {
  */
 export function ExpenseChartsView({
   charts,
+  purses,
   state,
   today,
   onRetry,
@@ -165,12 +189,15 @@ export function ExpenseChartsView({
   if (state === "loading" || !charts) return <ChartsSkeleton />;
   if (charts.empty)
     return (
-      <View testID="expense-charts-empty">
+      <View testID="expense-charts-empty" style={{ gap: 14 }}>
+        {/* Money can be in a purse before the first expense is written. */}
+        {purses ? <PurseBalanceCard purses={purses} /> : null}
         <EmptyState message={t("expenseCharts.empty")} />
       </View>
     );
   return (
     <View testID="expense-charts" style={{ gap: 14 }}>
+      {purses ? <PurseBalanceCard purses={purses} /> : null}
       <MonthsCard charts={charts} today={today} onOpenMonth={onOpenMonth} />
       <RefundsCard charts={charts} onOpenRefunds={onOpenRefunds} />
       <TypesCard charts={charts} onOpenType={onOpenType} />
@@ -511,6 +538,138 @@ function TappedMonth({
   );
 }
 
+/**
+ * "Tiền còn lại trong quỹ": per purse, what is left (the purse card's own figure), the money
+ * that came in, what was spent and, for the company, the cash advanced inside that spend.
+ */
+function PurseBalanceCard({ purses }: { purses: ExpensePurseFigures }) {
+  const { t } = useTranslation();
+  const tokens = useTokens();
+  const rows = [
+    {
+      key: "company",
+      name: t(PURSE_NAME.company),
+      detail: purses.company.name ?? null,
+      released: purses.company.released,
+      spent: purses.company.spent,
+      cashAdvanced: purses.company.cashAdvanced,
+    },
+    {
+      key: "personal",
+      name: t(PURSE_NAME.personal),
+      detail: null,
+      released: purses.personal.released,
+      spent: purses.personal.spent,
+      cashAdvanced: 0,
+    },
+  ];
+  return (
+    <Card radius={20} elevated testID="expense-chart-balance">
+      <CardTitle>{t("expenseCharts.purseTitle")}</CardTitle>
+      <View style={{ marginTop: 4 }}>
+        {rows.map((row, index) => {
+          const purse = purseCardState(row.released, row.spent);
+          const status = purse.unfunded
+            ? `${t("invoices.summary.spentLower")} · ${t("invoices.summary.unfunded")}`
+            : purse.over
+              ? t("invoices.summary.overLower")
+              : t("invoices.summary.left");
+          const negative = purse.unfunded || purse.over;
+          return (
+            <View
+              key={row.key}
+              testID={`expense-chart-balance-${row.key}`}
+              style={{
+                paddingVertical: 8,
+                gap: 4,
+                borderTopWidth: index === 0 ? 0 : 1,
+                borderTopColor: tokens.line,
+              }}
+            >
+              <Text
+                style={{
+                  fontFamily: "Inter_600SemiBold",
+                  fontSize: 14,
+                  lineHeight: 20,
+                  color: tokens.ink,
+                }}
+              >
+                {row.name}
+                {row.detail ? (
+                  <Text
+                    style={{
+                      fontFamily: "Inter_400Regular",
+                      fontSize: 13,
+                      color: tokens.muted,
+                    }}
+                  >
+                    {` · ${row.detail}`}
+                  </Text>
+                ) : null}
+              </Text>
+              <View
+                accessible
+                accessibilityLabel={`${purse.figure} ${status}`}
+                style={{
+                  flexDirection: "row",
+                  flexWrap: "wrap",
+                  alignItems: "baseline",
+                  columnGap: 8,
+                }}
+              >
+                <MonoMoney
+                  testID={`expense-chart-balance-${row.key}-left`}
+                  text={purse.figure}
+                  size={22}
+                  className="font-mono-semibold leading-[30px]"
+                  style={{ color: negative ? tokens.negativeInk : tokens.ink }}
+                />
+                <Text
+                  testID={`expense-chart-balance-${row.key}-status`}
+                  style={{
+                    ...BODY,
+                    color: negative ? tokens.negativeInk : tokens.muted,
+                  }}
+                >
+                  {status}
+                </Text>
+              </View>
+              <MoneyRow
+                testID={`expense-chart-balance-${row.key}-released`}
+                label={t("invoices.summary.released")}
+                amount={formatMoney(row.released)}
+              />
+              <MoneyRow
+                testID={`expense-chart-balance-${row.key}-spent`}
+                label={t("invoices.summary.spent")}
+                amount={formatMoney(row.spent)}
+              />
+              {row.cashAdvanced > 0 ? (
+                <MoneyRow
+                  testID={`expense-chart-balance-${row.key}-cash`}
+                  indent
+                  label={t("expenseCharts.purseCashAdvance")}
+                  amount={formatMoney(row.cashAdvanced)}
+                />
+              ) : null}
+            </View>
+          );
+        })}
+      </View>
+      {purses.unassigned ? (
+        <View style={{ marginTop: 4 }}>
+          <Note testID="expense-chart-balance-no-purse">
+            {t("invoices.summary.noPurseSpend", {
+              count: purses.unassigned.count,
+              amount: formatMoney(purses.unassigned.spent),
+            })}
+          </Note>
+        </View>
+      ) : null}
+    </Card>
+  );
+}
+
 function RefundsCard({
   charts,
   onOpenRefunds,
@@ -785,12 +944,15 @@ function MoneyRow({
   amount,
   swatch,
   strong = false,
+  indent = false,
   testID,
 }: {
   label: ReactNode;
   amount: string;
   swatch?: string;
   strong?: boolean;
+  /** A part of the line above ("gồm …"): set in, in the muted colour. */
+  indent?: boolean;
   testID?: string;
 }) {
   const tokens = useTokens();
@@ -802,7 +964,7 @@ function MoneyRow({
         flexWrap: "wrap",
         alignItems: "center",
         columnGap: 10,
-        paddingLeft: swatch ? 12 : 0,
+        paddingLeft: swatch || indent ? 12 : 0,
       }}
     >
       <View
@@ -819,7 +981,7 @@ function MoneyRow({
             fontFamily: "Inter_400Regular",
             fontSize: 14,
             lineHeight: 20,
-            color: tokens.ink,
+            color: indent ? tokens.muted : tokens.ink,
             flexShrink: 1,
           }}
         >
@@ -829,8 +991,11 @@ function MoneyRow({
       <MonoMoney
         text={amount}
         size={14}
-        className={`${strong ? "font-mono-semibold" : "font-mono"} leading-[20px] text-ink`}
-        style={{ marginLeft: "auto" }}
+        className={`${strong ? "font-mono-semibold" : "font-mono"} leading-[20px]`}
+        style={{
+          marginLeft: "auto",
+          color: indent ? tokens.muted : tokens.ink,
+        }}
       />
     </View>
   );

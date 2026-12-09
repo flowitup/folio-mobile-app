@@ -58,9 +58,12 @@ import { useInkStatusBar } from "@/theme/use-ink-status-bar";
 import { refreshKeys, usePullToRefresh } from "@/lib/query/use-pull-to-refresh";
 
 type Filter = "all" | Exclude<InvoiceType, "return">;
-/** Sprint 5 (owner's choice B): the ledger, as before and first, or the charts of the site. */
+/**
+ * Sprint 5 (owner's choice B, then 09/12/2026 23:50): the charts of the site, shown first, or
+ * the ledger as before. The switch lists them in that order: "Biểu đồ | Sổ chi".
+ */
 type ExpensesView = "ledger" | "charts";
-const EXPENSES_VIEWS: ExpensesView[] = ["ledger", "charts"];
+const EXPENSES_VIEWS: ExpensesView[] = ["charts", "ledger"];
 
 /**
  * Wave 9 (Android round 4, uiautomator bounds): the ink header's "+ Chi phí" pill was 38 dp
@@ -97,10 +100,6 @@ function ExpensesTabContent() {
   useInkStatusBar(true);
   const { projectId, project } = useSelectedProject();
   const [filter, setFilter] = useState<Filter>("all");
-  // Always opens on "Sổ chi"; the choice is not remembered from one visit to the next.
-  const [view, setView] = useState<ExpensesView>("ledger");
-  // Opens on the business's (Paris) month, the one the overview calls "this month".
-  const [month, setMonth] = useState(() => businessToday().slice(0, 7));
   // A bar or a type tapped on the overview opens this tab on its month and type. The link
   // carries a changing `focus` nonce so the same bar tapped again re-applies them.
   const params = useLocalSearchParams<{
@@ -108,6 +107,14 @@ function ExpensesTabContent() {
     type?: string;
     focus?: string;
   }>();
+  // Opens on "Biểu đồ" (owner, 09/12/2026), for a caller who has the switch; a link to rows of
+  // the ledger (`focus`) opens "Sổ chi" from the first frame. The choice is not remembered
+  // from one visit to the next. Without the switch this state is not read: `chartsOn` is false.
+  const [view, setView] = useState<ExpensesView>(() =>
+    params.focus ? "ledger" : "charts",
+  );
+  // Opens on the business's (Paris) month, the one the overview calls "this month".
+  const [month, setMonth] = useState(() => businessToday().slice(0, 7));
   useEffect(() => {
     if (!params.focus) return;
     // The link is to rows of the ledger: it shows them, whatever view was left open.
@@ -237,6 +244,45 @@ function ExpensesTabContent() {
   // is booked elsewhere. The month headline and total expenses leave it out. The sum is
   // `companyPurseCardSpent`, the one the home hero's (i) sheet quotes (S3-MOB-13).
   const cashAdvanced = meta?.company_cash_advanced_total ?? 0;
+  // The two purse cards' own numbers, named once: "Sổ chi" draws them in its cards and
+  // "Biểu đồ" prints them in its first block, so both views show the same amounts.
+  const companyPurseSpent = meta
+    ? companyPurseCardSpent(meta, summary.company.spent)
+    : 0;
+  const personalPurseSpent =
+    meta?.personal_spent_total ?? summary.personal.spent;
+  const purses = useMemo(
+    () =>
+      meta && canViewBudget
+        ? {
+            company: {
+              name: meta.company_name ?? null,
+              released: releasedCompany,
+              spent: companyPurseSpent,
+              cashAdvanced,
+            },
+            personal: { released: releasedPersonal, spent: personalPurseSpent },
+            unassigned:
+              summary.unassigned.count > 0
+                ? {
+                    count: summary.unassigned.count,
+                    spent: summary.unassigned.spent,
+                  }
+                : null,
+          }
+        : null,
+    [
+      meta,
+      canViewBudget,
+      releasedCompany,
+      companyPurseSpent,
+      cashAdvanced,
+      releasedPersonal,
+      personalPurseSpent,
+      summary.unassigned.count,
+      summary.unassigned.spent,
+    ],
+  );
   // One button, one place at a time: beside the month total on "Sổ chi" (as before), beside the
   // title on "Biểu đồ", which has no month total.
   const addExpense =
@@ -405,10 +451,7 @@ function ExpensesTabContent() {
                           t("invoices.summary.companyPurse")
                         }
                         released={releasedCompany}
-                        spent={companyPurseCardSpent(
-                          meta,
-                          summary.company.spent,
-                        )}
+                        spent={companyPurseSpent}
                         cashAdvanced={cashAdvanced}
                         tone="company"
                       />
@@ -416,9 +459,7 @@ function ExpensesTabContent() {
                         testID="expenses-purse-personal"
                         label={t("invoices.summary.personalPurse")}
                         released={releasedPersonal}
-                        spent={
-                          meta.personal_spent_total ?? summary.personal.spent
-                        }
+                        spent={personalPurseSpent}
                         tone="personal"
                       />
                     </PurseCardRow>
@@ -447,6 +488,7 @@ function ExpensesTabContent() {
         {chartsOn ? (
           <ExpenseChartsView
             charts={charts}
+            purses={purses}
             state={
               invoices.data ? "ready" : invoices.isError ? "error" : "loading"
             }

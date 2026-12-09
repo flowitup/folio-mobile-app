@@ -177,8 +177,14 @@ describe("expenses tab · admin", () => {
     mockPersona = persona("admin");
   });
 
-  it("keeps the purses a manager does not get", async () => {
+  // An admin's page opens on "Biểu đồ" (owner, 09/12/2026); these cases read "Sổ chi".
+  async function renderLedger() {
     await renderWithProviders(<ExpensesTab />);
+    await fireEvent.press(await screen.findByTestId("expenses-view-ledger"));
+  }
+
+  it("keeps the purses a manager does not get", async () => {
+    await renderLedger();
 
     // Await the ledger before reading it — the rows arrive with the query.
     expect(
@@ -195,7 +201,7 @@ describe("expenses tab · admin", () => {
   });
 
   it("says what its counts cover and what sits in no purse", async () => {
-    await renderWithProviders(<ExpensesTab />);
+    await renderLedger();
     await screen.findByTestId(`invoice-row-${INVOICE_MATERIALS.id}`);
 
     // Materials 540 (personal) + two labor rows 100 and 80; the release is not an expense.
@@ -212,7 +218,7 @@ describe("expenses tab · admin", () => {
   });
 
   it("sums the releases under the 'released funds' chip instead of 0,00 €", async () => {
-    await renderWithProviders(<ExpensesTab />);
+    await renderLedger();
     await screen.findByTestId(`invoice-row-${INVOICE_MATERIALS.id}`);
 
     await fireEvent.press(screen.getByTestId("expenses-filter-released_funds"));
@@ -247,7 +253,7 @@ describe("expenses tab · admin", () => {
   });
 
   it("words the dash of a month with nothing to compare with (L0-18)", async () => {
-    await renderWithProviders(<ExpensesTab />);
+    await renderLedger();
     await screen.findByTestId(`invoice-row-${INVOICE_MATERIALS.id}`);
 
     // Nothing was spent the month before: "—" stays on screen, a screen reader gets words.

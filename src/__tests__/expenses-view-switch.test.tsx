@@ -8,18 +8,25 @@ import {
   PROJECT_ID,
   answerGet,
   containing,
+  ok,
   persona,
   renderWithProviders,
 } from "./helpers/release-qa-fixtures";
 import type { Persona } from "./helpers/release-qa-fixtures";
 
 /**
- * Chi phí · the "Sổ chi | Biểu đồ" switch. The ledger stays the default and is untouched; the
- * charts are for the roles that already see the site's totals (`project:view_budget`), so a
- * manager and a worker keep the page they have today, without the switch.
+ * Chi phí · the "Biểu đồ | Sổ chi" switch. For the roles that already see the site's totals
+ * (`project:view_budget`) the page opens on the charts, with the purse figures on top (owner,
+ * 09/12/2026); the ledger is untouched and every link to its rows still lands on it. A manager
+ * and a worker keep the page they have today, without the switch.
  */
 let mockPersona: Persona = persona("admin");
-let mockParams: { id?: string; type?: string; focus?: string } = {};
+let mockParams: {
+  id?: string;
+  month?: string;
+  type?: string;
+  focus?: string;
+} = {};
 const mockRouter = {
   push: jest.fn(),
   navigate: jest.fn(),
@@ -71,27 +78,57 @@ beforeEach(() => {
   mockGet.mockImplementation(answerGet(() => mockPersona));
 });
 
-describe("Chi phí · Sổ chi | Biểu đồ · owner", () => {
+/** Vitry's purses (as `company-purse-card-spent-s3-mob-13`), with a 3 000 € cash advance. */
+const VITRY_ANSWER = {
+  funds_released_total: 106100,
+  funds_released_company_total: 100000,
+  funds_released_personal_total: 6100,
+  company_spent_total: 87678.5,
+  company_cash_advanced_total: 3000,
+  personal_spent_total: 5184.6,
+  company_name: "Công ty Mẫu",
+};
+
+/** The list answer of the fixtures, with other purse totals. */
+function answerWithPurses(purses: Record<string, unknown>) {
+  const fallback = answerGet(() => mockPersona);
+  mockGet.mockImplementation(async (path: string, options?: never) => {
+    const answer = await fallback(path, options);
+    return path === "/api/v1/projects/{project_id}/invoices"
+      ? ok({ ...(answer.data as object), ...purses })
+      : answer;
+  });
+}
+
+describe("Chi phí · Biểu đồ | Sổ chi · owner", () => {
   beforeEach(() => {
     mockPersona = persona("admin");
   });
 
-  it("opens on Sổ chi, the ledger as it was, with the switch above it", async () => {
+  it("opens on Biểu đồ, listed first in the switch; Sổ chi is one tap away, as it was", async () => {
     await renderWithProviders(<ExpensesTab />);
+    expect(await screen.findByTestId("expense-charts")).toBeTruthy();
+
+    expect(screen.getByTestId("expenses-view-charts")).toHaveProp(
+      "accessibilityState",
+      { selected: true },
+    );
+    expect(screen.getByTestId("expenses-view")).toHaveTextContent(
+      "Biểu đồSổ chi",
+    );
     expect(
-      await screen.findByTestId(`invoice-row-${INVOICE_MATERIALS.id}`),
-    ).toBeTruthy();
+      screen.queryByTestId(`invoice-row-${INVOICE_MATERIALS.id}`),
+    ).toBeNull();
+
+    await fireEvent.press(screen.getByTestId("expenses-view-ledger"));
 
     expect(screen.getByTestId("expenses-view-ledger")).toHaveProp(
       "accessibilityState",
       { selected: true },
     );
-    expect(screen.getByTestId("expenses-view-ledger")).toHaveTextContent(
-      "Sổ chi",
-    );
-    expect(screen.getByTestId("expenses-view-charts")).toHaveTextContent(
-      "Biểu đồ",
-    );
+    expect(
+      await screen.findByTestId(`invoice-row-${INVOICE_MATERIALS.id}`),
+    ).toBeTruthy();
     expect(screen.getByTestId("expenses-month")).toBeTruthy();
     expect(screen.getByTestId("expenses-purse-company")).toBeTruthy();
     expect(screen.getByTestId("invoices-create")).toBeTruthy();
@@ -100,9 +137,7 @@ describe("Chi phí · Sổ chi | Biểu đồ · owner", () => {
 
   it("shows the charts instead of the ledger, and keeps + Chi phí", async () => {
     await renderWithProviders(<ExpensesTab />);
-    await screen.findByTestId(`invoice-row-${INVOICE_MATERIALS.id}`);
-
-    await fireEvent.press(screen.getByTestId("expenses-view-charts"));
+    await screen.findByTestId("expense-charts");
 
     expect(screen.getByTestId("expenses-view-charts")).toHaveProp(
       "accessibilityState",
@@ -127,8 +162,7 @@ describe("Chi phí · Sổ chi | Biểu đồ · owner", () => {
 
   it("Mở sổ on a tapped column returns to the ledger on that month, same count", async () => {
     await renderWithProviders(<ExpensesTab />);
-    await screen.findByTestId(`invoice-row-${INVOICE_MATERIALS.id}`);
-    await fireEvent.press(screen.getByTestId("expenses-view-charts"));
+    await screen.findByTestId("expense-charts");
 
     await fireEvent.press(screen.getByTestId(`expense-chart-col-${MONTH}`));
     expect(screen.getByTestId("expense-chart-tapped")).toHaveTextContent(
@@ -152,8 +186,7 @@ describe("Chi phí · Sổ chi | Biểu đồ · owner", () => {
 
   it("a type's line opens the ledger on that chip", async () => {
     await renderWithProviders(<ExpensesTab />);
-    await screen.findByTestId(`invoice-row-${INVOICE_MATERIALS.id}`);
-    await fireEvent.press(screen.getByTestId("expenses-view-charts"));
+    await screen.findByTestId("expense-charts");
 
     await fireEvent.press(screen.getByTestId("expense-chart-type-labor"));
 
@@ -177,10 +210,145 @@ describe("Chi phí · Sổ chi | Biểu đồ · owner", () => {
       "accessibilityState",
       { selected: true },
     );
+    expect(screen.queryByTestId("expense-charts")).toBeNull();
+  });
+
+  it("a link to a month of the ledger lands on Sổ chi on that month", async () => {
+    mockParams = { id: PROJECT_ID, month: MONTH, focus: "2" };
+    await renderWithProviders(<ExpensesTab />);
+    expect(
+      await screen.findByTestId(`invoice-row-${INVOICE_MATERIALS.id}`),
+    ).toBeTruthy();
+    expect(screen.getByTestId("expenses-view-ledger")).toHaveProp(
+      "accessibilityState",
+      { selected: true },
+    );
+    expect(screen.getByTestId("expenses-filter-all")).toHaveProp(
+      "accessibilityState",
+      { selected: true },
+    );
+    expect(screen.queryByTestId("expense-chart-balance")).toBeNull();
   });
 });
 
-describe("Chi phí · Sổ chi | Biểu đồ · other roles", () => {
+describe("Chi phí · Biểu đồ · the purse block on top", () => {
+  beforeEach(() => {
+    mockPersona = persona("admin");
+    answerWithPurses(VITRY_ANSWER);
+  });
+
+  it("prints money in, spent with the cash advanced, and what is left, per purse", async () => {
+    await renderWithProviders(<ExpensesTab />);
+    await screen.findByTestId("expense-chart-balance");
+
+    // Company: 100 000 in; 87 678,50 paid + 3 000 cash handed out = 90 678,50; 9 321,50 left.
+    expect(
+      screen.getByTestId("expense-chart-balance-company"),
+    ).toHaveTextContent(containing("Quỹ công ty · Công ty Mẫu"));
+    expect(
+      screen.getByTestId("expense-chart-balance-company-left"),
+    ).toHaveTextContent(formatMoney(9321.5));
+    expect(
+      screen.getByTestId("expense-chart-balance-company-status"),
+    ).toHaveTextContent("còn lại");
+    expect(
+      screen.getByTestId("expense-chart-balance-company-released"),
+    ).toHaveTextContent(`Tiền đã về quỹ${formatMoney(100000)}`);
+    expect(
+      screen.getByTestId("expense-chart-balance-company-spent"),
+    ).toHaveTextContent(`Đã chi${formatMoney(90678.5)}`);
+    expect(
+      screen.getByTestId("expense-chart-balance-company-cash"),
+    ).toHaveTextContent(`gồm tiền mặt ứng trước${formatMoney(3000)}`);
+    // Personal: 6 100 in, 5 184,60 spent, 915,40 left; no cash line.
+    expect(
+      screen.getByTestId("expense-chart-balance-personal-left"),
+    ).toHaveTextContent(formatMoney(915.4));
+    expect(
+      screen.getByTestId("expense-chart-balance-personal-released"),
+    ).toHaveTextContent(`Tiền đã về quỹ${formatMoney(6100)}`);
+    expect(
+      screen.getByTestId("expense-chart-balance-personal-spent"),
+    ).toHaveTextContent(`Đã chi${formatMoney(5184.6)}`);
+    expect(
+      screen.queryByTestId("expense-chart-balance-personal-cash"),
+    ).toBeNull();
+    // The block is the first card, above "Chi theo tháng".
+    const cards = screen.getByTestId("expense-charts").children;
+    expect((cards[0] as { props: { testID?: string } }).props.testID).toBe(
+      "expense-chart-balance",
+    );
+  });
+
+  it("shows the very figures of the two purse cards of Sổ chi", async () => {
+    await renderWithProviders(<ExpensesTab />);
+    await screen.findByTestId("expense-chart-balance");
+    const textOf = (testID: string) => {
+      const node = screen.getByTestId(testID);
+      const flat = (children: unknown): string =>
+        Array.isArray(children)
+          ? children.map(flat).join("")
+          : typeof children === "string"
+            ? children
+            : children && typeof children === "object" && "props" in children
+              ? flat(
+                  (children as { props: { children?: unknown } }).props
+                    .children,
+                )
+              : "";
+      return flat(node.props.children);
+    };
+    const block = {
+      companyLeft: textOf("expense-chart-balance-company-left"),
+      personalLeft: textOf("expense-chart-balance-personal-left"),
+    };
+
+    await fireEvent.press(screen.getByTestId("expenses-view-ledger"));
+
+    expect(textOf("expenses-purse-company-figure")).toBe(block.companyLeft);
+    expect(textOf("expenses-purse-personal-figure")).toBe(block.personalLeft);
+    expect(screen.getByTestId("expenses-purse-company-line")).toHaveTextContent(
+      `Tiền đã về quỹ ${formatMoney(100000)} · Đã chi ${formatMoney(90678.5)}`,
+    );
+    expect(
+      screen.getByTestId("expenses-purse-company-cash-advance"),
+    ).toHaveTextContent(containing(formatMoney(3000)));
+    expect(
+      screen.getByTestId("expenses-purse-personal-line"),
+    ).toHaveTextContent(
+      `Tiền đã về quỹ ${formatMoney(6100)} · Đã chi ${formatMoney(5184.6)}`,
+    );
+  });
+
+  it("keeps the two refund figures apart: the block adds no refund sum", async () => {
+    await renderWithProviders(<ExpensesTab />);
+    await screen.findByTestId("expense-chart-balance");
+    expect(screen.getByTestId("expense-chart-refund-company")).toBeTruthy();
+    expect(screen.getByTestId("expense-chart-refund-bank")).toBeTruthy();
+    expect(screen.getByTestId("expense-chart-balance")).not.toHaveTextContent(
+      /hoàn/i,
+    );
+  });
+
+  it("says a purse with spend and no money in is not funded, as the card does", async () => {
+    answerWithPurses({});
+    await renderWithProviders(<ExpensesTab />);
+    await screen.findByTestId("expense-chart-balance");
+    // The fixtures' own totals: nothing released to the personal purse, 540 spent from it.
+    expect(
+      screen.getByTestId("expense-chart-balance-personal-left"),
+    ).toHaveTextContent(formatMoney(540));
+    expect(
+      screen.getByTestId("expense-chart-balance-personal-status"),
+    ).toHaveTextContent("đã chi · chưa được cấp vốn");
+    // The two labour rows sit in no purse: the ledger's own note.
+    expect(
+      screen.getByTestId("expense-chart-balance-no-purse"),
+    ).toHaveTextContent(containing(formatMoney(180)));
+  });
+});
+
+describe("Chi phí · Biểu đồ | Sổ chi · other roles", () => {
   it("a manager keeps today's page: no switch, no charts", async () => {
     mockPersona = persona("manager");
     await renderWithProviders(<ExpensesTab />);
@@ -190,6 +358,7 @@ describe("Chi phí · Sổ chi | Biểu đồ · other roles", () => {
     expect(screen.queryByTestId("expenses-view")).toBeNull();
     expect(screen.queryByTestId("expenses-view-charts")).toBeNull();
     expect(screen.queryByTestId("expense-charts")).toBeNull();
+    expect(screen.queryByTestId("expense-chart-balance")).toBeNull();
     expect(screen.getByTestId("expenses-month")).toBeTruthy();
   });
 

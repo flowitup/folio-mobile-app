@@ -2446,6 +2446,8 @@
     "othersNote": "“Khác” trong sổ là {{rows}} mục: {{spend}} + {{advances}}.",
     "cashAdvances_one": "{{count}} lần ứng tiền mặt",
     "cashAdvances_other": "{{count}} lần ứng tiền mặt",
+    "purseTitle": "Tiền còn lại trong quỹ",
+    "purseCashAdvance": "gồm tiền mặt ứng trước",
     "byPurse": "Quỹ nào trả cho việc gì",
     "bySupplier": "Chi nhiều nhất cho ai",
     "supplierCaption_one": "Vật tư & dịch vụ, {{count}} nơi bán đầu.",
