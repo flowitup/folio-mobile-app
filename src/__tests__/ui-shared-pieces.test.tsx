@@ -88,7 +88,7 @@ describe("error state (design spec §2.6)", () => {
         borderColor: tokens.lineStrong,
       });
       expect(flat(retry).minHeight).toBeGreaterThanOrEqual(44);
-      fireEvent.press(retry);
+      await fireEvent.press(retry);
       expect(onRetry).toHaveBeenCalledTimes(1);
     },
   );
@@ -112,7 +112,7 @@ describe("offline note (design spec §2.6, J2-007)", () => {
         fontFamily: "Inter_500Medium",
       });
       expect(screen.getByText(i18n.t("common.retry"))).toBeTruthy();
-      fireEvent.press(screen.getByTestId("offline-note-retry"));
+      await fireEvent.press(screen.getByTestId("offline-note-retry"));
       expect(onRetry).toHaveBeenCalledTimes(1);
     },
   );

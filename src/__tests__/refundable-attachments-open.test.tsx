@@ -81,7 +81,7 @@ it("opens an expense's attached file from the refundable list", async () => {
   await renderWithProviders(<RefundableExpensesScreen />);
   const link = await screen.findByTestId("refundable-attachment-att-1");
   expect(link).toHaveTextContent("ticket.pdf");
-  fireEvent.press(link);
+  await fireEvent.press(link);
   expect(mockOpenFile).toHaveBeenCalledWith(
     "/api/v1/attachments/att-1/download",
     "ticket.pdf",

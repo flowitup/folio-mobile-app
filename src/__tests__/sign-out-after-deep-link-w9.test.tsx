@@ -85,9 +85,7 @@ const app = {
 };
 
 async function signOut() {
-  await act(async () => {
-    fireEvent.press(screen.getByTestId("sign-out"));
-  });
+  await fireEvent.press(screen.getByTestId("sign-out"));
   await act(async () => {});
 }
 
@@ -132,9 +130,7 @@ describe("sign-out after links (Android round 4)", () => {
     await renderRouter(app, { initialUrl: "/accept-invite/t1" });
     const replace = jest.spyOn(router, "replace");
 
-    await act(async () => {
-      fireEvent.press(screen.getByTestId("invite-sign-out"));
-    });
+    await fireEvent.press(screen.getByTestId("invite-sign-out"));
     await act(async () => {});
 
     expect(screen.getByTestId("invite")).toBeTruthy();

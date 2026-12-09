@@ -28,10 +28,8 @@ describe("AuthedImage after a 429", () => {
       <AuthedImage testID="thumb" path="/api/v1/photos/1/thumbnail" />,
     );
     await act(async () => {});
-    await act(async () => {
-      fireEvent(screen.getByTestId("thumb"), "error", {
-        nativeEvent: { error: "429" },
-      });
+    await fireEvent(screen.getByTestId("thumb"), "error", {
+      nativeEvent: { error: "429" },
     });
     expect(screen.getByTestId("authed-image-retry")).toBeTruthy();
     await act(async () => {
@@ -47,10 +45,8 @@ describe("AuthedImage after a 429", () => {
       <AuthedImage testID="thumb" path="/api/v1/photos/2/thumbnail" />,
     );
     await act(async () => {});
-    await act(async () => {
-      fireEvent(screen.getByTestId("thumb"), "error", {
-        nativeEvent: { error: "429" },
-      });
+    await fireEvent(screen.getByTestId("thumb"), "error", {
+      nativeEvent: { error: "429" },
     });
     await fireEvent.press(screen.getByTestId("authed-image-retry"));
     expect(screen.getByTestId("thumb")).toBeTruthy();

@@ -69,16 +69,16 @@ describe("labor tab day selection", () => {
   it("scrolls the calendar to the top of the viewport when a day is tapped", async () => {
     const scrollTo = jest.spyOn(ScrollView.prototype, "scrollTo");
     await renderWithProviders(<LaborTab />);
-    fireEvent.press(await screen.findByTestId("labor-tab-calendar"));
+    await fireEvent.press(await screen.findByTestId("labor-tab-calendar"));
 
     const block = await screen.findByTestId("attendance-calendar-block");
-    fireEvent(block, "layout", {
+    await fireEvent(block, "layout", {
       nativeEvent: { layout: { x: 0, y: 300, width: 360, height: 340 } },
     });
     expect(scrollTo).not.toHaveBeenCalled();
 
     const target = `${TODAY.slice(0, 8)}01`;
-    fireEvent.press(screen.getByTestId(`calendar-day-${target}`));
+    await fireEvent.press(screen.getByTestId(`calendar-day-${target}`));
 
     expect(scrollTo).toHaveBeenCalledWith({ y: 292, animated: true });
     await waitFor(() =>
