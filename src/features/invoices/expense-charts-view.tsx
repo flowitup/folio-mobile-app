@@ -1,0 +1,899 @@
+import { useColorScheme } from "nativewind";
+import { useRef, useState } from "react";
+import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+import { Pressable, ScrollView, Text, View } from "react-native";
+
+import { BUTTON_MIN_HEIGHT } from "@/components/ui/button";
+import { Card, EmptyState, ErrorState } from "@/components/ui/primitives";
+import { Skeleton } from "@/components/ui/skeleton";
+import { monthTick } from "@/features/dashboard/overview-cards";
+import type { ExpenseType } from "@/lib/dashboard/overview-metrics";
+import {
+  capitalizeFirst,
+  formatDayMonth,
+  formatMonth,
+  formatMonthName,
+} from "@/lib/format/date";
+import {
+  UNIT_SPACE,
+  formatMoney,
+  formatMoneyKiloParts,
+  formatPercent,
+} from "@/lib/format/money";
+import { useLargeText } from "@/lib/hooks/use-large-text";
+import {
+  barShare,
+  columnSegments,
+  shareOfTotal,
+  type ExpenseChartMonth,
+  type ExpenseCharts,
+} from "@/lib/invoices/expense-charts";
+import { CHART, useTokens } from "@/theme/tokens";
+
+/** Height of the tallest month column, at every text size. */
+export const EXPENSE_CHART_BAR_MAX = 100;
+/** A month column never gets narrower than this: with more months the chart scrolls sideways. */
+export const EXPENSE_CHART_COLUMN_MIN = 76;
+const BAR_WIDTH_MAX = 54;
+
+/** Series colours of the charts (design spec §1.1): orange wages, blue materials, grey rest. */
+function useSeriesColors(): Record<ExpenseType, string> {
+  const chart =
+    useColorScheme().colorScheme === "dark" ? CHART.dark : CHART.light;
+  return { labor: chart.s1, materials_services: chart.s2, others: chart.s3 };
+}
+
+const TITLE = {
+  fontFamily: "Inter_600SemiBold",
+  fontSize: 16,
+  lineHeight: 22,
+} as const;
+const BODY = {
+  fontFamily: "Inter_400Regular",
+  fontSize: 13,
+  lineHeight: 18,
+} as const;
+
+function CardTitle({ children }: { children: ReactNode }) {
+  const tokens = useTokens();
+  return (
+    <Text
+      accessibilityRole="header"
+      style={{ ...TITLE, color: tokens.ink, flexShrink: 1 }}
+    >
+      {children}
+    </Text>
+  );
+}
+
+function Note({ children, testID }: { children: ReactNode; testID?: string }) {
+  const tokens = useTokens();
+  return (
+    <Text testID={testID} style={{ ...BODY, color: tokens.muted }}>
+      {children}
+    </Text>
+  );
+}
+
+function Swatch({ color }: { color: string }) {
+  return (
+    <View
+      style={{
+        width: 10,
+        height: 10,
+        borderRadius: 3,
+        backgroundColor: color,
+      }}
+    />
+  );
+}
+
+/** A thin bar on a track with an outline, so an almost empty bar still reads in dark mode. */
+function Track({ share, color }: { share: number; color: string }) {
+  const tokens = useTokens();
+  return (
+    <View
+      style={{
+        height: 10,
+        borderRadius: 5,
+        borderWidth: 1,
+        borderColor: tokens.line,
+        backgroundColor: tokens.paper2,
+        overflow: "hidden",
+      }}
+    >
+      <View
+        style={{
+          height: "100%",
+          width: `${share}%`,
+          minWidth: share > 0 ? 3 : 0,
+          borderRadius: 5,
+          backgroundColor: color,
+        }}
+      />
+    </View>
+  );
+}
+
+type Props = {
+  charts: ExpenseCharts | null;
+  /** "loading" while no answer is in; "error" when the list could not be read. */
+  state: "ready" | "loading" | "error";
+  /** The tab's own business day (`YYYY-MM-DD`): its month is "up to today". */
+  today: string;
+  onRetry: () => void;
+  /** "Mở sổ ›": the ledger on that month. */
+  onOpenMonth: (monthKey: string) => void;
+  /** A type line: the ledger with that type's chip. */
+  onOpenType: (type: ExpenseType) => void;
+  /** The two refund tiles; undefined for a caller without the refunds page. */
+  onOpenRefunds?: () => void;
+};
+
+/**
+ * Chi phí › "Biểu đồ" (Sprint 5, drawing B-390): "Chi theo tháng" (rounded labels, the exact
+ * amount on a tap, "Mở sổ ›"), "Đang chờ hoàn" (two tiles, never added up), "Chi theo loại",
+ * "Quỹ nào trả cho việc gì" and "Chi nhiều nhất cho ai". Every figure comes from
+ * `buildExpenseCharts`; this view adds nothing up.
+ */
+export function ExpenseChartsView({
+  charts,
+  state,
+  today,
+  onRetry,
+  onOpenMonth,
+  onOpenType,
+  onOpenRefunds,
+}: Props) {
+  const { t } = useTranslation();
+  if (state === "error")
+    return (
+      <View testID="expense-charts-error">
+        <ErrorState
+          message={t("expenseCharts.error")}
+          retryLabel={t("common.retry")}
+          onRetry={onRetry}
+        />
+      </View>
+    );
+  if (state === "loading" || !charts) return <ChartsSkeleton />;
+  if (charts.empty)
+    return (
+      <View testID="expense-charts-empty">
+        <EmptyState message={t("expenseCharts.empty")} />
+      </View>
+    );
+  return (
+    <View testID="expense-charts" style={{ gap: 14 }}>
+      <MonthsCard charts={charts} today={today} onOpenMonth={onOpenMonth} />
+      <RefundsCard charts={charts} onOpenRefunds={onOpenRefunds} />
+      <TypesCard charts={charts} onOpenType={onOpenType} />
+      <PursesCard charts={charts} />
+      {charts.suppliers.length > 0 ? <SuppliersCard charts={charts} /> : null}
+    </View>
+  );
+}
+
+function MonthsCard({
+  charts,
+  today,
+  onOpenMonth,
+}: {
+  charts: ExpenseCharts;
+  today: string;
+  onOpenMonth: (monthKey: string) => void;
+}) {
+  const { t } = useTranslation();
+  const tokens = useTokens();
+  const colors = useSeriesColors();
+  const large = useLargeText();
+  const scroll = useRef<ScrollView>(null);
+  const [tapped, setTapped] = useState<string | null>(null);
+  const max = Math.max(0, ...charts.months.map((m) => m.total));
+  const currentKey = today.slice(0, 7);
+  const selected = charts.months.find((m) => m.key === tapped) ?? null;
+  // "Tháng 12" while the columns stay inside one year, "Tháng 12 năm 2026" once they do not.
+  const oneYear =
+    charts.months[0].key.slice(0, 4) ===
+    charts.months[charts.months.length - 1].key.slice(0, 4);
+  const monthName = (key: string) =>
+    capitalizeFirst(oneYear ? formatMonthName(key) : formatMonth(key));
+  const spendCount = (count: number) => t("expenses.spendCount", { count });
+  const labelStyle = (on: boolean) =>
+    ({
+      fontFamily: "Inter_600SemiBold",
+      fontSize: 13,
+      lineHeight: 18,
+      color: tokens.ink,
+      textAlign: "center",
+      textDecorationLine: on ? "underline" : "none",
+    }) as const;
+  const tickStyle = (on: boolean, size: 12 | 13) =>
+    ({
+      fontFamily: on ? "Inter_600SemiBold" : "Inter_400Regular",
+      fontSize: size,
+      lineHeight: 18,
+      color: on ? tokens.ink : tokens.muted,
+      textAlign: "center",
+    }) as const;
+  const column = { flex: 1, minWidth: EXPENSE_CHART_COLUMN_MIN } as const;
+
+  return (
+    <Card radius={20} elevated testID="expense-chart-months">
+      <View
+        style={{
+          flexDirection: "row",
+          flexWrap: "wrap",
+          alignItems: "baseline",
+          justifyContent: "space-between",
+          columnGap: 12,
+        }}
+      >
+        <CardTitle>{t("expenseCharts.byMonth")}</CardTitle>
+        <Text
+          testID="expense-chart-total"
+          className="font-mono-semibold text-[15px] leading-[22px] text-ink"
+        >
+          {formatMoney(charts.total)}
+        </Text>
+      </View>
+      <Note testID="expense-chart-caption">
+        {t("expenseCharts.wholeSite", { spend: spendCount(charts.count) })}
+      </Note>
+
+      {/* Four months fill the card; more scroll sideways and open on the newest. */}
+      <ScrollView
+        ref={scroll}
+        horizontal
+        testID="expense-chart-scroll"
+        showsHorizontalScrollIndicator={false}
+        alwaysBounceHorizontal={false}
+        overScrollMode="never"
+        style={{ marginTop: 12 }}
+        contentContainerStyle={{ flexGrow: 1, flexDirection: "column" }}
+        onContentSizeChange={() =>
+          scroll.current?.scrollToEnd({ animated: false })
+        }
+      >
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "stretch",
+            borderBottomWidth: 1,
+            borderBottomColor: tokens.lineStrong,
+          }}
+        >
+          {charts.months.map((month) => {
+            const on = month.key === tapped;
+            const parts = formatMoneyKiloParts(Math.max(0, month.total));
+            return (
+              <Pressable
+                key={month.key}
+                testID={`expense-chart-col-${month.key}`}
+                accessibilityRole="button"
+                accessibilityState={{ selected: on }}
+                accessibilityLabel={t("expenseCharts.column", {
+                  month: monthName(month.key),
+                  amount: formatMoney(month.total),
+                  spend: spendCount(month.count),
+                })}
+                accessibilityHint={t("expenseCharts.columnHint")}
+                onPress={() => setTapped(month.key)}
+                className="active:opacity-70"
+                style={{
+                  ...column,
+                  minHeight: BUTTON_MIN_HEIGHT.sm,
+                  alignItems: "center",
+                  justifyContent: "flex-end",
+                  paddingHorizontal: 5,
+                }}
+              >
+                {large && parts ? (
+                  <View testID={`expense-chart-label-${month.key}`}>
+                    <Text style={labelStyle(on)}>{parts.number}</Text>
+                    <Text style={labelStyle(on)}>{parts.unit}</Text>
+                  </View>
+                ) : (
+                  <Text
+                    testID={`expense-chart-label-${month.key}`}
+                    style={labelStyle(on)}
+                  >
+                    {parts ? `${parts.number}${UNIT_SPACE}${parts.unit}` : ""}
+                  </Text>
+                )}
+                <View
+                  style={{
+                    marginTop: 4,
+                    width: "100%",
+                    maxWidth: BAR_WIDTH_MAX,
+                    flexDirection: "column-reverse",
+                    gap: 2,
+                  }}
+                >
+                  {columnSegments(month, max, EXPENSE_CHART_BAR_MAX).map(
+                    (segment, index, all) => (
+                      <View
+                        key={segment.type}
+                        style={{
+                          height: segment.height,
+                          backgroundColor: colors[segment.type],
+                          borderTopLeftRadius: index === all.length - 1 ? 4 : 0,
+                          borderTopRightRadius:
+                            index === all.length - 1 ? 4 : 0,
+                        }}
+                      />
+                    ),
+                  )}
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
+        <View style={{ flexDirection: "row", marginTop: 5 }}>
+          {charts.months.map((month) => {
+            const on = month.key === tapped;
+            return (
+              // The same tap as the column above; a screen reader meets the column only.
+              <Pressable
+                key={month.key}
+                testID={`expense-chart-tick-${month.key}`}
+                accessible={false}
+                importantForAccessibility="no"
+                onPress={() => setTapped(month.key)}
+                style={column}
+              >
+                <Text style={tickStyle(on, 13)}>{monthTick(month.key)}</Text>
+                <Text style={tickStyle(on, 12)}>{spendCount(month.count)}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </ScrollView>
+
+      {selected ? (
+        <TappedMonth
+          month={selected}
+          name={monthName(selected.key)}
+          upTo={
+            selected.key === currentKey
+              ? t("expenseCharts.upTo", { date: formatDayMonth(today) })
+              : null
+          }
+          spend={spendCount(selected.count)}
+          onOpen={() => onOpenMonth(selected.key)}
+        />
+      ) : null}
+      <View style={{ marginTop: 8 }}>
+        <Note>{t("expenseCharts.roundedNote")}</Note>
+      </View>
+      <View
+        style={{
+          marginTop: 10,
+          flexDirection: "row",
+          flexWrap: "wrap",
+          columnGap: 14,
+          rowGap: 6,
+        }}
+      >
+        {charts.byType.map(({ type }) => (
+          <View
+            key={type}
+            style={{ flexDirection: "row", alignItems: "center", columnGap: 6 }}
+          >
+            <Swatch color={colors[type]} />
+            <Text style={{ ...BODY, color: tokens.muted }}>
+              {t(`invoices.types.${type}`)}
+            </Text>
+          </View>
+        ))}
+      </View>
+    </Card>
+  );
+}
+
+/** The exact amount of the tapped column, to the cent, and the way to its rows. */
+function TappedMonth({
+  month,
+  name,
+  upTo,
+  spend,
+  onOpen,
+}: {
+  month: ExpenseChartMonth;
+  name: string;
+  upTo: string | null;
+  spend: string;
+  onOpen: () => void;
+}) {
+  const { t } = useTranslation();
+  const tokens = useTokens();
+  // The link stays beside the amount; at large text sizes it goes under it, never off the box.
+  const large = useLargeText();
+  return (
+    <View
+      testID="expense-chart-tapped"
+      accessibilityLiveRegion="polite"
+      style={{
+        marginTop: 12,
+        flexDirection: "row",
+        flexWrap: large ? "wrap" : "nowrap",
+        alignItems: "center",
+        justifyContent: "space-between",
+        columnGap: 10,
+        paddingLeft: 12,
+        paddingRight: 4,
+        borderWidth: 1,
+        borderColor: tokens.lineStrong,
+        borderRadius: 12,
+        backgroundColor: tokens.paper2,
+      }}
+    >
+      <View style={{ flexShrink: 1, minWidth: 0, paddingVertical: 8 }}>
+        <Text
+          style={{
+            fontFamily: "Inter_400Regular",
+            fontSize: 14,
+            lineHeight: 20,
+            color: tokens.ink,
+          }}
+        >
+          {t("expenseCharts.tappedLead")}{" "}
+          <Text style={{ fontFamily: "Inter_600SemiBold" }}>{name}</Text>
+          {upTo ? ` · ${upTo}` : ""}
+        </Text>
+        <Text
+          style={{
+            fontFamily: "Inter_400Regular",
+            fontSize: 14,
+            lineHeight: 20,
+            color: tokens.ink,
+          }}
+        >
+          <Text
+            testID="expense-chart-tapped-amount"
+            className="font-mono-semibold"
+          >
+            {formatMoney(month.total)}
+          </Text>
+          {` · ${spend}`}
+        </Text>
+      </View>
+      <Pressable
+        testID="expense-chart-open-ledger"
+        accessibilityRole="button"
+        accessibilityLabel={t("expenseCharts.openLedgerA11y", { month: name })}
+        onPress={onOpen}
+        className="active:opacity-60"
+        style={{
+          minHeight: BUTTON_MIN_HEIGHT.sm,
+          minWidth: BUTTON_MIN_HEIGHT.sm,
+          paddingHorizontal: 8,
+          alignItems: "center",
+          justifyContent: "center",
+          marginLeft: "auto",
+        }}
+      >
+        <Text
+          style={{
+            fontFamily: "Inter_600SemiBold",
+            fontSize: 14,
+            lineHeight: 20,
+            color: tokens.accentInk,
+          }}
+        >
+          {t("expenseCharts.openLedger")} ›
+        </Text>
+      </Pressable>
+    </View>
+  );
+}
+
+function RefundsCard({
+  charts,
+  onOpenRefunds,
+}: {
+  charts: ExpenseCharts;
+  onOpenRefunds?: () => void;
+}) {
+  const { t } = useTranslation();
+  const tiles = [
+    {
+      id: "company",
+      label: t("homeNeedsAction.companyRefund"),
+      figure: charts.companyRefund,
+    },
+    {
+      id: "bank",
+      label: t("homeNeedsAction.bankRefund"),
+      figure: charts.bankRefund,
+    },
+  ];
+  return (
+    <Card radius={20} elevated testID="expense-chart-refunds">
+      <CardTitle>{t("expenseCharts.pending")}</CardTitle>
+      <View
+        style={{
+          marginTop: 10,
+          flexDirection: "row",
+          flexWrap: "wrap",
+          gap: 10,
+        }}
+      >
+        {tiles.map((tile) => (
+          <RefundTile
+            key={tile.id}
+            testID={`expense-chart-refund-${tile.id}`}
+            label={tile.label}
+            count={t("expenses.itemsCount", { count: tile.figure.count })}
+            amount={formatMoney(tile.figure.total)}
+            onPress={tile.figure.count > 0 ? onOpenRefunds : undefined}
+          />
+        ))}
+      </View>
+      <View style={{ marginTop: 8 }}>
+        <Note testID="expense-chart-refunds-note">
+          {t("expenseCharts.notSummed")}
+        </Note>
+      </View>
+    </Card>
+  );
+}
+
+function RefundTile({
+  testID,
+  label,
+  count,
+  amount,
+  onPress,
+}: {
+  testID: string;
+  label: string;
+  count: string;
+  amount: string;
+  onPress?: () => void;
+}) {
+  const tokens = useTokens();
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole={onPress ? "button" : undefined}
+      accessibilityLabel={`${label}, ${count}, ${amount}`}
+      disabled={!onPress}
+      onPress={onPress}
+      className="active:opacity-70"
+      style={{
+        flexGrow: 1,
+        flexBasis: 130,
+        minHeight: BUTTON_MIN_HEIGHT.sm,
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+        borderWidth: 1,
+        borderColor: tokens.line,
+        borderRadius: 12,
+        backgroundColor: tokens.card,
+      }}
+    >
+      <Text
+        style={{
+          fontFamily: "Inter_600SemiBold",
+          fontSize: 13,
+          lineHeight: 18,
+          color: tokens.ink,
+        }}
+      >
+        {label}
+      </Text>
+      <Text style={{ ...BODY, color: tokens.muted }}>{count}</Text>
+      <Text
+        testID={`${testID}-amount`}
+        className="font-mono-semibold text-[17px] leading-[24px] text-ink"
+        style={{ marginTop: 2 }}
+      >
+        {amount}
+      </Text>
+    </Pressable>
+  );
+}
+
+function TypesCard({
+  charts,
+  onOpenType,
+}: {
+  charts: ExpenseCharts;
+  onOpenType: (type: ExpenseType) => void;
+}) {
+  const { t } = useTranslation();
+  const tokens = useTokens();
+  const colors = useSeriesColors();
+  const max = Math.max(0, ...charts.byType.map((row) => row.total));
+  const others = charts.byType.find((row) => row.type === "others");
+  const shareText = (total: number) => {
+    const share = shareOfTotal(total, charts.total);
+    if (share === null) return null;
+    return share === "below-one"
+      ? t("expenseCharts.shareBelowOne")
+      : formatPercent(share);
+  };
+  return (
+    <Card radius={20} elevated testID="expense-chart-types">
+      <CardTitle>{t("expenseCharts.byType")}</CardTitle>
+      <View style={{ marginTop: 6 }}>
+        {charts.byType.map((row) => {
+          const share = shareText(row.total);
+          const detail = [
+            t("expenses.spendCount", { count: row.count }),
+            ...(share ? [share] : []),
+          ].join(" · ");
+          return (
+            <Pressable
+              key={row.type}
+              testID={`expense-chart-type-${row.type}`}
+              accessibilityRole="button"
+              accessibilityLabel={`${t(`invoices.types.${row.type}`)}, ${detail}, ${formatMoney(row.total)}`}
+              accessibilityHint={t("expenseCharts.typeHint")}
+              onPress={() => onOpenType(row.type)}
+              className="active:opacity-70"
+              style={{
+                minHeight: BUTTON_MIN_HEIGHT.sm,
+                paddingVertical: 5,
+                justifyContent: "center",
+                gap: 5,
+              }}
+            >
+              <View
+                style={{
+                  flexDirection: "row",
+                  flexWrap: "wrap",
+                  alignItems: "baseline",
+                  justifyContent: "space-between",
+                  columnGap: 10,
+                }}
+              >
+                <View style={{ flexShrink: 1 }}>
+                  <Text
+                    style={{
+                      fontFamily: "Inter_500Medium",
+                      fontSize: 14,
+                      lineHeight: 20,
+                      color: tokens.ink,
+                    }}
+                  >
+                    {t(`invoices.types.${row.type}`)}
+                  </Text>
+                  <Text
+                    testID={`expense-chart-type-${row.type}-detail`}
+                    style={{ ...BODY, color: tokens.muted }}
+                  >
+                    {detail}
+                  </Text>
+                </View>
+                <Text
+                  className="font-mono-semibold text-[14px] leading-[20px] text-ink"
+                  style={{ marginLeft: "auto" }}
+                >
+                  {formatMoney(row.total)}
+                </Text>
+              </View>
+              <Track
+                share={barShare(row.total, max)}
+                color={colors[row.type]}
+              />
+            </Pressable>
+          );
+        })}
+      </View>
+      {others && charts.cashAdvanceCount > 0 ? (
+        <View style={{ marginTop: 6 }}>
+          <Note testID="expense-chart-others-note">
+            {t("expenseCharts.othersNote", {
+              rows: others.count + charts.cashAdvanceCount,
+              spend: t("expenses.spendCount", { count: others.count }),
+              advances: t("expenseCharts.cashAdvances", {
+                count: charts.cashAdvanceCount,
+              }),
+            })}
+          </Note>
+        </View>
+      ) : null}
+    </Card>
+  );
+}
+
+const PURSE_NAME = {
+  company: "explainer.site.purseCompanyName",
+  personal: "explainer.site.pursePersonalName",
+  unassigned: "explainer.site.purseNoneName",
+} as const;
+
+/** The type × purse table as a list: four money columns with cents do not fit a phone. */
+function PursesCard({ charts }: { charts: ExpenseCharts }) {
+  const { t } = useTranslation();
+  const tokens = useTokens();
+  const colors = useSeriesColors();
+  return (
+    <Card radius={20} elevated testID="expense-chart-purses">
+      <CardTitle>{t("expenseCharts.byPurse")}</CardTitle>
+      <View style={{ marginTop: 4 }}>
+        {charts.purses.map((purse, index) => (
+          <View
+            key={purse.key}
+            testID={`expense-chart-purse-${purse.key}`}
+            style={{
+              paddingVertical: 8,
+              gap: 4,
+              borderTopWidth: index === 0 ? 0 : 1,
+              borderTopColor: tokens.line,
+            }}
+          >
+            <MoneyRow
+              strong
+              label={
+                <>
+                  <Text style={{ fontFamily: "Inter_600SemiBold" }}>
+                    {t(PURSE_NAME[purse.key])}
+                  </Text>
+                  <Text style={{ color: tokens.muted, fontSize: 13 }}>
+                    {` · ${t("expenses.spendCount", { count: purse.count })}`}
+                  </Text>
+                </>
+              }
+              amount={formatMoney(purse.total)}
+            />
+            {purse.types.map((row) => (
+              <MoneyRow
+                key={row.type}
+                testID={`expense-chart-purse-${purse.key}-${row.type}`}
+                swatch={colors[row.type]}
+                label={`${t(`invoices.types.${row.type}`)} · ${t("expenses.itemsCount", { count: row.count })}`}
+                amount={formatMoney(row.total)}
+              />
+            ))}
+          </View>
+        ))}
+      </View>
+    </Card>
+  );
+}
+
+/** A label and its amount; the amount goes under the label when both do not fit one line. */
+function MoneyRow({
+  label,
+  amount,
+  swatch,
+  strong = false,
+  testID,
+}: {
+  label: ReactNode;
+  amount: string;
+  swatch?: string;
+  strong?: boolean;
+  testID?: string;
+}) {
+  const tokens = useTokens();
+  return (
+    <View
+      testID={testID}
+      style={{
+        flexDirection: "row",
+        flexWrap: "wrap",
+        alignItems: "center",
+        columnGap: 10,
+        paddingLeft: swatch ? 12 : 0,
+      }}
+    >
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          columnGap: 6,
+          flexShrink: 1,
+        }}
+      >
+        {swatch ? <Swatch color={swatch} /> : null}
+        <Text
+          style={{
+            fontFamily: "Inter_400Regular",
+            fontSize: 14,
+            lineHeight: 20,
+            color: tokens.ink,
+            flexShrink: 1,
+          }}
+        >
+          {label}
+        </Text>
+      </View>
+      <Text
+        className={`${strong ? "font-mono-semibold" : "font-mono"} text-[14px] leading-[20px] text-ink`}
+        style={{ marginLeft: "auto" }}
+      >
+        {amount}
+      </Text>
+    </View>
+  );
+}
+
+function SuppliersCard({ charts }: { charts: ExpenseCharts }) {
+  const { t } = useTranslation();
+  const tokens = useTokens();
+  const colors = useSeriesColors();
+  const max = Math.max(0, ...charts.suppliers.map((row) => row.total));
+  return (
+    <Card radius={20} elevated testID="expense-chart-suppliers">
+      <CardTitle>{t("expenseCharts.bySupplier")}</CardTitle>
+      <Note>
+        {t("expenseCharts.supplierCaption", { count: charts.suppliers.length })}
+      </Note>
+      <View style={{ marginTop: 8, gap: 10 }}>
+        {charts.suppliers.map((row, index) => (
+          <View
+            key={row.name}
+            testID={`expense-chart-supplier-${index}`}
+            style={{ gap: 4 }}
+          >
+            <MoneyRow
+              strong
+              label={
+                <>
+                  <Text style={{ fontFamily: "Inter_500Medium" }}>
+                    {row.name}
+                  </Text>
+                  <Text style={{ color: tokens.muted, fontSize: 13 }}>
+                    {` · ${t("expenses.itemsCount", { count: row.count })}`}
+                  </Text>
+                </>
+              }
+              amount={formatMoney(row.total)}
+            />
+            <Track
+              share={barShare(row.total, max)}
+              color={colors.materials_services}
+            />
+          </View>
+        ))}
+      </View>
+    </Card>
+  );
+}
+
+/** Grey blocks of the final size; the ledger loads on its own on the other view. */
+function ChartsSkeleton() {
+  const bars = [112, 104, 70, 18];
+  return (
+    <View
+      testID="expense-charts-loading"
+      accessibilityState={{ busy: true }}
+      style={{ gap: 14 }}
+    >
+      <Card radius={20} elevated>
+        <Skeleton width="60%" height={18} />
+        <View
+          style={{
+            marginTop: 16,
+            flexDirection: "row",
+            alignItems: "flex-end",
+          }}
+        >
+          {bars.map((height, index) => (
+            <View key={index} style={{ flex: 1, alignItems: "center", gap: 6 }}>
+              <Skeleton width={44} height={14} />
+              <Skeleton width={BAR_WIDTH_MAX} height={height} radius={2} />
+            </View>
+          ))}
+        </View>
+        <Skeleton width="100%" height={14} style={{ marginTop: 16 }} />
+      </Card>
+      <Card radius={20} elevated>
+        <Skeleton width="45%" height={18} />
+        <View style={{ marginTop: 12, flexDirection: "row", gap: 10 }}>
+          <View style={{ flex: 1 }}>
+            <Skeleton width="100%" height={84} radius={12} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Skeleton width="100%" height={84} radius={12} />
+          </View>
+        </View>
+      </Card>
+    </View>
+  );
+}

@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import type { PropsWithChildren, ReactElement, ReactNode } from "react";
 import { ScrollView, Text, View } from "react-native";
 import type { RefreshControlProps } from "react-native";
@@ -15,6 +16,11 @@ type Props = PropsWithChildren<{
   bottomPadding?: number;
   /** Pull-to-refresh (`usePullToRefresh(keys, { onInk: true })`). */
   refreshControl?: ReactElement<RefreshControlProps>;
+  /**
+   * When this changes, the scroller goes back to its top (Chi phí: "Sổ chi" | "Biểu đồ" share one
+   * scroller, and a view opened half-way down another one's length would start in its middle).
+   */
+  scrollResetKey?: string;
   testID?: string;
 }>;
 
@@ -31,12 +37,21 @@ export function InkSheetScreen({
   bottomPadding = 24,
   children,
   refreshControl,
+  scrollResetKey,
   testID,
 }: Props) {
+  const scroller = useRef<ScrollView>(null);
+  const lastResetKey = useRef(scrollResetKey);
+  useEffect(() => {
+    if (lastResetKey.current === scrollResetKey) return;
+    lastResetKey.current = scrollResetKey;
+    scroller.current?.scrollTo({ y: 0, animated: false });
+  }, [scrollResetKey]);
   return (
     <View className="flex-1 bg-paper" testID={testID}>
       <View className="bg-ink-block">{header}</View>
       <ScrollView
+        ref={scroller}
         className="flex-1"
         showsVerticalScrollIndicator={false}
         refreshControl={refreshControl}

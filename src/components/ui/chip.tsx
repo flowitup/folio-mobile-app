@@ -93,6 +93,8 @@ export function Segmented<T extends string>({
   onChange,
   testID,
   size = "md",
+  tone = "paper",
+  accessibilityLabel,
 }: {
   options: { value: T; label: string }[];
   value: T;
@@ -100,7 +102,15 @@ export function Segmented<T extends string>({
   testID?: string;
   /** md = r12 track (labor); sm = r9 track (billing). Both at least the touch minimum. */
   size?: "md" | "sm";
+  /**
+   * "ink": on the ink block of a tab screen (Chi phí: "Sổ chi" | "Biểu đồ"). A tile track, a
+   * light thumb with ink text (15.9:1), the other label in the block's muted tone (6.6:1).
+   */
+  tone?: "paper" | "ink";
+  /** Names the group for a screen reader. */
+  accessibilityLabel?: string;
 }) {
+  const ink = tone === "ink";
   const track = size === "md" ? "rounded-xl" : "rounded-[9px]";
   const thumb = size === "md" ? "rounded-[10px]" : "rounded-[7px]";
   const scroll = useRef<ScrollView>(null);
@@ -140,8 +150,10 @@ export function Segmented<T extends string>({
 
   return (
     <View
-      className={`overflow-hidden bg-paper-2 ${track}`}
+      className={`overflow-hidden ${ink ? "bg-ink-block-tile" : "bg-paper-2"} ${track}`}
       testID={testID}
+      accessibilityRole={accessibilityLabel ? "tablist" : undefined}
+      accessibilityLabel={accessibilityLabel}
       onLayout={(event) => setTrackWidth(event.nativeEvent.layout.width)}
     >
       <ScrollView
@@ -179,8 +191,9 @@ export function Segmented<T extends string>({
                 layouts.current.set(option.value, event.nativeEvent.layout);
                 if (active) reveal();
               }}
+              accessibilityRole={accessibilityLabel ? "tab" : undefined}
               accessibilityState={{ selected: active }}
-              className={`items-center justify-center ${thumb} ${active ? "bg-card" : ""}`}
+              className={`items-center justify-center ${thumb} ${active ? (ink ? "bg-on-ink-block" : "bg-card") : ""}`}
               style={[
                 {
                   minHeight: BUTTON_MIN_HEIGHT.sm,
@@ -201,7 +214,15 @@ export function Segmented<T extends string>({
                       : { ...current, [option.value]: width },
                   );
                 }}
-                className={`font-sans-medium text-[13px] ${active ? "text-ink" : "text-muted"}`}
+                className={`font-sans-medium text-[13px] ${
+                  ink
+                    ? active
+                      ? "text-ink-block"
+                      : "text-ink-block-muted"
+                    : active
+                      ? "text-ink"
+                      : "text-muted"
+                }`}
               >
                 {option.label}
               </Text>

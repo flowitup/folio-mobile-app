@@ -481,7 +481,15 @@
       "payments": "Payments"
     },
     "calendar": {
-      "weekdays": ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"],
+      "weekdays": [
+        "Mo",
+        "Tu",
+        "We",
+        "Th",
+        "Fr",
+        "Sa",
+        "Su"
+      ],
       "empty": "No attendance yet",
       "logDay": "Log this day",
       "details": "Activities & notes",
@@ -2416,5 +2424,33 @@
   "chatTab": {
     "unread_one": "{{count}} unread message",
     "unread_other": "{{count}} unread messages"
+  },
+  "expenseCharts": {
+    "viewLedger": "Ledger",
+    "viewCharts": "Charts",
+    "viewA11y": "Expenses view",
+    "byMonth": "Spend by month",
+    "wholeSite": "Whole site · {{spend}}.",
+    "column": "{{month}}: {{amount}}, {{spend}}",
+    "columnHint": "Tap to see the amount to the cent",
+    "tappedLead": "Tapped column:",
+    "upTo": "up to {{date}}",
+    "openLedger": "Open ledger",
+    "openLedgerA11y": "Open the ledger for {{month}}",
+    "roundedNote": "Column labels are rounded to fit the screen. Tap a column to see the amount to the cent.",
+    "pending": "Waiting for refund",
+    "notSummed": "Two separate figures, not added up.",
+    "byType": "Spend by type",
+    "typeHint": "Open the ledger for this type",
+    "shareBelowOne": "< 1 %",
+    "othersNote": "“Other” in the ledger is {{rows}} rows: {{spend}} + {{advances}}.",
+    "cashAdvances_one": "{{count}} cash advance",
+    "cashAdvances_other": "{{count}} cash advances",
+    "byPurse": "Which purse paid for what",
+    "bySupplier": "Who gets the most",
+    "supplierCaption_one": "Materials and services, the top supplier.",
+    "supplierCaption_other": "Materials and services, top {{count}} suppliers.",
+    "empty": "No expenses yet",
+    "error": "Figures could not be loaded"
   }
 }

@@ -481,7 +481,15 @@
       "payments": "Thanh toán"
     },
     "calendar": {
-      "weekdays": ["T2", "T3", "T4", "T5", "T6", "T7", "CN"],
+      "weekdays": [
+        "T2",
+        "T3",
+        "T4",
+        "T5",
+        "T6",
+        "T7",
+        "CN"
+      ],
       "empty": "Chưa chấm công",
       "logDay": "Chấm công ngày này",
       "details": "Hoạt động & ghi chú",
@@ -2416,5 +2424,33 @@
   "chatTab": {
     "unread_one": "{{count}} tin nhắn chưa đọc",
     "unread_other": "{{count}} tin nhắn chưa đọc"
+  },
+  "expenseCharts": {
+    "viewLedger": "Sổ chi",
+    "viewCharts": "Biểu đồ",
+    "viewA11y": "Cách xem Chi phí",
+    "byMonth": "Chi theo tháng",
+    "wholeSite": "Cả công trình · {{spend}}.",
+    "column": "{{month}}: {{amount}}, {{spend}}",
+    "columnHint": "Chạm để xem số đúng đến xu",
+    "tappedLead": "Đã chạm cột",
+    "upTo": "đến {{date}}",
+    "openLedger": "Mở sổ",
+    "openLedgerA11y": "Mở Sổ chi của {{month}}",
+    "roundedNote": "Nhãn trên cột làm tròn cho vừa màn hình. Chạm một cột để xem số đúng đến xu.",
+    "pending": "Đang chờ hoàn",
+    "notSummed": "Hai số riêng, không cộng.",
+    "byType": "Chi theo loại",
+    "typeHint": "Mở Sổ chi của loại này",
+    "shareBelowOne": "< 1 %",
+    "othersNote": "“Khác” trong sổ là {{rows}} mục: {{spend}} + {{advances}}.",
+    "cashAdvances_one": "{{count}} lần ứng tiền mặt",
+    "cashAdvances_other": "{{count}} lần ứng tiền mặt",
+    "byPurse": "Quỹ nào trả cho việc gì",
+    "bySupplier": "Chi nhiều nhất cho ai",
+    "supplierCaption_one": "Vật tư & dịch vụ, {{count}} nơi bán đầu.",
+    "supplierCaption_other": "Vật tư & dịch vụ, {{count}} nơi bán đầu.",
+    "empty": "Chưa có khoản chi nào",
+    "error": "Không tải được số liệu"
   }
 }

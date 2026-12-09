@@ -481,7 +481,15 @@
       "payments": "Paiements"
     },
     "calendar": {
-      "weekdays": ["Lu", "Ma", "Me", "Je", "Ve", "Sa", "Di"],
+      "weekdays": [
+        "Lu",
+        "Ma",
+        "Me",
+        "Je",
+        "Ve",
+        "Sa",
+        "Di"
+      ],
       "empty": "Aucun pointage",
       "logDay": "Pointer ce jour",
       "details": "Activités & notes",
@@ -2416,5 +2424,33 @@
   "chatTab": {
     "unread_one": "{{count}} message non lu",
     "unread_other": "{{count}} messages non lus"
+  },
+  "expenseCharts": {
+    "viewLedger": "Journal",
+    "viewCharts": "Graphiques",
+    "viewA11y": "Vue des dépenses",
+    "byMonth": "Dépenses par mois",
+    "wholeSite": "Tout le chantier · {{spend}}.",
+    "column": "{{month}} : {{amount}}, {{spend}}",
+    "columnHint": "Touchez pour voir le montant au centime",
+    "tappedLead": "Colonne touchée :",
+    "upTo": "jusqu'au {{date}}",
+    "openLedger": "Ouvrir le journal",
+    "openLedgerA11y": "Ouvrir le journal de {{month}}",
+    "roundedNote": "Les étiquettes des colonnes sont arrondies pour tenir à l'écran. Touchez une colonne pour voir le montant au centime.",
+    "pending": "En attente de remboursement",
+    "notSummed": "Deux montants distincts, non additionnés.",
+    "byType": "Dépenses par type",
+    "typeHint": "Ouvrir le journal de ce type",
+    "shareBelowOne": "< 1 %",
+    "othersNote": "« Autres » dans le journal compte {{rows}} lignes : {{spend}} + {{advances}}.",
+    "cashAdvances_one": "{{count}} avance en espèces",
+    "cashAdvances_other": "{{count}} avances en espèces",
+    "byPurse": "Quelle caisse a payé quoi",
+    "bySupplier": "À qui va le plus d'argent",
+    "supplierCaption_one": "Matériaux et services, le premier fournisseur.",
+    "supplierCaption_other": "Matériaux et services, les {{count}} premiers fournisseurs.",
+    "empty": "Aucune dépense pour l'instant",
+    "error": "Chiffres non chargés"
   }
 }
