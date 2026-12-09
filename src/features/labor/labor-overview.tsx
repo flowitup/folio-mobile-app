@@ -23,6 +23,7 @@ import {
   toIsoDate,
 } from "@/lib/format/date";
 import { formatMoney, formatNumber } from "@/lib/format/money";
+import { useCapitalMarkRoom } from "@/lib/hooks/use-capital-mark-room";
 import { dayCount } from "@/lib/labor/day-count";
 import {
   CENT,
@@ -174,6 +175,8 @@ export function LaborOverview({
 }: Props) {
   const { t } = useTranslation();
   const tokens = useTokens();
+  // "TỔNG CHI PHÍ NHÂN CÔNG" (11 px) holds "Ổ": room above its line so iOS draws the hook whole.
+  const totalLabelRoom = useCapitalMarkRoom(11);
   const [scope, setScope] = useState<OverviewScope>({ kind: "all" });
   const [openMonths, setOpenMonths] = useState<Set<string>>(() => new Set());
   const range = scopeRange(scope);
@@ -299,7 +302,11 @@ export function LaborOverview({
       ) : null}
 
       <Card radius={16} elevated>
-        <Text className="font-sans text-[11px] uppercase tracking-[0.8px] text-muted">
+        <Text
+          testID="labor-overview-total-label"
+          className="font-sans text-[11px] uppercase tracking-[0.8px] text-muted"
+          style={totalLabelRoom}
+        >
           {t("labor.overview.totalCost")}
         </Text>
         <FitFigure

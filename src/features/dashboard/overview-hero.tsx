@@ -11,6 +11,7 @@ import { RingGauge } from "@/components/ui/ring-gauge";
 import type { BudgetMetrics } from "@/lib/dashboard/overview-metrics";
 import { BUTTON_MIN_HEIGHT } from "@/components/ui/button";
 import { formatMoney, formatPercent } from "@/lib/format/money";
+import { capitalMarkRoom } from "@/lib/hooks/use-capital-mark-room";
 import { useLargeText } from "@/lib/hooks/use-large-text";
 import { INK_BLOCK } from "@/theme/tokens";
 
@@ -110,18 +111,11 @@ const TRIGGER_AFTER_BANK = {
 const HERO_LABEL_ROW = { zIndex: 1 } as const;
 
 /**
- * Mac round 5, check 1 (iOS): the "Ể" of "ĐỂ" carries two marks. In Inter its top is 1.105 em
- * above the baseline, 0.136 em above the font's ascent (0.969 em), and iOS draws a Text only
- * inside its own box, which starts at the ascent: the hook was cut and the label read "CÒN LẠI
- * ĐÊ CHI". The label gets 0.2 em of room above its line (its 11 px, with the text size) and gives
- * it back with a negative margin, so nothing moves on any platform and iOS draws the hook.
- * Android (font padding) and the web drew it already.
+ * Mac round 5, check 1 (iOS): the "Ể" of "ĐỂ" carries two marks and its hook was cut ("CÒN LẠI
+ * ĐÊ CHI"). The label (11 px) takes the shared room above its line (`capitalMarkRoom`), as the
+ * other uppercase labels that hold such a capital do.
  */
 const HERO_LABEL_SIZE = 11;
-function heroLabelRoom(fontScale: number) {
-  const room = Math.ceil(HERO_LABEL_SIZE * 0.2 * Math.max(1, fontScale));
-  return { paddingTop: room, marginTop: -room };
-}
 
 /** The ring's size at the default text size, and the most it grows to at large text. */
 const RING_SIZE = 104;
@@ -195,7 +189,7 @@ export function OverviewHero({
             >
               <Text
                 className="shrink font-sans text-[11px] uppercase tracking-[1.1px] text-ink-block-muted"
-                style={heroLabelRoom(fontScale)}
+                style={capitalMarkRoom(HERO_LABEL_SIZE, fontScale)}
                 testID="overview-hero-label"
               >
                 {measured
