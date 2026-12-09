@@ -376,40 +376,27 @@ describe("Chi phí · Biểu đồ · Số liệu công trình and the period (o
     ).toHaveTextContent(formatMoney(230));
     // "Chưa giải ngân" keeps its (i), as on the home.
     expect(screen.getByTestId("bank-remaining-explainer")).toBeTruthy();
+    // The whole after each figure (owner, 10/12): the budget and the credit.
+    expect(
+      screen.getByTestId("expense-chart-site-remaining-total"),
+    ).toHaveTextContent(`/ ${formatMoney(60000)}`);
+    expect(
+      screen.getByTestId("expense-chart-site-bank-total"),
+    ).toHaveTextContent(`/ ${formatMoney(60000)}`);
+    // No year to choose: the months run from the first entry (owner, 10/12).
+    expect(screen.queryByTestId("expense-chart-period")).toBeNull();
   });
 
-  it("opens on every month since the first entry; a year chip draws twelve months and back", async () => {
+  it("opens on every month since the first entry, with no year to choose (owner, 10/12)", async () => {
     await renderWithProviders(<ExpensesTab />);
     await screen.findByTestId("expense-charts");
     const year = MONTH.slice(0, 4);
-    expect(
-      screen.getByTestId("expense-chart-period-all").props.accessibilityState,
-    ).toEqual({ selected: true });
+    expect(screen.queryByTestId("expense-chart-period")).toBeNull();
+    expect(screen.queryByTestId(`expense-chart-period-${year}`)).toBeNull();
     expect(screen.queryByTestId(`expense-chart-col-${year}-01`)).toBeNull();
     expect(screen.getByTestId("expense-chart-total")).toHaveTextContent(
       formatMoney(720),
     );
-
-    await fireEvent.press(screen.getByTestId(`expense-chart-period-${year}`));
-    for (let n = 1; n <= 12; n += 1)
-      expect(
-        screen.getByTestId(
-          `expense-chart-col-${year}-${String(n).padStart(2, "0")}`,
-        ),
-      ).toBeTruthy();
-    expect(screen.getByTestId("expense-chart-caption")).toHaveTextContent(
-      containing(`Năm ${year}`),
-    );
-    // The fixtures' site lies inside one year: the year's sum is the site's.
-    expect(screen.getByTestId("expense-chart-total")).toHaveTextContent(
-      formatMoney(720),
-    );
-    // The purses on top and the site's figures do not follow the period.
-    expect(screen.getByTestId("expense-chart-balance")).toBeTruthy();
-    expect(screen.getByTestId("expense-chart-site")).toBeTruthy();
-
-    await fireEvent.press(screen.getByTestId("expense-chart-period-all"));
-    expect(screen.queryByTestId(`expense-chart-col-${year}-01`)).toBeNull();
   });
 });
 

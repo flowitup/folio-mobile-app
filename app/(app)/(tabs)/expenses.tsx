@@ -48,9 +48,9 @@ import { formatMoney } from "@/lib/format/money";
 import {
   EXPENSE_PERIOD_ALL,
   buildExpenseCharts,
-  type ExpenseChartPeriod,
 } from "@/lib/invoices/expense-charts";
 import { buildPursesSummary } from "@/lib/invoices/expense-purses";
+import { owedAmount, useOwedWorkers } from "@/features/labor/owed-api";
 import {
   groupInvoicesByMonth,
   ledgerTypeOf,
@@ -118,9 +118,8 @@ function ExpensesTabContent() {
   const [view, setView] = useState<ExpensesView>(() =>
     params.focus ? "ledger" : "charts",
   );
-  // "Chi theo tháng" and the cards that follow it: every month since the first expense, or one
-  // year (owner, 09/12/2026). A year the site does not hold falls back to every month.
-  const [period, setPeriod] = useState<ExpenseChartPeriod>(EXPENSE_PERIOD_ALL);
+  // "Chi theo tháng" and the cards that follow it: every month since the first expense entered,
+  // one column per calendar month (owner, 10/12/2026: no year choice).
   // Opens on the business's (Paris) month, the one the overview calls "this month".
   const [month, setMonth] = useState(() => businessToday().slice(0, 7));
   useEffect(() => {
@@ -205,10 +204,10 @@ function ExpensesTabContent() {
             rows,
             parseIsoDate(today) ?? new Date(),
             invoices.data.spent_by_purse_and_type,
-            period,
+            EXPENSE_PERIOD_ALL,
           )
         : null,
-    [canViewBudget, invoices.data, rows, today, period],
+    [canViewBudget, invoices.data, rows, today],
   );
   const headline = useMemo(() => {
     // The figure above it is the month's SPEND — `expenseSubtotal` leaves the release
@@ -298,15 +297,37 @@ function ExpensesTabContent() {
   const budgetValue = project?.budget == null ? null : Number(project.budget);
   const laborUnpaid = project?.labor_unpaid ?? 0;
   const hasProject = Boolean(project);
+  // "/ tổng" after "Lương chưa trả" (owner, 10/12): the wages earned, all months, from the same
+  // answer the (i) of that figure reads; nothing when the server has no month table.
+  const owed = useOwedWorkers(projectId ?? "", canViewBudget && hasProject);
+  const laborEarned = owed.data?.by_month
+    ? Math.round(
+        owed.data.by_month.reduce((sum, m) => sum + owedAmount(m.earned), 0) *
+          100,
+      ) / 100
+    : null;
   const siteMoney = useMemo(() => {
     if (!meta || !hasProject || !canViewBudget) return null;
     const money = buildSiteMoney(meta, rows, budgetValue);
     return {
       remaining: money.budget.hasDenominator ? money.budget.left : null,
+      remainingTotal: money.budget.hasDenominator
+        ? money.budget.denominator
+        : null,
       bankRemaining: money.bank.hasCredit ? money.bank.remaining : null,
+      bankCredit: money.bank.hasCredit ? budgetValue : null,
       laborUnpaid,
+      laborEarned,
     };
-  }, [meta, hasProject, canViewBudget, rows, budgetValue, laborUnpaid]);
+  }, [
+    meta,
+    hasProject,
+    canViewBudget,
+    rows,
+    budgetValue,
+    laborUnpaid,
+    laborEarned,
+  ]);
   // The (i) sheet's two links, and the home's "Khách đã trả": the ledger on "Giải ngân".
   const openReleases = () => {
     setMonth(latestMonth);
@@ -536,7 +557,6 @@ function ExpensesTabContent() {
                   }
                 : null
             }
-            onPeriodChange={setPeriod}
             state={
               invoices.data ? "ready" : invoices.isError ? "error" : "loading"
             }

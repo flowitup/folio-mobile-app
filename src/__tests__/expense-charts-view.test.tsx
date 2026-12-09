@@ -669,6 +669,35 @@ describe("Chi phí › Biểu đồ · Số liệu công trình", () => {
     expect(screen.queryByTestId("bank-remaining-explainer")).toBeNull();
   });
 
+  it("puts the whole under each figure when it is given: / budget, / credit, / wages earned", async () => {
+    await renderWith({
+      purses: PURSES,
+      siteFigures: {
+        ...SITE,
+        remainingTotal: 185000,
+        bankCredit: 185000,
+        laborEarned: 20000,
+      },
+    });
+    expect(
+      screen.getByTestId("expense-chart-site-remaining-total"),
+    ).toHaveTextContent(`/ ${formatMoney(185000)}`);
+    expect(
+      screen.getByTestId("expense-chart-site-bank-total"),
+    ).toHaveTextContent(`/ ${formatMoney(185000)}`);
+    expect(
+      screen.getByTestId("expense-chart-site-labor-total"),
+    ).toHaveTextContent(`/ ${formatMoney(20000)}`);
+  });
+
+  it("prints no whole that it is not given", async () => {
+    await renderWith({ purses: PURSES, siteFigures: SITE });
+    expect(
+      screen.queryByTestId("expense-chart-site-remaining-total"),
+    ).toBeNull();
+    expect(screen.queryByTestId("expense-chart-site-labor-total")).toBeNull();
+  });
+
   it("says Vượt quá for a credit drawn past its amount, and leaves out a figure the home does not show", async () => {
     await renderWith({
       siteFigures: { remaining: null, bankRemaining: -1200.5, laborUnpaid: 0 },

@@ -163,6 +163,10 @@ export type ExpenseSiteFigures = {
   bankExplainer?: Omit<BankRemainingExplainerProps, "figureText" | "color">;
   /** "Lương chưa trả", the site's own figure (all months). */
   laborUnpaid: number;
+  /** The whole after each figure (owner, 10/12): budget (or money in), bank credit, wages earned. */
+  remainingTotal?: number | null;
+  bankCredit?: number | null;
+  laborEarned?: number | null;
 };
 
 type Props = {
@@ -899,6 +903,7 @@ function SiteFiguresCard({ figures }: { figures: ExpenseSiteFigures }) {
     amount: string;
     negative: boolean;
     trigger?: ReactNode;
+    total?: string | null;
   }[] = [
     ...(figures.remaining !== null
       ? [
@@ -907,6 +912,10 @@ function SiteFiguresCard({ figures }: { figures: ExpenseSiteFigures }) {
             label: t("dashboard.remainingToSpend"),
             amount: formatMoney(figures.remaining),
             negative: figures.remaining < 0,
+            total:
+              figures.remainingTotal != null
+                ? formatMoney(figures.remainingTotal)
+                : null,
           },
         ]
       : []),
@@ -921,6 +930,10 @@ function SiteFiguresCard({ figures }: { figures: ExpenseSiteFigures }) {
                 : t("dashboard.overview.bankRemaining"),
             amount: bankText,
             negative: false,
+            total:
+              figures.bankCredit != null
+                ? formatMoney(figures.bankCredit)
+                : null,
             trigger: figures.bankExplainer ? (
               <BankRemainingExplainer
                 {...figures.bankExplainer}
@@ -936,6 +949,8 @@ function SiteFiguresCard({ figures }: { figures: ExpenseSiteFigures }) {
       label: t("dashboard.overview.unpaid"),
       amount: formatMoney(figures.laborUnpaid),
       negative: false,
+      total:
+        figures.laborEarned != null ? formatMoney(figures.laborEarned) : null,
     },
   ];
   return (
@@ -985,16 +1000,30 @@ function SiteFiguresCard({ figures }: { figures: ExpenseSiteFigures }) {
                 </View>
               ) : null}
             </View>
-            <MonoMoney
-              testID={`expense-chart-site-${row.key}-amount`}
-              text={row.amount}
-              size={15}
-              className="font-mono-semibold leading-[20px]"
-              style={{
-                marginLeft: "auto",
-                color: row.negative ? tokens.negativeInk : tokens.ink,
-              }}
-            />
+            <View style={{ marginLeft: "auto", alignItems: "flex-end" }}>
+              <MonoMoney
+                testID={`expense-chart-site-${row.key}-amount`}
+                text={row.amount}
+                size={15}
+                className="font-mono-semibold leading-[20px]"
+                style={{
+                  color: row.negative ? tokens.negativeInk : tokens.ink,
+                }}
+              />
+              {row.total ? (
+                <Text
+                  testID={`expense-chart-site-${row.key}-total`}
+                  style={{
+                    fontFamily: "Inter_400Regular",
+                    fontSize: 13,
+                    lineHeight: 18,
+                    color: tokens.muted,
+                  }}
+                >
+                  / <MonoMoney text={row.total} size={13} />
+                </Text>
+              ) : null}
+            </View>
           </View>
         ))}
       </View>
