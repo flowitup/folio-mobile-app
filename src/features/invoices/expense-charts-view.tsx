@@ -35,6 +35,10 @@ import { CHART, useTokens } from "@/theme/tokens";
 export const EXPENSE_CHART_BAR_MAX = 100;
 /** A month column never gets narrower than this: with more months the chart scrolls sideways. */
 export const EXPENSE_CHART_COLUMN_MIN = 76;
+/** Up to this many months share the card's width on every phone; more scroll sideways. */
+export const EXPENSE_CHART_FIT = 4;
+/** A column's floor while the months fit: a full tap target, the count may take two lines. */
+export const EXPENSE_CHART_COLUMN_FIT_MIN = 56;
 const BAR_WIDTH_MAX = 54;
 
 /** Series colours of the charts (design spec §1.1): orange wages, blue materials, grey rest. */
@@ -217,7 +221,13 @@ function MonthsCard({
       color: on ? tokens.ink : tokens.muted,
       textAlign: "center",
     }) as const;
-  const column = { flex: 1, minWidth: EXPENSE_CHART_COLUMN_MIN } as const;
+  const column = {
+    flex: 1,
+    minWidth:
+      charts.months.length > EXPENSE_CHART_FIT
+        ? EXPENSE_CHART_COLUMN_MIN
+        : EXPENSE_CHART_COLUMN_FIT_MIN,
+  } as const;
 
   return (
     <Card radius={20} elevated testID="expense-chart-months">
@@ -344,7 +354,18 @@ function MonthsCard({
                 style={column}
               >
                 <Text style={tickStyle(on, 13)}>{monthTick(month.key)}</Text>
-                <Text style={tickStyle(on, 12)}>{spendCount(month.count)}</Text>
+                {/* Regular weight tapped or not, so a tap never re-wraps the line; on a
+                    narrow phone "30 khoản chi" takes two lines instead of touching its
+                    neighbour. */}
+                <Text
+                  style={{
+                    ...tickStyle(false, 12),
+                    color: on ? tokens.ink : tokens.muted,
+                    paddingHorizontal: 2,
+                  }}
+                >
+                  {spendCount(month.count)}
+                </Text>
               </Pressable>
             );
           })}

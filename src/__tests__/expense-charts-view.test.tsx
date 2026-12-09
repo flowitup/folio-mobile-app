@@ -1,6 +1,7 @@
 import { fireEvent, screen, within } from "@testing-library/react-native";
 
 import {
+  EXPENSE_CHART_COLUMN_FIT_MIN,
   EXPENSE_CHART_COLUMN_MIN,
   ExpenseChartsView,
 } from "@/features/invoices/expense-charts-view";
@@ -224,16 +225,32 @@ describe("Chi phí › Biểu đồ · Chi theo tháng", () => {
 
   it("gives every column a tap target and room for its label, however many months", async () => {
     await renderView();
+    // Four months share the card's width, down to a 320-wide phone: no label is scrolled away.
     const column = screen.getByTestId("expense-chart-col-2026-09");
     expect(column.props.style).toMatchObject({
-      minWidth: EXPENSE_CHART_COLUMN_MIN,
+      minWidth: EXPENSE_CHART_COLUMN_FIT_MIN,
       flex: 1,
     });
+    expect(EXPENSE_CHART_COLUMN_FIT_MIN).toBeGreaterThanOrEqual(48);
+    expect(4 * EXPENSE_CHART_COLUMN_FIT_MIN).toBeLessThanOrEqual(320 - 66);
     expect(column.props.style.minHeight).toBeGreaterThanOrEqual(44);
-    // More months than fit scroll sideways inside the card: never a narrower column.
     expect(screen.getByTestId("expense-chart-scroll").props.horizontal).toBe(
       true,
     );
+  });
+
+  it("scrolls sideways past four months, never a narrower column", async () => {
+    const earlier = ["2026-07", "2026-08"].map((key) => ({
+      key,
+      total: 1200,
+      count: 2,
+      byType: { labor: 1000, materials_services: 200, others: 0 },
+    }));
+    await renderView({ ...VITRY, months: [...earlier, ...VITRY.months] });
+    expect(
+      screen.getByTestId("expense-chart-col-2026-07").props.style,
+    ).toMatchObject({ minWidth: EXPENSE_CHART_COLUMN_MIN, flex: 1 });
+    expect(screen.getByTestId("expense-chart-col-2026-12")).toBeTruthy();
   });
 
   it("puts the number and k€ on two lines at large text sizes, never a cut label", async () => {
