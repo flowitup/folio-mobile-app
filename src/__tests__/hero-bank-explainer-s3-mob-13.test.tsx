@@ -18,6 +18,18 @@ import { renderWithProviders } from "./helpers/release-qa-fixtures";
  * string, never a second sum; no (i) where there is no bank line or no list answer handed down.
  * Vitry's figures: 185 000,00 € − 1 500,00 € − 0,00 € − 0,00 € = 183 500,00 €.
  */
+// The phone's text size (useLargeText reads the window's font scale); 1 unless a test sets it.
+let mockFontScale = 1;
+jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
+  __esModule: true,
+  default: () => ({
+    width: 390,
+    height: 844,
+    scale: 3,
+    fontScale: mockFontScale,
+  }),
+}));
+
 const VITRY: BankExplainerMeta = {
   funds_released_total: 1500,
   bank_credit_drawn_total: 1500,
@@ -101,6 +113,7 @@ beforeAll(async () => {
   await i18n.changeLanguage("vi");
 });
 beforeEach(() => {
+  mockFontScale = 1;
   onRetry.mockReset();
   onOpenReleases.mockReset();
   onOpenClientPayments.mockReset();
@@ -120,8 +133,8 @@ describe("(i) of “Chưa giải ngân” on the home hero (S3-MOB-13)", () => {
     const style = StyleSheet.flatten(trigger.props.style);
     expect(style.width).toBe(size);
     expect(style.height).toBe(size);
-    // The target counts 0 high on the line, starts 8 back over the amount, and its right inset
-    // counts for nothing: the line grows by the icon (20) and a small gap only.
+    // The target counts 0 high on the line, starts 8 back over the amount, and counts 14 wide
+    // in the row: the text keeps one line wherever it and 14 more fit, else it wraps.
     expect(
       StyleSheet.flatten(
         screen.getByTestId("overview-bank-explainer-slot").props.style,
@@ -129,7 +142,7 @@ describe("(i) of “Chưa giải ngân” on the home hero (S3-MOB-13)", () => {
     ).toEqual({
       marginVertical: -size / 2,
       marginLeft: -8,
-      marginRight: -(size - 20) / 2,
+      marginRight: -(size - 8 - 14),
     });
 
     await fireEvent.press(trigger);
@@ -184,6 +197,30 @@ describe("(i) of “Chưa giải ngân” on the home hero (S3-MOB-13)", () => {
     expect(screen.getByTestId("overview-figure-bank")).toHaveTextContent(
       `Chưa giải ngân ${formatMoney(183500)}`,
     );
+  });
+
+  it("at large text the line may wrap inside the column (it shrinks, as the hero's label), the (i) still after it and 0 high", async () => {
+    const classes = () =>
+      String(screen.getByTestId("overview-figure-bank").props.className).split(
+        /\s+/,
+      );
+    await renderHero();
+    expect(classes()).toContain("shrink");
+    expect(classes()).not.toContain("shrink-0");
+    // iOS accessibility extra large (2.643): the hero stacks, the line keeps its (i).
+    mockFontScale = 2.643;
+    await renderHero();
+    expect(
+      String(screen.getByTestId("overview-hero-row").props.className),
+    ).toMatch(/\bitems-start\b/);
+    expect(classes()).toContain("shrink");
+    const size = Platform.OS === "ios" ? 44 : 48;
+    expect(
+      StyleSheet.flatten(
+        screen.getByTestId("overview-bank-explainer-slot").props.style,
+      ).marginVertical,
+    ).toBe(-size / 2);
+    expect(screen.getByTestId("bank-remaining-explainer")).toBeTruthy();
   });
 
   it("draws no (i) without the home's list answer handed down, or without a bank line", async () => {

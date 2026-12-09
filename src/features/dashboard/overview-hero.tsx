@@ -87,14 +87,17 @@ const HERO_LINE_TOUCH = {
 
 /**
  * S3-MOB-13: the (i) after the "Chưa giải ngân" amount keeps its 44 pt / 48 dp target with no hit
- * slop, and the line keeps its own height and length: the target counts 0 high (as on the hero's
- * label), starts 8 before the line's end (over the amount, which is not tappable) and its right
- * inset counts for nothing, so the line only grows by the icon's width (20) and a 4-6 gap.
+ * slop, and the line keeps its own height: the target counts 0 high (as on the hero's label) and
+ * starts 8 before the line's end (over the amount, which is not tappable). In the row it counts
+ * only `BANK_TRIGGER_COUNTED_WIDTH`, so the line's text (which may shrink, and then wraps) keeps
+ * one line wherever it and 14 more fit: Vitry's line at 360 dp and 390 dp. The icon then hangs at
+ * most 10-12 past the column, into the 18 before the ring; a longer line or large text wraps.
  */
+const BANK_TRIGGER_COUNTED_WIDTH = 14;
 const TRIGGER_AFTER_BANK = {
   marginVertical: -BUTTON_MIN_HEIGHT.sm / 2,
   marginLeft: -8,
-  marginRight: -(BUTTON_MIN_HEIGHT.sm - 20) / 2,
+  marginRight: -(BUTTON_MIN_HEIGHT.sm - 8 - BANK_TRIGGER_COUNTED_WIDTH),
 } as const;
 
 /** The ring's size at the default text size, and the most it grows to at large text. */
@@ -210,7 +213,7 @@ export function OverviewHero({
             {bankRemaining !== null ? (
               <View className="mt-0.5 flex-row items-center">
                 <Text
-                  className="shrink-0 font-sans text-[12.5px] leading-[17px] text-ink-block-muted"
+                  className="shrink font-sans text-[12.5px] leading-[17px] text-ink-block-muted"
                   testID="overview-figure-bank"
                 >
                   {/* Drawn above the credit: "Vượt quá" and the amount over, as the web's card. */}
