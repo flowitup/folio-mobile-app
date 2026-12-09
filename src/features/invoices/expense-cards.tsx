@@ -304,7 +304,11 @@ export function ExpenseRow({
 }
 
 /** "septembre 2026" → "Septembre 2026", "tháng 9 năm 2026" → "Tháng 9 năm 2026". */
-/** "Tháng 8   31.480,00 €" line above an older month's card. */
+/**
+ * "Tháng 8   31.480,00 €" line above an older month's card. The total ends 33 from the screen
+ * edge, in the column of the row amounts (`pr-[17px]`; was 20): the chat tab is 28 wide and
+ * covers no "€" (S4-H-6, po.md §11.3 ruling 16).
+ */
 export function MonthSectionHeader({
   label,
   total,
@@ -313,7 +317,10 @@ export function MonthSectionHeader({
   total: number;
 }) {
   return (
-    <View className="flex-row items-baseline justify-between px-1 pt-1.5">
+    <View
+      testID="expenses-month-header"
+      className="flex-row items-baseline justify-between pl-1 pr-[17px] pt-1.5"
+    >
       {/* First letter only: a capitalize class gave "Tháng 9 Năm 2026". */}
       <Text className="font-sans-semibold text-[15px] leading-[18px] text-ink">
         {capitalizeFirst(label)}

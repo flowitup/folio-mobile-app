@@ -2382,5 +2382,9 @@
     "offline": "Không tải được vì mất mạng",
     "error": "Không tải được",
     "weak": "Mạng yếu: đây là số lúc {{time}}, chưa cập nhật được."
+  },
+  "chatTab": {
+    "unread_one": "{{count}} tin nhắn chưa đọc",
+    "unread_other": "{{count}} tin nhắn chưa đọc"
   }
 }

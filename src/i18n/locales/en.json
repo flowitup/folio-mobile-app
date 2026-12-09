@@ -2382,5 +2382,9 @@
     "offline": "Could not load: no network",
     "error": "Could not load",
     "weak": "Weak network: figures from {{time}}, not updated yet."
+  },
+  "chatTab": {
+    "unread_one": "{{count}} unread message",
+    "unread_other": "{{count}} unread messages"
   }
 }

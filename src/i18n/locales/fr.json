@@ -2382,5 +2382,9 @@
     "offline": "Chargement impossible : pas de réseau",
     "error": "Chargement impossible",
     "weak": "Réseau faible : chiffres de {{time}}, pas encore mis à jour."
+  },
+  "chatTab": {
+    "unread_one": "{{count}} message non lu",
+    "unread_other": "{{count}} messages non lus"
   }
 }

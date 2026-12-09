@@ -1,21 +1,15 @@
 import { usePathname } from "expo-router";
 import type { Tabs } from "expo-router";
 import { useColorScheme } from "nativewind";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { ComponentProps } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  AppState,
-  Keyboard,
-  Pressable,
-  Text,
-  View,
-  useWindowDimensions,
-} from "react-native";
+import { Pressable, Text, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useShell } from "@/components/shell/shell-context";
 import { sectionTabOfPath } from "@/components/shell/tabs-config";
+import { useKeyboardShown } from "@/components/shell/use-keyboard-shown";
 import { useWorkerMode } from "@/features/labor/use-worker-mode";
 import { Icon } from "@/components/ui/icon";
 import type { IconName } from "@/components/ui/icon";
@@ -83,32 +77,6 @@ export function tabBarSidePadding(windowWidth: number): number {
  */
 export function tabLabelMaxScale(windowWidth: number): number {
   return windowWidth < 380 ? 1 : 1.15;
-}
-
-/**
- * Whether the on-screen keyboard is up. iOS says so before it slides in (`will…`), Android only
- * once it is there (`did…`); listening to both covers each platform without a check.
- *
- * A hide event can go missing while the app is in the background (the keyboard leaves with it),
- * which would leave the tab bar hidden for good: when the app is active again, ask the keyboard.
- */
-function useKeyboardShown(): boolean {
-  const [shown, setShown] = useState(() => Keyboard.isVisible());
-  useEffect(() => {
-    const show = () => setShown(true);
-    const hide = () => setShown(false);
-    const subscriptions = [
-      Keyboard.addListener("keyboardWillShow", show),
-      Keyboard.addListener("keyboardDidShow", show),
-      Keyboard.addListener("keyboardWillHide", hide),
-      Keyboard.addListener("keyboardDidHide", hide),
-      AppState.addEventListener("change", (status) => {
-        if (status === "active") setShown(Keyboard.isVisible());
-      }),
-    ];
-    return () => subscriptions.forEach((subscription) => subscription.remove());
-  }, []);
-  return shown;
 }
 
 /**
