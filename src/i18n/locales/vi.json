@@ -2341,6 +2341,32 @@
       "paidInFull": "{{month}} đã trả đủ.",
       "overpaid": "{{month}} trả dư {{amount}}: tiền trả dư của một tháng không trừ vào nợ của tháng khác, nên không làm số này nhỏ đi.",
       "seePayments": "Xem các lần trả lương"
+    },
+    "site": {
+      "figure": "Còn lại để chi",
+      "budget": "Ngân sách",
+      "spent": "Đã chi",
+      "spentDetail": "mọi khoản, cả tiền cá nhân",
+      "resultRemaining": "Còn lại để chi",
+      "resultOver": "Vượt ngân sách",
+      "reading": "ngân sách {{budget}} trừ đã chi {{spent}}, bằng {{result}}.",
+      "readingPurses": "quỹ công ty {{company}} cộng quỹ cá nhân {{personal}} cộng không thuộc quỹ nào {{unassigned}}, bằng {{result}}.",
+      "madeOf": "Đã chi {{spent}} gồm",
+      "purseCompany_one": "Quỹ công ty · {{count}} khoản",
+      "purseCompany_other": "Quỹ công ty · {{count}} khoản",
+      "pursePersonal_one": "Quỹ cá nhân · {{count}} khoản",
+      "pursePersonal_other": "Quỹ cá nhân · {{count}} khoản",
+      "purseNone_one": "Không thuộc quỹ nào · {{count}} khoản",
+      "purseNone_other": "Không thuộc quỹ nào · {{count}} khoản",
+      "purseCompanyName": "Quỹ công ty",
+      "pursePersonalName": "Quỹ cá nhân",
+      "purseNoneName": "Không thuộc quỹ nào",
+      "purseCount_one": "{{count}} khoản",
+      "purseCount_other": "{{count}} khoản",
+      "cashAdvance": "Ô “Quỹ công ty” ghi Đã chi {{tileSpent}} vì có thêm {{advance}} tiền mặt ứng trước. Tiền mặt ứng trước chưa thành khoản chi nên không nằm trong {{spent}}.",
+      "wages": "Lương chỉ tính vào “Đã chi” khi đã trả. Lương chưa trả {{amount}} chưa nằm trong số này.",
+      "wagesPaidOnly": "Lương chỉ tính vào “Đã chi” khi đã trả.",
+      "seeExpenses": "Xem các khoản chi"
     }
   },
   "s3mob14FourMonths": {

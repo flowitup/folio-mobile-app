@@ -2341,6 +2341,32 @@
       "paidInFull": "{{month}} paid in full.",
       "overpaid": "{{month}} overpaid {{amount}}: an overpayment in one month does not reduce what another month owes, so it does not lower this figure.",
       "seePayments": "See the wage payments"
+    },
+    "site": {
+      "figure": "Left to spend",
+      "budget": "Budget",
+      "spent": "Spent",
+      "spentDetail": "every expense, personal money included",
+      "resultRemaining": "Left to spend",
+      "resultOver": "Over budget",
+      "reading": "budget {{budget}} minus spent {{spent}}, equals {{result}}.",
+      "readingPurses": "company purse {{company}} plus personal purse {{personal}} plus in no purse {{unassigned}}, equals {{result}}.",
+      "madeOf": "Spent {{spent}}, made of",
+      "purseCompany_one": "Company purse · {{count}} expense",
+      "purseCompany_other": "Company purse · {{count}} expenses",
+      "pursePersonal_one": "Personal purse · {{count}} expense",
+      "pursePersonal_other": "Personal purse · {{count}} expenses",
+      "purseNone_one": "In no purse · {{count}} expense",
+      "purseNone_other": "In no purse · {{count}} expenses",
+      "purseCompanyName": "Company purse",
+      "pursePersonalName": "Personal purse",
+      "purseNoneName": "In no purse",
+      "purseCount_one": "{{count}} expense",
+      "purseCount_other": "{{count}} expenses",
+      "cashAdvance": "The “Company purse” tile shows Spent {{tileSpent}} because it also counts {{advance}} of cash advanced. A cash advance is not an expense yet, so it is not in {{spent}}.",
+      "wages": "Wages count in “Spent” only once paid. Unpaid wages {{amount}} are not in this figure.",
+      "wagesPaidOnly": "Wages count in “Spent” only once paid.",
+      "seeExpenses": "See the expenses"
     }
   },
   "s3mob14FourMonths": {

@@ -2341,6 +2341,32 @@
       "paidInFull": "{{month}} payé en entier.",
       "overpaid": "{{month}} payé en trop {{amount}} : le trop-payé d’un mois ne réduit pas la dette d’un autre mois, donc il ne diminue pas ce chiffre.",
       "seePayments": "Voir les paiements de salaires"
+    },
+    "site": {
+      "figure": "Reste à dépenser",
+      "budget": "Budget",
+      "spent": "Dépensé",
+      "spentDetail": "toutes les dépenses, argent personnel compris",
+      "resultRemaining": "Reste à dépenser",
+      "resultOver": "Budget dépassé",
+      "reading": "budget {{budget}} moins dépensé {{spent}}, égale {{result}}.",
+      "readingPurses": "caisse entreprise {{company}} plus caisse personnelle {{personal}} plus hors caisse {{unassigned}}, égale {{result}}.",
+      "madeOf": "Dépensé {{spent}}, dont",
+      "purseCompany_one": "Caisse entreprise · {{count}} dépense",
+      "purseCompany_other": "Caisse entreprise · {{count}} dépenses",
+      "pursePersonal_one": "Caisse personnelle · {{count}} dépense",
+      "pursePersonal_other": "Caisse personnelle · {{count}} dépenses",
+      "purseNone_one": "Hors caisse · {{count}} dépense",
+      "purseNone_other": "Hors caisse · {{count}} dépenses",
+      "purseCompanyName": "Caisse entreprise",
+      "pursePersonalName": "Caisse personnelle",
+      "purseNoneName": "Hors caisse",
+      "purseCount_one": "{{count}} dépense",
+      "purseCount_other": "{{count}} dépenses",
+      "cashAdvance": "La case « Caisse entreprise » indique Dépensé {{tileSpent}} car elle compte aussi {{advance}} d’avance en espèces. Une avance en espèces n’est pas encore une dépense : elle n’est pas dans {{spent}}.",
+      "wages": "Les salaires ne comptent dans « Dépensé » qu’une fois payés. Salaires à payer {{amount}} : pas dans ce chiffre.",
+      "wagesPaidOnly": "Les salaires ne comptent dans « Dépensé » qu’une fois payés.",
+      "seeExpenses": "Voir les dépenses"
     }
   },
   "s3mob14FourMonths": {
