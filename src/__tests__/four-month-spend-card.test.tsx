@@ -347,6 +347,10 @@ describe("FourMonthSpendCard (S3-MOB-14, po.md §17.9)", () => {
       expect.objectContaining({ minHeight: 48 }),
     );
     await fireEvent.press(header);
+    // The sheet itself gives no inset: the table keeps 16 from both edges, as every sheet.
+    expect(screen.getByTestId("home-four-months-table").props.style).toEqual(
+      expect.objectContaining({ padding: 16 }),
+    );
     const sept = screen.getByTestId("home-four-months-table-2026-09");
     expect(sept).toHaveTextContent(
       `09/2026${formatMoney(34973.48)}Nhân công${formatMoney(26000)}Vật tư & dịch vụ${formatMoney(8900)}Khác${formatMoney(73.48)}`,

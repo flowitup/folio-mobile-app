@@ -302,7 +302,12 @@ export function FourMonthSpendCard({
             testID="home-four-months-total"
           />
           <Sheet ref={sheet} title={t("s3mob14FourMonths.title")}>
-            <View testID="home-four-months-table" style={{ gap: 16 }}>
+            {/* The sheet gives its children no inset (as every other sheet, `p-4`): without
+                it the months and amounts touched both edges of the screen. */}
+            <View
+              testID="home-four-months-table"
+              style={{ gap: 16, padding: 16 }}
+            >
               <Text
                 style={{
                   fontFamily: "Inter_400Regular",
