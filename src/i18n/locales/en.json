@@ -2446,7 +2446,6 @@
     "monthTick": "{{n}}",
     "yearNote": "Tap a column to see the amount to the cent.",
     "pending": "Waiting for refund",
-    "notSummed": "Two separate figures, not added up.",
     "byType": "Spend by type",
     "typeHint": "Open the ledger for this type",
     "shareBelowOne": "< 1 %",

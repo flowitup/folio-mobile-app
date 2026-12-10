@@ -324,9 +324,8 @@ describe("Chi phí › Biểu đồ · Đang chờ hoàn", () => {
     expect(
       screen.getByTestId("expense-chart-refund-bank-amount"),
     ).toHaveTextContent(formatMoney(1977.96));
-    expect(screen.getByTestId("expense-chart-refunds-note")).toHaveTextContent(
-      "Hai số riêng, không cộng.",
-    );
+    // No "không cộng" line under the two tiles (owner, Part C row 5).
+    expect(screen.queryByTestId("expense-chart-refunds-note")).toBeNull();
     // 1 584,60 + 1 977,96 = 3 562,56 and 3 + 5 = 8: neither is on the screen.
     const text = allText();
     expect(text).not.toContain(formatMoney(3562.56));

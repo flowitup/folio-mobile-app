@@ -1080,11 +1080,6 @@ function RefundsCard({
           />
         ))}
       </View>
-      <View style={{ marginTop: 8 }}>
-        <Note testID="expense-chart-refunds-note">
-          {t("expenseCharts.notSummed")}
-        </Note>
-      </View>
     </Card>
   );
 }

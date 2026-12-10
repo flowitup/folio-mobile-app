@@ -2446,7 +2446,6 @@
     "monthTick": "T{{n}}",
     "yearNote": "Chạm một cột để xem số đúng đến xu.",
     "pending": "Đang chờ hoàn",
-    "notSummed": "Hai số riêng, không cộng.",
     "byType": "Chi theo loại",
     "typeHint": "Mở Sổ chi của loại này",
     "shareBelowOne": "< 1 %",

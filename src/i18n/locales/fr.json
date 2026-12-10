@@ -2446,7 +2446,6 @@
     "monthTick": "{{n}}",
     "yearNote": "Touchez une colonne pour voir le montant au centime.",
     "pending": "En attente de remboursement",
-    "notSummed": "Deux montants distincts, non additionnés.",
     "byType": "Dépenses par type",
     "typeHint": "Ouvrir le journal de ce type",
     "shareBelowOne": "< 1 %",
