@@ -93,7 +93,7 @@ describe("button look (design spec §2.1)", () => {
     expect(flat(button).backgroundColor).toBe(LIGHT.paper2);
     expect(flat(screen.getByTestId("btn-label")).color).toBe(LIGHT.muted);
     expect(button.props.accessibilityState).toMatchObject({ disabled: true });
-    fireEvent.press(button);
+    await fireEvent.press(button);
     expect(onPress).not.toHaveBeenCalled();
   });
 
@@ -112,7 +112,7 @@ describe("button look (design spec §2.1)", () => {
       busy: true,
       disabled: true,
     });
-    fireEvent.press(button);
+    await fireEvent.press(button);
     expect(onPress).not.toHaveBeenCalled();
   });
 

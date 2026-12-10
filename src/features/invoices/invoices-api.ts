@@ -38,6 +38,12 @@ export type InvoiceListResponse = {
    * it to its spend, as on the web. Absent on older backends.
    */
   company_cash_advanced_total?: number;
+  /**
+   * Spend by purse and, inside each purse, by type: totals and counts. Read as received by
+   * `pursesFromAnswer` (the home (i) sheet) and `pursesByTypeFromAnswer` (Chi phí › Biểu đồ).
+   * Absent on older backends.
+   */
+  spent_by_purse_and_type?: unknown;
 } & BankCreditMeta;
 
 /**

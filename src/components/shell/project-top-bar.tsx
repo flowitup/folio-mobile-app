@@ -86,9 +86,13 @@ export function ProjectTopBar({ tone = "paper" }: Props) {
           <Avatar name={tileName} initial={tileInitial} size={28} square />
         )}
         <View className="min-w-0 flex-1">
+          {/* Wave 9 (Android round 4): one line cut "Nhà 5 – Vitr…" at 360 dp and "Montreuil – …"
+              at 150 %; a long name now wraps onto a second line (still capped there), the bar
+              growing by that line. The width is held by `min-w-0 flex-1`, not by the cap. */}
           <Text
+            testID="project-top-bar-name"
             className={`font-sans-semibold text-[15px] ${ink ? "text-on-ink-block" : "text-ink"}`}
-            numberOfLines={1}
+            numberOfLines={2}
           >
             {project
               ? projectDisplayName(project)

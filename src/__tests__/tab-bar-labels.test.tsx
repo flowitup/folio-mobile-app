@@ -250,8 +250,11 @@ describe.each(["light", "dark"] as const)("%s colours", (scheme) => {
       "Inter_500Medium",
     );
     const pill = flat(screen.getByTestId("floating-tab-bar-pill"));
+    // P1: inactive labels white on the light bar, #e6efdc on the dark one.
+    expect(colors.mark).toBe(scheme === "dark" ? "#e6efdc" : "#ffffff");
     if (scheme === "dark") {
-      expect(pill).toMatchObject({ borderWidth: 1, borderColor: "#5d7350" });
+      // P1-final.md §3 rule 4: the 1 px edge carries the dark bar (5.26:1 on the page).
+      expect(pill).toMatchObject({ borderWidth: 1, borderColor: "#71905f" });
       expect(pill.boxShadow).toBeUndefined();
     } else {
       expect(pill.borderWidth).toBeUndefined();

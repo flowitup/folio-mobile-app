@@ -48,7 +48,14 @@ export function emptyBreakdown(): PurseBreakdown {
   };
 }
 
-export function buildPursesSummary(invoices: Invoice[]): PursesSummary {
+/**
+ * `lookup` is where a return finds the invoice it refunds, for its type: the list itself, or the
+ * whole list when `invoices` is a part of it (one year of the charts).
+ */
+export function buildPursesSummary(
+  invoices: Invoice[],
+  lookup: Invoice[] = invoices,
+): PursesSummary {
   const company = emptyBreakdown();
   const personal = emptyBreakdown();
   const unassigned = emptyBreakdown();
@@ -86,7 +93,7 @@ export function buildPursesSummary(invoices: Invoice[]): PursesSummary {
     }
   }
 
-  const byId = new Map(invoices.map((i) => [i.id, i]));
+  const byId = new Map(lookup.map((i) => [i.id, i]));
   let returnsTotal = 0;
   for (const ref of invoices) {
     if (ref.type !== "return") continue;

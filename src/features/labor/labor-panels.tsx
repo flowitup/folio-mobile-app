@@ -309,10 +309,10 @@ export function LaborDayCard({
           testID="day-log"
           accessibilityRole="button"
           onPress={onLog}
-          className="mt-3.5 h-11 flex-row items-center justify-center gap-2 rounded-xl bg-ink active:opacity-70"
+          className="mt-3.5 min-h-11 flex-row items-center justify-center gap-2 rounded-xl bg-ink px-3 py-2 active:opacity-70"
         >
           <Icon name="check" size={15} color={tokens.onInk} />
-          <Text className="font-sans-semibold text-[14px] text-on-ink">
+          <Text className="shrink text-center font-sans-semibold text-[14px] text-on-ink">
             {t("labor.calendar.logDay")}
           </Text>
         </Pressable>
@@ -415,9 +415,9 @@ export function WorkersPanel({
           testID="worker-add"
           accessibilityRole="button"
           onPress={onAdd}
-          className="h-[46px] items-center justify-center rounded-[14px] border-[1.5px] border-dashed border-line-2 active:opacity-70"
+          className="min-h-[46px] items-center justify-center rounded-[14px] border-[1.5px] border-dashed border-line-2 px-3 py-2 active:opacity-70"
         >
-          <Text className="font-sans-medium text-[14px] text-accent-ink">
+          <Text className="text-center font-sans-medium text-[14px] text-accent-ink">
             + {t("labor.workers.add")}
           </Text>
         </Pressable>
@@ -527,9 +527,9 @@ export function PaymentsPanel({
           testID="payment-record-all"
           accessibilityRole="button"
           onPress={onRecord}
-          className="h-12 items-center justify-center rounded-[14px] bg-ink active:opacity-70"
+          className="min-h-12 items-center justify-center rounded-[14px] bg-ink px-3 py-2 active:opacity-70"
         >
-          <Text className="font-sans-semibold text-[15px] text-on-ink">
+          <Text className="text-center font-sans-semibold text-[15px] text-on-ink">
             {t("labor.payments.record")} · {formatMoney(totalDue)}
           </Text>
         </Pressable>

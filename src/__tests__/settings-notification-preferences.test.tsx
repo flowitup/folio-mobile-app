@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { fireEvent, render, screen } from "@testing-library/react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import type { Metrics } from "react-native-safe-area-context";
 
@@ -58,9 +58,7 @@ let mockChatFeature = true;
 /** Answers GET /notifications/preferences with `prefs`, and GET /features with the flag. */
 function serve(prefs: unknown) {
   mockGet.mockImplementation(async (path: string) =>
-    path === "/api/v1/features"
-      ? { data: { chat: mockChatFeature } }
-      : prefs,
+    path === "/api/v1/features" ? { data: { chat: mockChatFeature } } : prefs,
   );
 }
 
@@ -97,9 +95,7 @@ describe("Settings → Notifications", () => {
     await renderScreen();
 
     const tasks = await screen.findByTestId("notification-pref-tasks");
-    await act(async () => {
-      fireEvent(tasks, "valueChange", false);
-    });
+    await fireEvent(tasks, "valueChange", false);
 
     expect(mockPut).toHaveBeenCalledWith("/api/v1/notifications/preferences", {
       body: { tasks: false },
@@ -124,9 +120,7 @@ describe("Settings → Notifications", () => {
     await renderScreen();
 
     const billing = await screen.findByTestId("notification-pref-billing");
-    await act(async () => {
-      fireEvent(billing, "valueChange", false);
-    });
+    await fireEvent(billing, "valueChange", false);
 
     expect(
       (await screen.findByTestId("notification-pref-billing")).props.value,

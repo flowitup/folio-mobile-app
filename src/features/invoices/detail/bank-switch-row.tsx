@@ -143,7 +143,7 @@ export function SwitchLook({
     >
       <View
         className="h-[27px] w-[27px] rounded-full"
-        style={{ backgroundColor: "#ffffff" }}
+        style={{ backgroundColor: tokens.card }}
       />
     </View>
   );

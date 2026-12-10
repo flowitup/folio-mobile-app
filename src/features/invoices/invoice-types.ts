@@ -326,4 +326,9 @@ export interface RefundableSummary {
   refunded_by_bank: number;
   /** Overlap: expenses refunded by both sides (already included in each figure above). */
   refunded_by_both: number;
+  /**
+   * What the bank still owes ("Chờ ngân hàng hoàn"): every tracked expense the bank has not
+   * refunded. It overlaps `refundable_amount` (what the company still owes): never add the two.
+   */
+  bank_outstanding?: number;
 }

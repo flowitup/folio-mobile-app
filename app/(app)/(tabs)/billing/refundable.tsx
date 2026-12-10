@@ -1,5 +1,5 @@
 import type { BottomSheetModal } from "@gorhom/bottom-sheet";
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
 import {
@@ -27,6 +27,7 @@ import { Sheet } from "@/components/ui/sheet";
 import { showToast } from "@/components/ui/toast";
 import { SearchInput } from "@/components/ui/input";
 import {
+  useRefundChannelCount,
   useRefundableCandidates,
   useRefundableExpenses,
   useSetRefundable,
@@ -43,12 +44,13 @@ import type {
 } from "@/features/invoices/invoice-types";
 import { openAttachment } from "@/features/invoices/invoices-api";
 import { formatDate } from "@/lib/format/date";
-import { formatMoney } from "@/lib/format/money";
+import { formatMoney, formatPercent } from "@/lib/format/money";
 import { refundSplit } from "@/lib/invoices/refund-split";
 import { useRefetchOnFocus } from "@/lib/query/use-refetch-on-focus";
 import { ApiError } from "@/lib/query/api-error";
 import { apiErrorMessage } from "@/lib/query/api-error-message";
 import { useDebouncedValue } from "@/lib/hooks/use-debounced-value";
+import { useLargeText } from "@/lib/hooks/use-large-text";
 import { useOpeningFile } from "@/lib/files/use-opening-file";
 import { refreshKeys, usePullToRefresh } from "@/lib/query/use-pull-to-refresh";
 
@@ -98,8 +100,30 @@ export default function RefundableExpensesScreen() {
     typeof requestedCompany === "string" && requestedCompany ? requestedCompany : null,
   );
   const expenses = useRefundableExpenses(companyId, access.allowed);
+  // S4-H-3 (J3-044): how many expenses each channel still owes, counted by the server.
+  const companyPendingCount = useRefundChannelCount(
+    "company",
+    companyId,
+    access.allowed,
+  );
+  const bankPendingCount = useRefundChannelCount(
+    "bank",
+    companyId,
+    access.allowed,
+  );
+  // From the phone's large text on (S3-MOB-6's threshold), the two pending figures stack: at
+  // 360 dp and 150 % a half-width card is too narrow for "12 029,19 €" (po.md §8.2).
+  const largeText = useLargeText();
+  const refetchExpenses = expenses.refetch;
+  const refetchCompanyCount = companyPendingCount.refetch;
+  const refetchBankCount = bankPendingCount.refetch;
+  const refetchAll = useCallback(() => {
+    void refetchExpenses();
+    void refetchCompanyCount();
+    void refetchBankCount();
+  }, [refetchExpenses, refetchCompanyCount, refetchBankCount]);
   // `refetch()` runs even a disabled query, so the focus hook has to respect the gate too.
-  useRefetchOnFocus(access.allowed ? expenses.refetch : NOOP_REFETCH);
+  useRefetchOnFocus(access.allowed ? refetchAll : NOOP_REFETCH);
   const pullToRefresh = usePullToRefresh(
     [refreshKeys.billing, refreshKeys.companies],
     { refetch: [refreshUser] },
@@ -254,16 +278,73 @@ export default function RefundableExpensesScreen() {
           />
         ) : null}
         {summary && split ? (
+          // S4-H-3 (J3-044): what is still owed comes first, as two figures side by side with
+          // the words of the home and the web, each with its own amount and its own count from
+          // the server. They overlap, so they are never added together and never one figure.
+          // With large text they stack, each at the full width, so no amount is ever cut.
+          <View
+            testID="refund-pending-pair"
+            className={largeText ? "mb-2 gap-2" : "mb-2 flex-row gap-2"}
+          >
+            {(
+              [
+                [
+                  "companyPending",
+                  t("homeNeedsAction.companyRefund"),
+                  summary.refundable_amount,
+                  companyPendingCount.data,
+                ],
+                [
+                  "bankPending",
+                  t("homeNeedsAction.bankRefund"),
+                  summary.bank_outstanding,
+                  bankPendingCount.data,
+                ],
+              ] as const
+            ).map(([key, label, value, count]) =>
+              value === undefined ? null : (
+                <Card
+                  key={key}
+                  testID={`summary-${key}`}
+                  className={largeText ? undefined : "flex-1"}
+                >
+                  <Text className="text-xs text-muted-foreground">{label}</Text>
+                  <Text
+                    testID={`summary-${key}-amount`}
+                    className="text-base font-semibold text-primary"
+                  >
+                    {formatMoney(value)}
+                  </Text>
+                  {/* No count until the server gave one: never a 0 as a fact. */}
+                  {count !== undefined ? (
+                    <Text
+                      testID={`summary-${key}-count`}
+                      className="text-xs text-muted-foreground"
+                    >
+                      {t("expenses.itemsCount", { count })}
+                    </Text>
+                  ) : null}
+                </Card>
+              ),
+            )}
+          </View>
+        ) : null}
+        {summary && split ? (
+          // Refunded so far: the total of both flows on its own line, then its two parts.
           <View className="mb-3 flex-row flex-wrap gap-2">
             {(
               [
                 ["refundedTotal", split.totalFlows],
                 ["refundedByCompany", summary.refunded_by_company],
                 ["refundedByBank", summary.refunded_by_bank],
-                ["toRefund", summary.refundable_amount],
               ] as const
             ).map(([key, value]) => (
-              <Card key={key} className="min-w-[45%] flex-1">
+              <Card
+                key={key}
+                className={
+                  key === "refundedTotal" ? "w-full" : "min-w-[45%] flex-1"
+                }
+              >
                 <Text className="text-xs text-muted-foreground">
                   {t(`billing.refundable.summary.${key}`)}
                 </Text>
@@ -296,8 +377,9 @@ export default function RefundableExpensesScreen() {
             </View>
             <View className="mt-1 flex-row justify-between gap-2">
               <Text className="font-sans text-xs text-muted">
-                {t("billing.refundable.summary.companyShare", {
-                  percent: split.companyPercent,
+                {/* C6: "43 %" through the shared format (S4-H-3, J3-044). */}
+                {t("s4h3RefundShare.company", {
+                  percent: formatPercent(split.companyPercent),
                 })}
               </Text>
               {summary.refunded_by_both > 0 ? (
@@ -305,14 +387,14 @@ export default function RefundableExpensesScreen() {
                   testID="refund-split-both"
                   className="font-sans text-xs text-muted"
                 >
-                  {t("billing.refundable.summary.bothShare", {
-                    percent: split.bothPercent,
+                  {t("s4h3RefundShare.both", {
+                    percent: formatPercent(split.bothPercent),
                   })}
                 </Text>
               ) : null}
               <Text className="font-sans text-xs text-muted">
-                {t("billing.refundable.summary.bankShare", {
-                  percent: split.bankPercent,
+                {t("s4h3RefundShare.bank", {
+                  percent: formatPercent(split.bankPercent),
                 })}
               </Text>
             </View>

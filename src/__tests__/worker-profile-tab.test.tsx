@@ -231,8 +231,10 @@ describe("worker profile tab", () => {
       "+33 6 12 34 56 78",
     );
     // No `current_daily_rate` in the payload: resolved from the latest change effective today.
-    expect(await screen.findByTestId("worker-profile-rate")).toHaveTextContent(
-      formatMoney(170),
+    await waitFor(() =>
+      expect(screen.getByTestId("worker-profile-rate")).toHaveTextContent(
+        formatMoney(170),
+      ),
     );
     // Read-only: a member never writes a rate change from here.
     expect(mockPost).not.toHaveBeenCalled();
@@ -303,16 +305,20 @@ describe("worker profile tab", () => {
   it("trusts the backend's current_daily_rate when it carries an amount", async () => {
     mockWorkers = [{ ...MINH, current_daily_rate: 165 }];
     await renderWithProviders(<LaborTab />);
-    expect(await screen.findByTestId("worker-profile-rate")).toHaveTextContent(
-      formatMoney(165),
+    await waitFor(() =>
+      expect(screen.getByTestId("worker-profile-rate")).toHaveTextContent(
+        formatMoney(165),
+      ),
     );
   });
 
   it("ignores the schema's 0 default for current_daily_rate and resolves the rate from the history", async () => {
     mockWorkers = [{ ...MINH, current_daily_rate: 0 }];
     await renderWithProviders(<LaborTab />);
-    expect(await screen.findByTestId("worker-profile-rate")).toHaveTextContent(
-      formatMoney(170),
+    await waitFor(() =>
+      expect(screen.getByTestId("worker-profile-rate")).toHaveTextContent(
+        formatMoney(170),
+      ),
     );
   });
 

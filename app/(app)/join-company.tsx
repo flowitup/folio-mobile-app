@@ -11,6 +11,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useAuth } from "@/auth/auth-context";
+import { SignOutConfirmDialog } from "@/components/auth/sign-out-confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Eyebrow } from "@/components/ui/typography";
 import {
@@ -37,6 +38,8 @@ export default function JoinCompanyScreen() {
   const join = useJoinCompanyByCode();
   const [raw, setRaw] = useState("");
   const [error, setError] = useState<string | null>(null);
+  // S4-H-5: "Đăng xuất" asks first, with the account sheet's own dialog (Android Back cancels).
+  const [confirmingSignOut, setConfirmingSignOut] = useState(false);
   const code = normalizeJoinCode(raw);
   const canJoin = code.length >= 4 && !join.isPending;
   const hasCompany = (companies.data?.length ?? 0) > 0;
@@ -155,7 +158,7 @@ export default function JoinCompanyScreen() {
           <Pressable
             testID="join-sign-out"
             accessibilityRole="button"
-            onPress={() => void signOut()}
+            onPress={() => setConfirmingSignOut(true)}
             hitSlop={8}
           >
             <Text className="font-sans text-[13px] text-negative">
@@ -165,6 +168,16 @@ export default function JoinCompanyScreen() {
         </View>
         {hasCompany ? null : <LanguageChips className="mt-6" />}
       </KeyboardAvoidingView>
+      {/* Mounted only while asked, as on the account sheet and in Cài đặt. */}
+      {confirmingSignOut ? (
+        <SignOutConfirmDialog
+          onCancel={() => setConfirmingSignOut(false)}
+          onConfirm={() => {
+            setConfirmingSignOut(false);
+            void signOut();
+          }}
+        />
+      ) : null}
     </SafeAreaView>
   );
 }

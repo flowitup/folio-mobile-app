@@ -33,6 +33,7 @@ import { useCompanyListsGate } from "@/features/labor/use-worker-mode";
 import { isHexColor, laborRoleLabel } from "@/lib/labor/labor-role-label";
 import { useRefetchOnFocus } from "@/lib/query/use-refetch-on-focus";
 import { refreshKeys, usePullToRefresh } from "@/lib/query/use-pull-to-refresh";
+import { useTokens } from "@/theme/tokens";
 
 /** The API's limit on a role name. */
 const NAME_MAX = 100;
@@ -49,6 +50,7 @@ const anyCompany = () => true;
  */
 export default function LaborRolesScreen() {
   const { t } = useTranslation();
+  const tokens = useTokens();
   const { user, refreshUser } = useAuth();
   const { companies, eligible, selected, setCompanyId } =
     useSettingsCompany(anyCompany);
@@ -222,7 +224,9 @@ export default function LaborRolesScreen() {
                   borderRadius: 16,
                   backgroundColor: value,
                   borderWidth: color === value ? 3 : 1,
-                  borderColor: color === value ? "#171717" : "#e5e5e5",
+                  // The selection edge in the palette's colours (S3-MOB-16): ink on the chosen
+                  // swatch, the hairline on the others; the swatches are role colours (data).
+                  borderColor: color === value ? tokens.ink : tokens.line,
                 }}
               />
             ))}

@@ -1,10 +1,18 @@
-import { useMemo, useState } from "react";
+import type { BottomSheetModal } from "@gorhom/bottom-sheet";
+import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Platform, Pressable, Text, View } from "react-native";
 
 import { Icon } from "@/components/ui/icon";
 import { Card, EmptyState, ErrorState } from "@/components/ui/primitives";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  ExplainerLink,
+  ExplainerNote,
+  ExplainerSheet,
+  ExplainerTrigger,
+} from "@/features/explainer/explainer-sheet";
+import { wagesExplainer } from "@/features/explainer/wages-explainer";
 import type { Worker } from "@/features/labor/labor-types";
 import {
   owedAmount,
@@ -15,10 +23,12 @@ import {
 import type { OwedWorker } from "@/features/labor/owed-api";
 import {
   capitalizeFirst,
+  formatDate,
   formatMonth,
   formatMonthName,
 } from "@/lib/format/date";
 import { formatMoney } from "@/lib/format/money";
+import { useLargeText } from "@/lib/hooks/use-large-text";
 import { useRefetchOnFocus } from "@/lib/query/use-refetch-on-focus";
 import { useTokens } from "@/theme/tokens";
 
@@ -58,6 +68,23 @@ export function OwedRow({
   testID: string;
 }) {
   const tokens = useTokens();
+  // Wave 9 (iOS Larger Text, Android 150 %): beside the amount the name had a few letters of
+  // width and broke inside a word ("Luca / s D…"); from that size on the amount goes under the
+  // name and months, and the name has the row's width.
+  const stacked = useLargeText();
+  const amountText = amount ? (
+    <Text
+      testID={`amount-${testID}`}
+      numberOfLines={1}
+      style={{
+        ...AMOUNT_STYLE,
+        color: tokens.ink,
+        marginTop: stacked ? 2 : undefined,
+      }}
+    >
+      {amount}
+    </Text>
+  ) : null;
   return (
     <Pressable
       testID={testID}
@@ -80,7 +107,7 @@ export function OwedRow({
         borderTopColor: tokens.line,
       }}
     >
-      <View style={{ flex: 1 }}>
+      <View testID={`main-${testID}`} style={{ flex: 1 }}>
         <Text
           numberOfLines={2}
           style={{
@@ -105,12 +132,9 @@ export function OwedRow({
             {caption}
           </Text>
         ) : null}
+        {stacked ? amountText : null}
       </View>
-      {amount ? (
-        <Text numberOfLines={1} style={{ ...AMOUNT_STYLE, color: tokens.ink }}>
-          {amount}
-        </Text>
-      ) : null}
+      {stacked ? null : amountText}
       <Icon name="chevron-right" size={20} color={tokens.muted} />
     </Pressable>
   );
@@ -129,15 +153,22 @@ export function OwedWorkersList({
   projectId,
   workers,
   onOpenWorker,
+  siteName,
+  onOpenPayments,
 }: {
   projectId: string;
   /** The site's workers, inactive ones included (today's picker): the "Đã trả đủ" group. */
   workers: Worker[] | undefined;
   onOpenWorker: (workerId: string) => void;
+  /** The site's name, for the (i) sheet's sub-line "Lương chưa trả · {site} · {ngày}". */
+  siteName?: string;
+  /** Opens Nhân công › Thanh toán: the sheet's link "Xem các lần trả lương". */
+  onOpenPayments?: () => void;
 }) {
   const { t } = useTranslation();
   const tokens = useTokens();
   const owed = useOwedWorkers(projectId);
+  const explainerRef = useRef<BottomSheetModal>(null);
   useRefetchOnFocus(owed.refetch);
   const [settledOpen, setSettledOpen] = useState(false);
 
@@ -250,26 +281,53 @@ export function OwedWorkersList({
 
   const total = owedAmount(owed.data?.total_owed);
   const asOf = owed.data?.as_of ?? "";
+  const totalText = formatMoney(total);
+  // The (i) of "Lương chưa trả" (S3-MOB-13; po.md §11.4 row 7): at the end of this total line,
+  // its own 44 pt / 48 dp target outside every row. The parts come from the same answer as the
+  // line (`by_month`), the result is the line's own amount string.
+  const wages = owed.data
+    ? wagesExplainer(owed.data, totalText, t)
+    : { equation: { ok: false as const }, reading: "", notInSum: null };
+  const figureName = t("explainer.wages.figure");
+  const closeThen = (next?: () => void) => {
+    explainerRef.current?.dismiss();
+    next?.();
+  };
   return (
     <View testID="owed-list">
       <Card radius={16}>
-        <Text
-          testID="owed-total"
-          accessibilityRole="header"
+        <View
           style={{
-            fontFamily: "Inter_600SemiBold",
-            fontSize: 16,
-            lineHeight: 22,
-            color: tokens.ink,
-            fontVariant: ["tabular-nums"],
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 4,
             marginBottom: 4,
           }}
         >
-          {t("owedWorkers.totalLine", {
-            amount: formatMoney(total),
-            count: rows.length,
-          })}
-        </Text>
+          <Text
+            testID="owed-total"
+            accessibilityRole="header"
+            style={{
+              flex: 1,
+              fontFamily: "Inter_600SemiBold",
+              fontSize: 16,
+              lineHeight: 22,
+              color: tokens.ink,
+              fontVariant: ["tabular-nums"],
+            }}
+          >
+            {t("owedWorkers.totalLine", {
+              amount: totalText,
+              count: rows.length,
+            })}
+          </Text>
+          <ExplainerTrigger
+            testID="owed-total-explainer"
+            name={figureName}
+            color={tokens.ink}
+            onPress={() => explainerRef.current?.present()}
+          />
+        </View>
         {rows.map((w: OwedWorker, index) => {
           const months = unpaidMonths(w);
           const caption =
@@ -290,6 +348,31 @@ export function OwedWorkersList({
         })}
       </Card>
       {settledRow}
+      <ExplainerSheet
+        ref={explainerRef}
+        name={figureName}
+        context={
+          siteName ? `${siteName} · ${formatDate(asOf)}` : formatDate(asOf)
+        }
+        equation={wages.equation}
+        reading={wages.reading}
+        onRetry={() => void owed.refetch()}
+      >
+        {wages.notInSum ? (
+          <ExplainerNote
+            testID="explainer-wages-not-in-sum"
+            label={t("explainer.notInSum")}
+            text={wages.notInSum}
+          />
+        ) : null}
+        {onOpenPayments ? (
+          <ExplainerLink
+            testID="explainer-wages-see-payments"
+            label={t("explainer.wages.seePayments")}
+            onPress={() => closeThen(onOpenPayments)}
+          />
+        ) : null}
+      </ExplainerSheet>
     </View>
   );
 }

@@ -3,10 +3,18 @@ import { Text, View } from "react-native";
 
 import { Card } from "@/components/ui/primitives";
 import { formatMoney } from "@/lib/format/money";
+import { useCapitalMarkRoom } from "@/lib/hooks/use-capital-mark-room";
 
 import type { ChiffrageArticle, ChiffrageTree } from "./chiffrage-types";
 
 const MAX_ALERTS = 6;
+
+/**
+ * `text-xs` on a phone: 0.75 rem, and NativeWind's rem is 14. Two uppercase labels here hold a
+ * capital with two marks above it ("CHÊNH LỆCH PHẦN ĐÃ MUA", "CẦN CHÚ Ý"): they take the room
+ * above their line that the home hero's label takes, so iOS draws the marks whole.
+ */
+const LABEL_SIZE = 10.5;
 
 type Tone = "bad" | "warn" | "good" | "mute";
 type Alert = { key: string; tone: Tone; text: string };
@@ -33,6 +41,7 @@ const dotColor: Record<Tone, string> = {
  */
 export function ChiffrageDashboard({ tree }: { tree: ChiffrageTree }) {
   const { t } = useTranslation();
+  const labelRoom = useCapitalMarkRoom(LABEL_SIZE);
   const boughtArticles = tree.postes
     .flatMap((p) => p.articles)
     .filter((a) => a.purchased);
@@ -133,6 +142,7 @@ export function ChiffrageDashboard({ tree }: { tree: ChiffrageTree }) {
             <Text
               testID="chiffrage-section-gap-label"
               className="flex-shrink text-right text-xs uppercase text-muted-foreground"
+              style={labelRoom}
             >
               {t("chiffrage.dashGapLabel")}
             </Text>
@@ -183,7 +193,11 @@ export function ChiffrageDashboard({ tree }: { tree: ChiffrageTree }) {
       ) : null}
       {tree.postes.length > 0 ? (
         <Card className="mb-3" testID="chiffrage-attention">
-          <Text className="mb-2 text-xs uppercase text-muted-foreground">
+          <Text
+            testID="chiffrage-attention-label"
+            className="mb-2 text-xs uppercase text-muted-foreground"
+            style={labelRoom}
+          >
             {t("chiffrage.dashAttention")} ({alerts.length})
           </Text>
           {shown.length === 0 ? (

@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { fireEvent, screen, waitFor } from "@testing-library/react-native";
 
 import BillingHub from "../../app/(app)/(tabs)/billing/index";
 import {
@@ -93,11 +93,9 @@ describe("Billing hub search", () => {
     );
     expect(screen.queryByTestId(`billing-doc-${PAGE_TWO_DOC.id}`)).toBeNull();
 
-    await act(async () => {
-      fireEvent.changeText(screen.getByTestId("billing-search"), "z");
-      fireEvent.changeText(screen.getByTestId("billing-search"), "zu");
-      fireEvent.changeText(screen.getByTestId("billing-search"), "zulu");
-    });
+    await fireEvent.changeText(screen.getByTestId("billing-search"), "z");
+    await fireEvent.changeText(screen.getByTestId("billing-search"), "zu");
+    await fireEvent.changeText(screen.getByTestId("billing-search"), "zulu");
 
     await waitFor(() =>
       expect(screen.getByTestId(`billing-doc-${PAGE_TWO_DOC.id}`)).toBeTruthy(),

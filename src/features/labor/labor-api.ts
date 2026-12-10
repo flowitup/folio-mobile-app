@@ -329,6 +329,7 @@ export function useSelfLogAttendance(projectId: string) {
       ),
     invalidates: ownAttendanceInvalidations(projectId),
     successMessage: t("worker.logged"),
+    haptic: "success",
   });
 }
 
@@ -351,6 +352,7 @@ export function useEditOwnAttendance(projectId: string) {
       ),
     invalidates: ownAttendanceInvalidations(projectId),
     successMessage: t("worker.editSent"),
+    haptic: "success",
   });
 }
 
@@ -413,6 +415,7 @@ export function useBulkLog(projectId: string) {
       ),
     invalidates: laborInvalidations(projectId),
     successMessage: t("labor.log.saved"),
+    haptic: "success",
   });
 }
 
@@ -434,6 +437,7 @@ export function useUpdateAttendance(projectId: string) {
       ),
     invalidates: laborInvalidations(projectId),
     successMessage: t("common.saved"),
+    haptic: "success",
   });
 }
 

@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/primitives";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { PendingRefunds } from "@/lib/dashboard/overview-metrics";
 import { formatMoney } from "@/lib/format/money";
+import { useLargeText } from "@/lib/hooks/use-large-text";
 import { useTokens } from "@/theme/tokens";
 
 type Props = {
@@ -165,9 +166,24 @@ function NeedsActionRow({
   children,
 }: RowProps) {
   const tokens = useTokens();
+  // Wave 9 (Android 150 % at 360 dp, French): beside the amount the title had too little width
+  // for a whole word ("Rembou / rsable"); from that text size on the amount goes under the
+  // caption and the title has the row's width.
+  const stacked = useLargeText();
+  const amountText = (
+    <Text
+      testID={amountTestID}
+      className={`${stacked ? "mt-0.5" : "shrink-0"} font-mono-semibold text-[15px] leading-[20px] text-ink`}
+    >
+      {amount}
+    </Text>
+  );
   const content = (
     <>
-      <View className="min-w-0 flex-1">
+      <View
+        testID={pressTestID ? `main-${pressTestID}` : undefined}
+        className="min-w-0 flex-1"
+      >
         <Text className="font-sans-semibold text-[15px] leading-[20px] text-ink">
           {title}
         </Text>
@@ -177,14 +193,10 @@ function NeedsActionRow({
         >
           {caption}
         </Text>
+        {stacked ? amountText : null}
         {children}
       </View>
-      <Text
-        testID={amountTestID}
-        className="shrink-0 font-mono-semibold text-[15px] leading-[20px] text-ink"
-      >
-        {amount}
-      </Text>
+      {stacked ? null : amountText}
       {onPress ? (
         <Icon name="chevron-right" size={18} color={tokens.muted} />
       ) : (

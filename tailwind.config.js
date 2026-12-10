@@ -40,11 +40,11 @@ module.exports = {
         "ink-block": "#1a1a1a",
         "on-ink-block": "#f5f1ea",
         "on-ink-block-2": "#d9d2c5",
-        "ink-block-muted": "#b5ada0",
+        "ink-block-muted": "#b9b1a4",
         "ink-block-line": "#45403a",
         "ink-block-tile": "#2c2a26",
         "ink-block-accent": "#ee9552",
-        "ink-block-negative": "#d0785f",
+        "ink-block-negative": "#d9705f",
         // Legacy names still used by screens written before the design pass.
         primary: "var(--ink)",
         "primary-foreground": "var(--on-ink)",

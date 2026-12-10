@@ -57,6 +57,8 @@ describe("library search", () => {
     while (row && row.type !== "View") row = row.parent;
     expect(row).toBeTruthy();
     expect(within(row!).queryByTestId("library-search")).toBeNull();
-    expect(within(row!).getByTestId("library-import")).toBeTruthy();
+    // Import shows once the company's permissions have loaded (their own query): wait for
+    // it, or the check races that query when the suite runs under load.
+    expect(await within(row!).findByTestId("library-import")).toBeTruthy();
   });
 });

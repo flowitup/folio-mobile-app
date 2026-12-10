@@ -1,6 +1,6 @@
 import { Children, useState } from "react";
 import type { ReactNode } from "react";
-import { Platform, Text, View } from "react-native";
+import { Platform, Text, View, useWindowDimensions } from "react-native";
 
 import { kpiColumns } from "@/lib/dashboard/fit-figure";
 
@@ -15,13 +15,26 @@ type Props = {
 
 /**
  * A row of KPI cards that becomes two columns when three no longer fit their figures
- * (a 360 px phone, large text): the third card then spans the row below.
+ * (a 360 px phone, large text): the third card then spans the row below. When two do not fit
+ * either, each card takes the whole row. `minCardWidth` is measured at the default text size;
+ * the phone draws every figure `fontScale` times wider, so the row compares at that scale (F1).
  */
 export function KpiRow({ children, minCardWidth, testID }: Props) {
   const [width, setWidth] = useState(0);
+  const { fontScale } = useWindowDimensions();
   const items = Children.toArray(children).filter(Boolean);
-  const columns = kpiColumns(items.length, width, GAP, minCardWidth);
-  const basis = columns < items.length ? (width - GAP) / 2 : undefined;
+  const columns = kpiColumns(
+    items.length,
+    width,
+    GAP,
+    minCardWidth * Math.max(1, fontScale),
+  );
+  const basis =
+    columns < items.length
+      ? columns === 1
+        ? width
+        : (width - GAP) / 2
+      : undefined;
   return (
     <View
       testID={testID}

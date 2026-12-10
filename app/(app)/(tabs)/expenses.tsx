@@ -6,7 +6,8 @@ import { ActivityIndicator, Pressable, Text, View } from "react-native";
 
 import { ProjectTopBar } from "@/components/shell/project-top-bar";
 import { useChatFabReserve } from "@/components/shell/chat-fab";
-import { ChipRow } from "@/components/ui/chip";
+import { BUTTON_MIN_HEIGHT } from "@/components/ui/button";
+import { ChipRow, Segmented } from "@/components/ui/chip";
 import { Icon } from "@/components/ui/icon";
 import { InkFigure, InkSheetScreen } from "@/components/ui/ink-sheet-screen";
 import { MonthPicker, shortMonthLabel } from "@/components/ui/month-picker";
@@ -24,6 +25,8 @@ import {
   PurseCard,
   PurseCardRow,
 } from "@/features/invoices/expense-cards";
+import { companyPurseCardSpent } from "@/features/explainer/site-spent-explainer";
+import { ExpenseChartsView } from "@/features/invoices/expense-charts-view";
 import { InvoiceExportSheet } from "@/features/invoices/invoice-export-sheet";
 import type { InvoiceType } from "@/features/invoices/invoice-types";
 import { useInvoices } from "@/features/invoices/invoices-api";
@@ -42,18 +45,37 @@ import {
   shiftMonth,
 } from "@/lib/format/date";
 import { formatMoney } from "@/lib/format/money";
+import {
+  EXPENSE_PERIOD_ALL,
+  buildExpenseCharts,
+} from "@/lib/invoices/expense-charts";
 import { buildPursesSummary } from "@/lib/invoices/expense-purses";
 import {
   groupInvoicesByMonth,
   ledgerTypeOf,
 } from "@/lib/invoices/group-invoices-by-month";
 import { computeMonthToDateDelta } from "@/lib/dashboard/overview-metrics";
+import { buildSiteMoney } from "@/lib/dashboard/site-money";
 import { useRefetchOnFocus } from "@/lib/query/use-refetch-on-focus";
 import { DARK, INK_BLOCK, useTokens } from "@/theme/tokens";
 import { useInkStatusBar } from "@/theme/use-ink-status-bar";
 import { refreshKeys, usePullToRefresh } from "@/lib/query/use-pull-to-refresh";
 
 type Filter = "all" | Exclude<InvoiceType, "return">;
+/**
+ * Sprint 5 (owner's choice B, then 09/12/2026 23:50): the charts of the site, shown first, or
+ * the ledger as before. The switch lists them in that order: "Biểu đồ | Sổ chi".
+ */
+type ExpensesView = "ledger" | "charts";
+const EXPENSES_VIEWS: ExpensesView[] = ["charts", "ledger"];
+
+/**
+ * Wave 9 (Android round 4, uiautomator bounds): the ink header's "+ Chi phí" pill was 38 dp
+ * (`h-11`, 1rem = 14 pt on the phone). It is now drawn at least the platform's touch minimum
+ * (44 pt iOS, 48 dp Android and the web build), like the home hero's buttons (wave 7, item 5).
+ * Object style, never a function (css-interop).
+ */
+const ADD_EXPENSE_TOUCH = { minHeight: BUTTON_MIN_HEIGHT.sm } as const;
 
 const FILTERS: Filter[] = [
   "all",
@@ -82,8 +104,6 @@ function ExpensesTabContent() {
   useInkStatusBar(true);
   const { projectId, project } = useSelectedProject();
   const [filter, setFilter] = useState<Filter>("all");
-  // Opens on the business's (Paris) month, the one the overview calls "this month".
-  const [month, setMonth] = useState(() => businessToday().slice(0, 7));
   // A bar or a type tapped on the overview opens this tab on its month and type. The link
   // carries a changing `focus` nonce so the same bar tapped again re-applies them.
   const params = useLocalSearchParams<{
@@ -91,10 +111,22 @@ function ExpensesTabContent() {
     type?: string;
     focus?: string;
   }>();
+  // Opens on "Biểu đồ" (owner, 09/12/2026), for a caller who has the switch; a link to rows of
+  // the ledger (`focus`) opens "Sổ chi" from the first frame. The choice is not remembered
+  // from one visit to the next. Without the switch this state is not read: `chartsOn` is false.
+  const [view, setView] = useState<ExpensesView>(() =>
+    params.focus ? "ledger" : "charts",
+  );
+  // "Chi theo tháng" and the cards that follow it: every month since the first expense entered,
+  // one column per calendar month (owner, 10/12/2026: no year choice).
+  // Opens on the business's (Paris) month, the one the overview calls "this month".
+  const [month, setMonth] = useState(() => businessToday().slice(0, 7));
   useEffect(() => {
     if (!params.focus) return;
+    // The link is to rows of the ledger: it shows them, whatever view was left open.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setView("ledger");
     if (params.month && /^\d{4}-\d{2}$/.test(params.month))
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       setMonth(params.month);
     setFilter(
       params.type && (FILTERS as string[]).includes(params.type)
@@ -160,6 +192,22 @@ function ExpensesTabContent() {
       .filter((group) => group.invoices.length > 0);
   }, [rows, filter, month]);
   const summary = useMemo(() => buildPursesSummary(rows), [rows]);
+  // "Biểu đồ" is for a caller who sees the site's totals today (`project:view_budget`): a site
+  // manager keeps the page exactly as it was, with no switch and no new sum (owner's rule).
+  const chartsOn = canViewBudget && view === "charts";
+  const today = businessToday();
+  const charts = useMemo(
+    () =>
+      canViewBudget && invoices.data
+        ? buildExpenseCharts(
+            rows,
+            parseIsoDate(today) ?? new Date(),
+            invoices.data.spent_by_purse_and_type,
+            EXPENSE_PERIOD_ALL,
+          )
+        : null,
+    [canViewBudget, invoices.data, rows, today],
+  );
   const headline = useMemo(() => {
     // The figure above it is the month's SPEND — `expenseSubtotal` leaves the release
     // rows out — so the count beside it has to leave them out too, or a month with one
@@ -200,8 +248,102 @@ function ExpensesTabContent() {
     (meta?.funds_released_total ?? 0) - releasedPersonal;
   // Company purse spend = company-paid expenses + cash handed out to people (as on
   // the web): the handover left the company's hands, even though what it pays for
-  // is booked elsewhere. The month headline and total expenses leave it out.
+  // is booked elsewhere. The month headline and total expenses leave it out. The sum is
+  // `companyPurseCardSpent`, the one the home hero's (i) sheet quotes (S3-MOB-13).
   const cashAdvanced = meta?.company_cash_advanced_total ?? 0;
+  // The two purse cards' own numbers, named once: "Sổ chi" draws them in its cards and
+  // "Biểu đồ" prints them in its first block, so both views show the same amounts.
+  const companyPurseSpent = meta
+    ? companyPurseCardSpent(meta, summary.company.spent)
+    : 0;
+  const personalPurseSpent =
+    meta?.personal_spent_total ?? summary.personal.spent;
+  const purses = useMemo(
+    () =>
+      meta && canViewBudget
+        ? {
+            company: {
+              name: meta.company_name ?? null,
+              released: releasedCompany,
+              spent: companyPurseSpent,
+              cashAdvanced,
+            },
+            personal: { released: releasedPersonal, spent: personalPurseSpent },
+            unassigned:
+              summary.unassigned.count > 0
+                ? {
+                    count: summary.unassigned.count,
+                    spent: summary.unassigned.spent,
+                  }
+                : null,
+          }
+        : null,
+    [
+      meta,
+      canViewBudget,
+      releasedCompany,
+      companyPurseSpent,
+      cashAdvanced,
+      releasedPersonal,
+      personalPurseSpent,
+      summary.unassigned.count,
+      summary.unassigned.spent,
+    ],
+  );
+  // "Số liệu công trình" under the purses: the home's own three figures, from the home's own
+  // rules on this same list answer (`buildSiteMoney`) and the site's "Lương chưa trả". Owner and
+  // admin only, as the purse block.
+  const budgetValue = project?.budget == null ? null : Number(project.budget);
+  const laborUnpaid = project?.labor_unpaid ?? 0;
+  const hasProject = Boolean(project);
+  const siteMoney = useMemo(() => {
+    if (!meta || !hasProject || !canViewBudget) return null;
+    const money = buildSiteMoney(meta, rows, budgetValue);
+    return {
+      remaining: money.budget.hasDenominator ? money.budget.left : null,
+      remainingTotal: money.budget.hasDenominator
+        ? money.budget.denominator
+        : null,
+      bankRemaining: money.bank.hasCredit ? money.bank.remaining : null,
+      bankCredit: money.bank.hasCredit ? budgetValue : null,
+      laborUnpaid,
+    };
+  }, [
+    meta,
+    hasProject,
+    canViewBudget,
+    rows,
+    budgetValue,
+    laborUnpaid,
+  ]);
+  // The (i) sheet's two links, and the home's "Khách đã trả": the ledger on "Giải ngân".
+  const openReleases = () => {
+    setMonth(latestMonth);
+    setFilter("released_funds");
+    setView("ledger");
+  };
+  // One button, one place at a time: beside the month total on "Sổ chi" (as before), beside the
+  // title on "Biểu đồ", which has no month total.
+  const addExpense =
+    project && canManageInvoices ? (
+      <Pressable
+        testID="invoices-create"
+        accessibilityRole="button"
+        accessibilityLabel={t("invoices.addExpenseA11y")}
+        onPress={() => router.push(`/projects/${projectId}/invoices/new`)}
+        className="flex-row items-center gap-1.5 rounded-full bg-ink-block-accent pl-3 pr-4 active:opacity-80"
+        style={ADD_EXPENSE_TOUCH}
+      >
+        <Icon name="plus" size={18} color={INK_BLOCK.bg} />
+        <Text
+          className="font-sans-semibold text-[14px]"
+          style={{ color: INK_BLOCK.bg }}
+          numberOfLines={1}
+        >
+          {t("invoices.addExpense")}
+        </Text>
+      </Pressable>
+    ) : null;
 
   return (
     <View className="flex-1">
@@ -209,6 +351,7 @@ function ExpensesTabContent() {
         refreshControl={pullToRefresh}
         gap={14}
         bottomPadding={bottomPadding}
+        scrollResetKey={chartsOn ? "charts" : "ledger"}
         header={
           <View className="bg-ink-block">
             <ProjectTopBar tone="ink" />
@@ -220,231 +363,281 @@ function ExpensesTabContent() {
               >
                 {t("tabs.expenses")}
               </Text>
-              <MonthPicker
-                compact
-                tone="ink"
-                testID="expenses-month"
-                value={month}
-                max={latestMonth}
-                onChange={setMonth}
-                prevLabel={t("expenses.prevMonth")}
-                nextLabel={t("expenses.nextMonth")}
-              />
+              {chartsOn ? (
+                addExpense
+              ) : (
+                <MonthPicker
+                  compact
+                  tone="ink"
+                  testID="expenses-month"
+                  value={month}
+                  max={latestMonth}
+                  onChange={setMonth}
+                  prevLabel={t("expenses.prevMonth")}
+                  nextLabel={t("expenses.nextMonth")}
+                />
+              )}
             </View>
+            {canViewBudget ? (
+              <View className="px-4 pb-3 pt-2">
+                <Segmented<ExpensesView>
+                  testID="expenses-view"
+                  tone="ink"
+                  accessibilityLabel={t("expenseCharts.viewA11y")}
+                  value={view}
+                  onChange={setView}
+                  options={EXPENSES_VIEWS.map((value) => ({
+                    value,
+                    label: t(
+                      value === "ledger"
+                        ? "expenseCharts.viewLedger"
+                        : "expenseCharts.viewCharts",
+                    ),
+                  }))}
+                />
+              </View>
+            ) : null}
           </View>
         }
         hero={
-          <View className="px-5 pb-[22px] pt-[18px]">
-            {invoices.isPending ? (
-              <ActivityIndicator className="my-6" color={INK_BLOCK.text} />
-            ) : null}
-            {meta ? (
-              <>
-                <View className="flex-row items-center gap-3">
-                  <View className="min-w-0 flex-1">
-                    <InkFigure
-                      amount={
-                        filter === "released_funds"
-                          ? headline.released
-                          : headline.total
-                      }
-                      size={36}
-                      testID="expenses-total"
-                    />
+          chartsOn ? null : (
+            <View className="px-5 pb-[22px] pt-[18px]">
+              {invoices.isPending ? (
+                <ActivityIndicator className="my-6" color={INK_BLOCK.text} />
+              ) : null}
+              {meta ? (
+                <>
+                  <View className="flex-row items-center gap-3">
+                    <View className="min-w-0 flex-1">
+                      <InkFigure
+                        amount={
+                          filter === "released_funds"
+                            ? headline.released
+                            : headline.total
+                        }
+                        size={36}
+                        testID="expenses-total"
+                      />
+                    </View>
+                    {addExpense}
                   </View>
-                  {project && canManageInvoices ? (
-                    <Pressable
-                      testID="invoices-create"
-                      accessibilityRole="button"
-                      accessibilityLabel={t("invoices.addExpenseA11y")}
-                      onPress={() =>
-                        router.push(`/projects/${projectId}/invoices/new`)
-                      }
-                      className="h-11 flex-row items-center gap-1.5 rounded-full bg-ink-block-accent pl-3 pr-4 active:opacity-80"
-                    >
-                      <Icon name="plus" size={18} color={INK_BLOCK.bg} />
-                      <Text
-                        className="font-sans-semibold text-[14px]"
-                        style={{ color: INK_BLOCK.bg }}
-                        numberOfLines={1}
-                      >
-                        {t("invoices.addExpense")}
-                      </Text>
-                    </Pressable>
-                  ) : null}
-                </View>
-                {filter === "released_funds" ? (
-                  <Text
-                    testID="expenses-total-caption"
-                    className="mt-1 font-sans text-[12.5px] leading-[17px] text-ink-block-muted"
-                  >
-                    {t("invoices.summary.releasedTotal")}
-                  </Text>
-                ) : headline.count === 0 ? (
-                  // Nothing spent in the month: say it, not "0 khoản chi · −100 %" (L0-18).
-                  <Text
-                    testID="expenses-total-caption"
-                    className="mt-1 font-sans text-[12.5px] leading-[17px] text-ink-block-muted"
-                  >
-                    {t(
-                      "invoices.summary.noSpendInMonth",
-                      monthInSentence(month),
-                    )}
-                    {headline.returns > 0
-                      ? ` · ${t("expenses.returnsCount", { count: headline.returns })}`
-                      : ""}
-                  </Text>
-                ) : (
-                  <Text
-                    testID="expenses-total-caption"
-                    className="mt-1 font-sans text-[12.5px] leading-[17px] text-ink-block-muted"
-                    accessibilityLabel={
-                      // "—" alone says nothing to a screen reader (L0-18).
-                      headline.deltaPct == null
-                        ? [
-                            t("expenses.spendCount", { count: headline.count }),
-                            ...(headline.returns > 0
-                              ? [
-                                  t("expenses.returnsCount", {
-                                    count: headline.returns,
-                                  }),
-                                ]
-                              : []),
-                            t("invoices.summary.noComparison"),
-                          ].join(" · ")
-                        : undefined
-                    }
-                  >
-                    {t("expenses.spendCount", { count: headline.count })}
-                    {headline.returns > 0
-                      ? ` · ${t("expenses.returnsCount", { count: headline.returns })}`
-                      : ""}{" "}
-                    ·{" "}
+                  {filter === "released_funds" ? (
                     <Text
-                      style={{ color: deltaColor(headline.deltaPct, DARK) }}
+                      testID="expenses-total-caption"
+                      className="mt-1 font-sans text-[12.5px] leading-[17px] text-ink-block-muted"
                     >
-                      {formatDelta(headline.deltaPct)}
-                    </Text>{" "}
-                    {t("invoices.summary.vsMonth", {
-                      delta: "",
-                      month: shortMonthLabel(headline.previous),
-                    }).trim()}
-                  </Text>
-                )}
-                {canViewBudget ? (
-                  <PurseCardRow>
-                    <PurseCard
-                      testID="expenses-purse-company"
-                      label={
-                        meta.company_name ?? t("invoices.summary.companyPurse")
+                      {t("invoices.summary.releasedTotal")}
+                    </Text>
+                  ) : headline.count === 0 ? (
+                    // Nothing spent in the month: say it, not "0 khoản chi · −100 %" (L0-18).
+                    <Text
+                      testID="expenses-total-caption"
+                      className="mt-1 font-sans text-[12.5px] leading-[17px] text-ink-block-muted"
+                    >
+                      {t(
+                        "invoices.summary.noSpendInMonth",
+                        monthInSentence(month),
+                      )}
+                      {headline.returns > 0
+                        ? ` · ${t("expenses.returnsCount", { count: headline.returns })}`
+                        : ""}
+                    </Text>
+                  ) : (
+                    <Text
+                      testID="expenses-total-caption"
+                      className="mt-1 font-sans text-[12.5px] leading-[17px] text-ink-block-muted"
+                      accessibilityLabel={
+                        // "—" alone says nothing to a screen reader (L0-18).
+                        headline.deltaPct == null
+                          ? [
+                              t("expenses.spendCount", {
+                                count: headline.count,
+                              }),
+                              ...(headline.returns > 0
+                                ? [
+                                    t("expenses.returnsCount", {
+                                      count: headline.returns,
+                                    }),
+                                  ]
+                                : []),
+                              t("invoices.summary.noComparison"),
+                            ].join(" · ")
+                          : undefined
                       }
-                      released={releasedCompany}
-                      spent={
-                        (meta.company_spent_total ?? summary.company.spent) +
-                        cashAdvanced
-                      }
-                      cashAdvanced={cashAdvanced}
-                      tone="company"
-                    />
-                    <PurseCard
-                      testID="expenses-purse-personal"
-                      label={t("invoices.summary.personalPurse")}
-                      released={releasedPersonal}
-                      spent={
-                        meta.personal_spent_total ?? summary.personal.spent
-                      }
-                      tone="personal"
-                    />
-                  </PurseCardRow>
-                ) : null}
-                {canViewBudget && summary.unassigned.count > 0 ? (
-                  // Spend paid with a method flagged neither company nor personal sits in
-                  // no purse; without this line the two cards cannot be squared with the
-                  // project's total spend (the web shows the same note).
-                  <Text
-                    testID="expenses-no-purse"
-                    accessibilityHint={t("invoices.summary.noPurseHint")}
-                    className="mt-2 font-sans text-[12px] leading-[16px] text-ink-block-muted"
-                  >
-                    {t("invoices.summary.noPurseSpend", {
-                      count: summary.unassigned.count,
-                      amount: formatMoney(summary.unassigned.spent),
-                    })}
-                  </Text>
-                ) : null}
-              </>
-            ) : null}
-          </View>
+                    >
+                      {t("expenses.spendCount", { count: headline.count })}
+                      {headline.returns > 0
+                        ? ` · ${t("expenses.returnsCount", { count: headline.returns })}`
+                        : ""}{" "}
+                      ·{" "}
+                      <Text
+                        style={{ color: deltaColor(headline.deltaPct, DARK) }}
+                      >
+                        {formatDelta(headline.deltaPct)}
+                      </Text>{" "}
+                      {t("invoices.summary.vsMonth", {
+                        delta: "",
+                        month: shortMonthLabel(headline.previous),
+                      }).trim()}
+                    </Text>
+                  )}
+                  {canViewBudget ? (
+                    <PurseCardRow>
+                      <PurseCard
+                        testID="expenses-purse-company"
+                        label={
+                          meta.company_name ??
+                          t("invoices.summary.companyPurse")
+                        }
+                        released={releasedCompany}
+                        spent={companyPurseSpent}
+                        cashAdvanced={cashAdvanced}
+                        tone="company"
+                      />
+                      <PurseCard
+                        testID="expenses-purse-personal"
+                        label={t("invoices.summary.personalPurse")}
+                        released={releasedPersonal}
+                        spent={personalPurseSpent}
+                        tone="personal"
+                      />
+                    </PurseCardRow>
+                  ) : null}
+                  {canViewBudget && summary.unassigned.count > 0 ? (
+                    // Spend paid with a method flagged neither company nor personal sits in
+                    // no purse; without this line the two cards cannot be squared with the
+                    // project's total spend (the web shows the same note).
+                    <Text
+                      testID="expenses-no-purse"
+                      accessibilityHint={t("invoices.summary.noPurseHint")}
+                      className="mt-2 font-sans text-[12px] leading-[16px] text-ink-block-muted"
+                    >
+                      {t("invoices.summary.noPurseSpend", {
+                        count: summary.unassigned.count,
+                        amount: formatMoney(summary.unassigned.spent),
+                      })}
+                    </Text>
+                  ) : null}
+                </>
+              ) : null}
+            </View>
+          )
         }
       >
-        <ChipRow<Filter>
-          testID="expenses-filter"
-          options={(canViewBudget ? FILTERS : SPEND_ONLY_FILTERS).map(
-            (value) => ({
-              value,
-              label:
-                value === "all"
-                  ? t("invoices.all")
-                  : t(`expenses.filters.${value}`),
-            }),
-          )}
-          value={filter}
-          onChange={setFilter}
-        />
-
-        {invoices.isError && !meta ? (
-          <ErrorState
-            message={t("common.loadError")}
-            retryLabel={t("common.retry")}
+        {chartsOn ? (
+          <ExpenseChartsView
+            charts={charts}
+            purses={purses}
+            siteFigures={
+              siteMoney
+                ? {
+                    ...siteMoney,
+                    // The same sheet as on the home, on the same list answer.
+                    bankExplainer: {
+                      credit: budgetValue,
+                      meta,
+                      rows,
+                      siteName: project?.name,
+                      onRetry: () => void invoices.refetch(),
+                      onOpenReleases: openReleases,
+                      onOpenClientPayments: openReleases,
+                    },
+                  }
+                : null
+            }
+            state={
+              invoices.data ? "ready" : invoices.isError ? "error" : "loading"
+            }
+            today={today}
             onRetry={() => void invoices.refetch()}
-          />
-        ) : null}
-        {meta && summary.refundable.count > 0 ? (
-          <PendingRefundBanner
-            count={summary.refundable.count}
-            total={summary.refundable.total}
-            onPress={
+            onOpenMonth={(monthKey) => {
+              setMonth(monthKey);
+              setFilter("all");
+              setView("ledger");
+            }}
+            onOpenType={(type) => {
+              setMonth(latestMonth);
+              setFilter(type);
+              setView("ledger");
+            }}
+            onOpenRefunds={
               billing.allowed
                 ? () => router.push("/billing/refundable")
                 : undefined
             }
           />
-        ) : null}
+        ) : (
+          <>
+            <ChipRow<Filter>
+              testID="expenses-filter"
+              options={(canViewBudget ? FILTERS : SPEND_ONLY_FILTERS).map(
+                (value) => ({
+                  value,
+                  label:
+                    value === "all"
+                      ? t("invoices.all")
+                      : t(`expenses.filters.${value}`),
+                }),
+              )}
+              value={filter}
+              onChange={setFilter}
+            />
 
-        {invoices.data && months.length === 0 ? (
-          <EmptyState message={t("invoices.none")} />
-        ) : null}
-        {months.map((group) => (
-          <View key={group.monthKey} style={{ gap: 10 }}>
-            {group.monthKey !== month ? (
-              <MonthSectionHeader
-                label={formatMonth(group.monthKey)}
-                total={group.total}
+            {invoices.isError && !meta ? (
+              <ErrorState
+                message={t("common.loadError")}
+                retryLabel={t("common.retry")}
+                onRetry={() => void invoices.refetch()}
               />
             ) : null}
-            <ExpenseMonthCard
-              testID={`invoices-month-${group.monthKey}`}
-              invoices={group.invoices}
-              onOpen={(invoiceId) =>
-                router.push(`/projects/${projectId}/invoices/${invoiceId}`)
-              }
-            />
-          </View>
-        ))}
+            {meta && summary.refundable.count > 0 ? (
+              <PendingRefundBanner
+                count={summary.refundable.count}
+                total={summary.refundable.total}
+                onPress={
+                  billing.allowed
+                    ? () => router.push("/billing/refundable")
+                    : undefined
+                }
+              />
+            ) : null}
 
-        {project && canExport ? (
-          <Pressable
-            testID="invoices-export"
-            accessibilityRole="button"
-            onPress={() => exportSheet.current?.present()}
-            className="h-11 flex-row items-center justify-center gap-2 rounded-xl border border-line-2 active:opacity-70"
-          >
-            <Icon name="download" size={15} color={tokens.ink} />
-            <Text className="font-sans-medium text-[13px] text-ink">
-              {t("expenses.export")}
-            </Text>
-          </Pressable>
-        ) : null}
+            {invoices.data && months.length === 0 ? (
+              <EmptyState message={t("invoices.none")} />
+            ) : null}
+            {months.map((group) => (
+              <View key={group.monthKey} style={{ gap: 10 }}>
+                {group.monthKey !== month ? (
+                  <MonthSectionHeader
+                    label={formatMonth(group.monthKey)}
+                    total={group.total}
+                  />
+                ) : null}
+                <ExpenseMonthCard
+                  testID={`invoices-month-${group.monthKey}`}
+                  invoices={group.invoices}
+                  onOpen={(invoiceId) =>
+                    router.push(`/projects/${projectId}/invoices/${invoiceId}`)
+                  }
+                />
+              </View>
+            ))}
+
+            {project && canExport ? (
+              <Pressable
+                testID="invoices-export"
+                accessibilityRole="button"
+                onPress={() => exportSheet.current?.present()}
+                className="h-11 flex-row items-center justify-center gap-2 rounded-xl border border-line-2 active:opacity-70"
+              >
+                <Icon name="download" size={15} color={tokens.ink} />
+                <Text className="font-sans-medium text-[13px] text-ink">
+                  {t("expenses.export")}
+                </Text>
+              </Pressable>
+            ) : null}
+          </>
+        )}
       </InkSheetScreen>
 
       <InvoiceExportSheet

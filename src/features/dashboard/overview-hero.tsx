@@ -1,12 +1,18 @@
 import { useTranslation } from "react-i18next";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, Text, View, useWindowDimensions } from "react-native";
 
 import { Icon } from "@/components/ui/icon";
 import { InkFigure } from "@/components/ui/ink-sheet-screen";
+import { HeroSpentExplainer } from "@/features/explainer/hero-spent-explainer";
+import type { HeroSpentExplainerData } from "@/features/explainer/hero-spent-explainer";
+import { BankRemainingExplainer } from "@/features/explainer/bank-remaining-explainer";
+import type { BankRemainingExplainerProps } from "@/features/explainer/bank-remaining-explainer";
 import { RingGauge } from "@/components/ui/ring-gauge";
 import type { BudgetMetrics } from "@/lib/dashboard/overview-metrics";
 import { BUTTON_MIN_HEIGHT } from "@/components/ui/button";
 import { formatMoney, formatPercent } from "@/lib/format/money";
+import { capitalMarkRoom } from "@/lib/hooks/use-capital-mark-room";
+import { useLargeText } from "@/lib/hooks/use-large-text";
 import { INK_BLOCK } from "@/theme/tokens";
 
 type Props = {
@@ -51,6 +57,17 @@ type Props = {
   canPayLabor?: boolean;
   /** False for a member who may see neither the ledger nor the budget: figures are omitted. */
   showMoney?: boolean;
+  /**
+   * S3-MOB-13: what the (i) beside the label needs (the home's list answer, the site's name,
+   * "Lương chưa trả", retry and "Xem các khoản chi"). Absent: no (i).
+   */
+  spendExplainer?: HeroSpentExplainerData;
+  /**
+   * S3-MOB-13: what the (i) after "Chưa giải ngân" needs (the home's own list answer and rows,
+   * the site's credit and name, retry and the sheet's two links). The sheet's result is this
+   * line's own string. Absent, or no bank line: no (i).
+   */
+  bankExplainer?: Omit<BankRemainingExplainerProps, "figureText" | "color">;
   onAddInvoice: () => void;
   onAddRelease: () => void;
   onPayLabor: () => void;
@@ -68,6 +85,41 @@ const HERO_LINE_TOUCH = {
   minHeight: BUTTON_MIN_HEIGHT.sm,
   justifyContent: "center",
 } as const;
+
+/**
+ * S3-MOB-13: the (i) after the "Chưa giải ngân" amount keeps its 44 pt / 48 dp target with no hit
+ * slop, and the line keeps its own height: the target counts 0 high (as on the hero's label) and
+ * starts 8 before the line's end (over the amount, which is not tappable). In the row it counts
+ * only `BANK_TRIGGER_COUNTED_WIDTH`, so the line's text (which may shrink, and then wraps) keeps
+ * one line wherever it and 14 more fit: Vitry's line at 360 dp and 390 dp. The icon then hangs at
+ * most 10-12 past the column, into the 18 before the ring; a longer line or large text wraps.
+ */
+const BANK_TRIGGER_COUNTED_WIDTH = 14;
+const TRIGGER_AFTER_BANK = {
+  marginVertical: -BUTTON_MIN_HEIGHT.sm / 2,
+  marginLeft: -8,
+  marginRight: -(BUTTON_MIN_HEIGHT.sm - 8 - BANK_TRIGGER_COUNTED_WIDTH),
+} as const;
+
+/**
+ * S3-MOB-13: the label's (i) counts 0 high, so the lower 11 of its 48 box hang over the top of
+ * the figure's line, where nothing is drawn. The figure comes later in the tree, so without this
+ * it is first in the hit test on iOS, Android and the web, and a tap there did nothing (35 of 49
+ * grid points reached the (i)). Drawn above the figure, the label row gives the whole box to the
+ * (i); nothing moves and the figure is not tappable.
+ */
+const HERO_LABEL_ROW = { zIndex: 1 } as const;
+
+/**
+ * Mac round 5, check 1 (iOS): the "Ể" of "ĐỂ" carries two marks and its hook was cut ("CÒN LẠI
+ * ĐÊ CHI"). The label (11 px) takes the shared room above its line (`capitalMarkRoom`), as the
+ * other uppercase labels that hold such a capital do.
+ */
+const HERO_LABEL_SIZE = 11;
+
+/** The ring's size at the default text size, and the most it grows to at large text. */
+const RING_SIZE = 104;
+const RING_SIZE_LARGE_TEXT_MAX = 200;
 
 /**
  * 1b ink hero of the overview: "Còn lại để chi" 40px mono figure with a 104px ring gauge
@@ -90,6 +142,8 @@ export function OverviewHero({
   canManageInvoices = true,
   canPayLabor = true,
   showMoney = true,
+  spendExplainer,
+  bankExplainer,
 }: Props) {
   const { t } = useTranslation();
   // No budget and nothing released: a "remaining" figure would only be minus the spending,
@@ -99,16 +153,60 @@ export function OverviewHero({
     budget.denominator > 0
       ? Math.min(100, Math.max(0, (value / budget.denominator) * 100))
       : 0;
+  // S4-H-4 (J2-040, iOS Larger Text; Android 150 %): from the large-text threshold the figures
+  // take the hero's whole width with the ring under them, the ring grows with the percentage it
+  // holds (up to RING_SIZE_LARGE_TEXT_MAX), and the three quick actions take a line each, so no
+  // label is cut or broken inside a word. Below the threshold nothing moves.
+  const stacked = useLargeText();
+  const { fontScale } = useWindowDimensions();
+  const ringSize = stacked
+    ? Math.min(Math.round(RING_SIZE * fontScale), RING_SIZE_LARGE_TEXT_MAX)
+    : RING_SIZE;
+  // S3-MOB-13 (sprint-3 po.md §17.2 rules 7 and 8): the (i) beside the label. Owner and admin
+  // beside "Còn lại để chi" when it is measured against the budget; a site manager (no budget
+  // right) beside "Đã chi", purses only; no (i) without a budget, nor without the home's data.
+  const explainerMode = !spendExplainer
+    ? null
+    : measured && budget.usesBudget
+      ? "remaining"
+      : canViewBudget
+        ? null
+        : "spent";
+  const actionWidth = stacked ? "" : "flex-1 ";
+  const actionLabel = stacked ? " shrink text-center" : "";
   return (
     <View testID="overview-headline">
       {showMoney ? (
-        <View className="flex-row items-center gap-[18px] px-5 pb-[30px] pt-[26px]">
-          <View className="min-w-0 flex-1">
-            <Text className="font-sans text-[11px] uppercase tracking-[1.1px] text-ink-block-muted">
-              {measured
-                ? t("dashboard.remainingToSpend")
-                : t("invoices.summary.spent")}
-            </Text>
+        <View
+          testID="overview-hero-row"
+          className={`${stacked ? "items-start" : "flex-row items-center"} gap-[18px] px-5 pb-[30px] pt-[26px]`}
+        >
+          <View className={stacked ? "self-stretch" : "min-w-0 flex-1"}>
+            <View
+              className="flex-row items-center"
+              style={HERO_LABEL_ROW}
+              testID="overview-hero-label-row"
+            >
+              <Text
+                className="shrink font-sans text-[11px] uppercase tracking-[1.1px] text-ink-block-muted"
+                style={capitalMarkRoom(HERO_LABEL_SIZE, fontScale)}
+                testID="overview-hero-label"
+              >
+                {measured
+                  ? t("dashboard.remainingToSpend")
+                  : t("invoices.summary.spent")}
+              </Text>
+              {explainerMode && spendExplainer ? (
+                <HeroSpentExplainer
+                  {...spendExplainer}
+                  mode={explainerMode}
+                  budget={budget.usesBudget ? budget.denominator : null}
+                  spent={spentTotal}
+                  left={budget.left}
+                  color={INK_BLOCK.muted}
+                />
+              ) : null}
+            </View>
             <View className="mt-1.5">
               <InkFigure
                 amount={measured ? budget.left : spentTotal}
@@ -138,18 +236,33 @@ export function OverviewHero({
               </Text>
             ) : null}
             {bankRemaining !== null ? (
-              <Text
-                className="mt-0.5 font-sans text-[12.5px] leading-[17px] text-ink-block-muted"
-                testID="overview-figure-bank"
-              >
-                {/* Drawn above the credit: "Vượt quá" and the amount over, as the web's card. */}
-                {bankRemaining < 0
-                  ? t("dashboard.bankRelease.overDrawn")
-                  : t("dashboard.overview.bankRemaining")}{" "}
-                <Text className="font-mono text-on-ink-block">
-                  {formatMoney(Math.abs(bankRemaining))}
+              <View className="mt-0.5 flex-row items-center">
+                <Text
+                  className="shrink font-sans text-[12.5px] leading-[17px] text-ink-block-muted"
+                  testID="overview-figure-bank"
+                >
+                  {/* Drawn above the credit: "Vượt quá" and the amount over, as the web's card. */}
+                  {bankRemaining < 0
+                    ? t("dashboard.bankRelease.overDrawn")
+                    : t("dashboard.overview.bankRemaining")}{" "}
+                  <Text className="font-mono text-on-ink-block">
+                    {formatMoney(Math.abs(bankRemaining))}
+                  </Text>
                 </Text>
-              </Text>
+                {bankExplainer ? (
+                  <View
+                    testID="overview-bank-explainer-slot"
+                    style={TRIGGER_AFTER_BANK}
+                  >
+                    {/* S3-MOB-13: the sheet's result is this line's own string. */}
+                    <BankRemainingExplainer
+                      {...bankExplainer}
+                      figureText={formatMoney(Math.abs(bankRemaining))}
+                      color={INK_BLOCK.muted}
+                    />
+                  </View>
+                ) : null}
+              </View>
             ) : null}
             {clientPaid > 0 ? (
               <ClientPaidLine
@@ -173,6 +286,7 @@ export function OverviewHero({
           {canViewBudget ? (
             <RingGauge
               testID="overview-ring"
+              size={ringSize}
               // The label is the share of ALL spend: spend in neither purse (no company or
               // personal payment method) gets its own arc so the ring matches it.
               segments={[
@@ -202,18 +316,21 @@ export function OverviewHero({
       ) : (
         <View className="h-4" />
       )}
-      <View className="flex-row gap-2 px-5 pb-6">
+      <View
+        testID="overview-hero-actions"
+        className={`${stacked ? "" : "flex-row "}gap-2 px-5 pb-6`}
+      >
         {canManageInvoices ? (
           <Pressable
             testID="overview-add-invoice"
             accessibilityRole="button"
             onPress={onAddInvoice}
-            className="flex-1 flex-row items-center justify-center gap-1.5 rounded-xl bg-ink-block-accent active:opacity-70"
+            className={`${actionWidth}flex-row items-center justify-center gap-1.5 rounded-xl bg-ink-block-accent active:opacity-70`}
             style={HERO_TOUCH}
           >
             <Icon name="plus" size={15} color={INK_BLOCK.bg} />
             <Text
-              className="font-sans-semibold text-[13px]"
+              className={`font-sans-semibold text-[13px]${actionLabel}`}
               style={{ color: INK_BLOCK.bg }}
             >
               {t("dashboard.overview.addInvoice")}
@@ -225,10 +342,12 @@ export function OverviewHero({
             testID="overview-add-release"
             accessibilityRole="button"
             onPress={onAddRelease}
-            className="flex-1 items-center justify-center rounded-xl border border-ink-block-line active:opacity-70"
+            className={`${actionWidth}items-center justify-center rounded-xl border border-ink-block-line active:opacity-70`}
             style={HERO_TOUCH}
           >
-            <Text className="font-sans-medium text-[13px] text-on-ink-block">
+            <Text
+              className={`font-sans-medium text-[13px] text-on-ink-block${actionLabel}`}
+            >
               {t("dashboard.overview.addRelease")}
             </Text>
           </Pressable>
@@ -238,10 +357,12 @@ export function OverviewHero({
             testID="overview-pay-labor"
             accessibilityRole="button"
             onPress={onPayLabor}
-            className="flex-1 items-center justify-center rounded-xl border border-ink-block-line active:opacity-70"
+            className={`${actionWidth}items-center justify-center rounded-xl border border-ink-block-line active:opacity-70`}
             style={HERO_TOUCH}
           >
-            <Text className="font-sans-medium text-[13px] text-on-ink-block">
+            <Text
+              className={`font-sans-medium text-[13px] text-on-ink-block${actionLabel}`}
+            >
               {t("dashboard.overview.payLabor")}
             </Text>
           </Pressable>

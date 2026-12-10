@@ -13,6 +13,7 @@ import {
 import { useAuth } from "@/auth/auth-context";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { FontScaleRelayout } from "@/components/ui/font-scale-relayout";
 import { Icon } from "@/components/ui/icon";
 import { Input } from "@/components/ui/input";
 import {
@@ -78,15 +79,23 @@ const STATUS_TONE = {
  * so Back comes to the list where it was, refreshed on focus. Worker mode (a `projectId` prop)
  * and a member without the full labor view open on the months straight away, as before.
  */
-export default function ProjectSalariesSection({
-  projectId,
-  bottomPadding,
-}: {
+type SalariesProps = {
   /** Worker mode renders this section as a tab for the selected project instead of a route. */
   projectId?: string;
   /** End padding of the list when it is that tab, which the chat button floats over. */
   bottomPadding?: number;
-}) {
+};
+
+/** S4-H-4: mounted again when the phone's text size changes (see FontScaleRelayout). */
+export default function ProjectSalariesSection(props: SalariesProps) {
+  return (
+    <FontScaleRelayout>
+      <ProjectSalariesContent {...props} />
+    </FontScaleRelayout>
+  );
+}
+
+function ProjectSalariesContent({ projectId, bottomPadding }: SalariesProps) {
   const { t } = useTranslation();
   const params = useLocalSearchParams<{ id: string; worker?: string }>();
   const id = projectId ?? params.id;
@@ -238,10 +247,17 @@ export default function ProjectSalariesSection({
             <OwedWorkersList
               projectId={id}
               workers={workers.data}
+              siteName={project.data?.name}
               onOpenWorker={(next) =>
                 router.push(
                   `/projects/${id}/salaries?worker=${encodeURIComponent(next)}`,
                 )
+              }
+              onOpenPayments={() =>
+                router.navigate({
+                  pathname: "/(app)/(tabs)/labor",
+                  params: { segment: "payments", focus: Date.now().toString() },
+                })
               }
             />
           )}

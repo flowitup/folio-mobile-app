@@ -282,6 +282,31 @@ export function formatMoneyCompact(amount: NumberInput): string {
 }
 
 /**
+ * S3-MOB-14 "Chi 4 tháng": a chart column's label always in thousands with one decimal, so the
+ * four labels read alike ("35,0 k€", "4,8 k€", and "0,0 k€" for a month with no expense, never
+ * "0 €" or "850 €"). Apart: `number` ("35,0") and `unit` ("k€"), which large text puts on two
+ * lines; the number itself is never broken. Null for an unreadable amount.
+ */
+export function formatMoneyKiloParts(
+  amount: NumberInput,
+): { number: string; unit: string } | null {
+  const d = decimalDigits(amount);
+  if (!d) return null;
+  const thousands: DecimalDigits = {
+    negative: d.negative,
+    int: d.int.length > 3 ? d.int.slice(0, -3) : "0",
+    frac: d.int.padStart(3, "0").slice(-3) + d.frac,
+  };
+  return { number: writeDigits(thousands, 1, 1, false), unit: "k€" };
+}
+
+/** `formatMoneyKiloParts` on one line: "35,0 k€", "0,0 k€". "—" for an unreadable amount. */
+export function formatMoneyKilo(amount: NumberInput): string {
+  const parts = formatMoneyKiloParts(amount);
+  return parts ? `${parts.number}${UNIT_SPACE}${parts.unit}` : NO_VALUE;
+}
+
+/**
  * Splits an amount for the headline figures: `main` is the sign and the integer part
  * ("90 775", "−3 684"), `rest` the decimals and the currency (",70 €"), drawn smaller.
  * Joined, they are exactly formatMoney's string. Null: `main` "—", `rest` "".

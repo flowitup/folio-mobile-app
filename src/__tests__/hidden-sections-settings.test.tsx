@@ -72,7 +72,7 @@ describe("Settings → Hidden sections", () => {
 
     const chiffrage = await screen.findByTestId("hidden-section-chiffrage");
     expect(chiffrage.props.value).toBe(true);
-    fireEvent(chiffrage, "valueChange", false);
+    await fireEvent(chiffrage, "valueChange", false);
 
     await waitFor(() => expect(mockPut).toHaveBeenCalledTimes(1));
     expect(mockPut.mock.calls[0][1]).toMatchObject({
@@ -89,7 +89,7 @@ describe("Settings → Hidden sections", () => {
 
     const analyses = await screen.findByTestId("hidden-section-analyses");
     expect(analyses.props.value).toBe(false);
-    fireEvent(analyses, "valueChange", true);
+    await fireEvent(analyses, "valueChange", true);
 
     await waitFor(() => expect(mockPut).toHaveBeenCalledTimes(1));
     expect(mockPut.mock.calls[0][1].body).toEqual({

@@ -356,7 +356,7 @@ export default function ChatScreen() {
           {/* iOS 2 / R7: the list is Folio chrome (ink); a thread keeps its Messenger blue. */}
           <Icon
             testID="chat-close-icon"
-            name="chevron-left"
+            name="arrow-left"
             size={24}
             color={listVisible ? tokens.ink : colors.blue}
           />

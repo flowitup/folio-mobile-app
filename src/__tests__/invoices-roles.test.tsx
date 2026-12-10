@@ -1,5 +1,7 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { StyleSheet } from "react-native";
 
+import { BUTTON_MIN_HEIGHT } from "@/components/ui/button";
 import i18n from "@/i18n";
 import { monthInSentence } from "@/features/dashboard/overview-cards";
 import { formatMoney } from "@/lib/format/money";
@@ -156,6 +158,13 @@ describe("expenses tab · manager", () => {
       i18n.t("invoices.addExpense"),
       { exact: false },
     );
+    // Wave 9: drawn at least the touch minimum (Android measured 38 dp with `h-11`).
+    expect(
+      StyleSheet.flatten(screen.getByTestId("invoices-create").props.style),
+    ).toMatchObject({ minHeight: BUTTON_MIN_HEIGHT.sm });
+    expect(screen.getByTestId("invoices-create").props.className).not.toMatch(
+      /\bh-11\b/,
+    );
     await fireEvent.press(screen.getByTestId("invoices-create"));
     expect(mockRouter.push).toHaveBeenCalledWith(
       `/projects/${PROJECT_ID}/invoices/new`,
@@ -168,8 +177,14 @@ describe("expenses tab · admin", () => {
     mockPersona = persona("admin");
   });
 
-  it("keeps the purses a manager does not get", async () => {
+  // An admin's page opens on "Biểu đồ" (owner, 09/12/2026); these cases read "Sổ chi".
+  async function renderLedger() {
     await renderWithProviders(<ExpensesTab />);
+    await fireEvent.press(await screen.findByTestId("expenses-view-ledger"));
+  }
+
+  it("keeps the purses a manager does not get", async () => {
+    await renderLedger();
 
     // Await the ledger before reading it — the rows arrive with the query.
     expect(
@@ -186,7 +201,7 @@ describe("expenses tab · admin", () => {
   });
 
   it("says what its counts cover and what sits in no purse", async () => {
-    await renderWithProviders(<ExpensesTab />);
+    await renderLedger();
     await screen.findByTestId(`invoice-row-${INVOICE_MATERIALS.id}`);
 
     // Materials 540 (personal) + two labor rows 100 and 80; the release is not an expense.
@@ -203,7 +218,7 @@ describe("expenses tab · admin", () => {
   });
 
   it("sums the releases under the 'released funds' chip instead of 0,00 €", async () => {
-    await renderWithProviders(<ExpensesTab />);
+    await renderLedger();
     await screen.findByTestId(`invoice-row-${INVOICE_MATERIALS.id}`);
 
     await fireEvent.press(screen.getByTestId("expenses-filter-released_funds"));
@@ -238,7 +253,7 @@ describe("expenses tab · admin", () => {
   });
 
   it("words the dash of a month with nothing to compare with (L0-18)", async () => {
-    await renderWithProviders(<ExpensesTab />);
+    await renderLedger();
     await screen.findByTestId(`invoice-row-${INVOICE_MATERIALS.id}`);
 
     // Nothing was spent the month before: "—" stays on screen, a screen reader gets words.

@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { ActivityIndicator, View } from "react-native";
 
 import { ProjectTopBar } from "@/components/shell/project-top-bar";
+import { FontScaleRelayout } from "@/components/ui/font-scale-relayout";
 import { InkSheetScreen } from "@/components/ui/ink-sheet-screen";
 import { useChatFabReserve } from "@/components/shell/chat-fab";
 import { ErrorState } from "@/components/ui/primitives";
@@ -18,6 +19,10 @@ import {
   HOME_FIRST_BLOCK,
   homeBlockOrder,
 } from "@/features/dashboard/home-order";
+import {
+  FourMonthSpendCard,
+  useFourMonthCardState,
+} from "@/features/dashboard/four-month-spend-card";
 import { NeedsActionCard } from "@/features/dashboard/needs-action-card";
 import { OverviewHero } from "@/features/dashboard/overview-hero";
 import { NoProjectYet } from "@/features/dashboard/no-project-yet";
@@ -30,22 +35,20 @@ import { useSelectedProject } from "@/features/projects/selected-project";
 import { useProjectCan } from "@/features/projects/use-project-can";
 import { useTasks } from "@/features/tasks/tasks-api";
 import {
-  bankCreditDrawnTotal,
-  computeBankReleaseMetrics,
   computeClientPayments,
   computeNotBankMoney,
 } from "@/lib/dashboard/bank-release-metrics";
+import { buildFourMonthSpend } from "@/lib/dashboard/four-month-spend";
+import { buildSiteMoney } from "@/lib/dashboard/site-money";
 import { countWorkersOnSite } from "@/lib/dashboard/weather";
 import { groupAgendaTasks } from "@/lib/dashboard/overview-agenda";
 import {
   buildMonthlySpendSeries,
   buildTypeMonthlyBuckets,
   computeBankOutstanding,
-  computeBudgetMetrics,
   computeMonthDelta,
   computeMonthToDateDelta,
   computePendingRefunds,
-  computeSpentTotal,
 } from "@/lib/dashboard/overview-metrics";
 import { businessToday, parseIsoDate, toIsoDate } from "@/lib/format/date";
 import { useRefetchOnFocus } from "@/lib/query/use-refetch-on-focus";
@@ -104,14 +107,19 @@ function OverviewTabContent() {
   );
   const list = invoices.data;
   const rows = useMemo(() => list?.invoices ?? [], [list]);
-  const fundsReleased = list?.funds_released_total ?? 0;
   const budgetValue = project?.budget == null ? null : Number(project.budget);
   const metrics = useMemo(() => {
-    const spentTotal = computeSpentTotal(rows);
+    // "Đã chi", "Còn lại để chi" and "Chưa giải ngân": named once (`buildSiteMoney`), since
+    // Chi phí › Biểu đồ prints the same three.
+    const { spentTotal, budget, bank } = buildSiteMoney(
+      list,
+      rows,
+      budgetValue,
+    );
     const series = buildMonthlySpendSeries(rows, 6, referenceDate);
     return {
       spentTotal,
-      budget: computeBudgetMetrics(budgetValue, spentTotal, fundsReleased),
+      budget,
       // The percentage compares days 1–today of both months, like the web.
       monthDelta: {
         ...computeMonthDelta(series),
@@ -131,10 +139,15 @@ function OverviewTabContent() {
       // "Chưa giải ngân", rule A (owner, 2026-12-08, po.md §14): the bank credit minus what the
       // server counts as drawn (manual releases, bank refunds, client payments ticked "Ngân hàng
       // đã hoàn cho khách"). Read from the API like the web, never summed here.
-      bank: computeBankReleaseMetrics(budgetValue, bankCreditDrawnTotal(list)),
+      bank,
       buckets: buildTypeMonthlyBuckets(rows, 6, referenceDate),
+      // S3-MOB-14 "Chi 4 tháng": the same rows, the same day, the hero's own "Đã chi".
+      fourMonths: list
+        ? buildFourMonthSpend(rows, referenceDate, spentTotal)
+        : null,
     };
-  }, [list, rows, budgetValue, fundsReleased, referenceDate]);
+  }, [list, rows, budgetValue, referenceDate]);
+  const fourMonthState = useFourMonthCardState(invoices, businessDay);
   const agenda = useMemo(
     () => groupAgendaTasks(tasks.data ?? [], referenceDate),
     [tasks.data, referenceDate],
@@ -219,6 +232,25 @@ function OverviewTabContent() {
         canManageInvoices={canManageInvoices}
         canPayLabor={canPayLabor}
         showMoney={canSeeSpend}
+        // S3-MOB-13: the (i) beside the hero's label reads the same list answer as the hero.
+        spendExplainer={{
+          answer: invoices.data,
+          siteName: project.name,
+          laborUnpaid: project.labor_unpaid,
+          onRetry: () => void invoices.refetch(),
+          onOpenExpenses: () => openExpenses(),
+        }}
+        // S3-MOB-13: the (i) after "Chưa giải ngân" reads the same list answer as that line; its
+        // two links open the Chi phí list on "Giải ngân", as "Khách đã trả" does.
+        bankExplainer={{
+          credit: budgetValue,
+          meta: invoices.data,
+          rows,
+          siteName: project.name,
+          onRetry: () => void invoices.refetch(),
+          onOpenReleases: () => openExpenses({ type: "released_funds" }),
+          onOpenClientPayments: () => openExpenses({ type: "released_funds" }),
+        }}
       />
     ) : null;
   // On ink above the sheet when the money card comes first (the order shipped).
@@ -333,14 +365,33 @@ function OverviewTabContent() {
               }
             />
           ) : null}
+          {/* S3-MOB-14: after every approved block, so none of them moves (po.md §17.9).
+              Owner, admin and site manager; worker mode has its own tab. No "Xem bằng sơ đồ"
+              until the phone diagrams (S3-MOB-15) are in the same build. */}
+          {canSeeSpend ? (
+            <FourMonthSpendCard
+              state={fourMonthState}
+              spend={metrics.fourMonths}
+              referenceDate={referenceDate}
+              onRetry={() => void invoices.refetch()}
+            />
+          ) : null}
         </>
       ) : null}
     </InkSheetScreen>
   );
 }
 
-/** Worker mode (no project:manage_labor) replaces this tab with the worker's own view. */
+/**
+ * Worker mode (no project:manage_labor) replaces this tab with the worker's own view. S4-H-4:
+ * mounted again when the phone's text size changes (FontScaleRelayout), so no line keeps the
+ * height measured at the old size.
+ */
 export default function OverviewTab() {
   const { workerMode } = useWorkerMode();
-  return workerMode ? <WorkerAttendanceTab /> : <OverviewTabContent />;
+  return (
+    <FontScaleRelayout>
+      {workerMode ? <WorkerAttendanceTab /> : <OverviewTabContent />}
+    </FontScaleRelayout>
+  );
 }

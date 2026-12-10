@@ -32,7 +32,15 @@ export default function TabsLayout() {
           <ShellSheetBackground>
             <Tabs
               backBehavior={TABS_BACK_BEHAVIOR}
-              tabBar={(props) => <FloatingTabBar {...props} />}
+              // The chat tab goes in just before the bar: it floats over the screen at the same
+              // place, and a screen reader meets it after the screen's content and before the
+              // tab bar (S4-H-6, po.md §8.5).
+              tabBar={(props) => (
+                <>
+                  <ChatFab />
+                  <FloatingTabBar {...props} />
+                </>
+              )}
               // The hidden routes (a project section, an invoice detail…) are tab screens, so a
               // back press from their first screen bubbles up here; "history" returns to the tab
               // the user came from instead of the default "firstRoute" (always Overview).
@@ -51,7 +59,6 @@ export default function TabsLayout() {
               ))}
             </Tabs>
           </ShellSheetBackground>
-          <ChatFab />
           <ProjectSwitcherSheet />
           <AccountSheet />
           <MenuSheet />

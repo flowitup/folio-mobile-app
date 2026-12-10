@@ -4,6 +4,20 @@ import { Pressable, ScrollView, Text, View } from "react-native";
 import { BUTTON_MIN_HEIGHT } from "@/components/ui/button";
 
 /**
+ * Wave 9: each chip's frame is at least the platform's touch minimum (44 pt iOS, 48 dp Android
+ * and the web build); the 34px pill keeps its drawn size inside it (Android measured the chips
+ * 34 dp tall). Object styles, never a function (css-interop). The scroller no longer caps its
+ * height at the pill's (`max-h-[34px]`): it neither grows nor shrinks (`flexGrow: 0`,
+ * `flexShrink: 0`; a shrinking scroller in a fixed-height column would cut the frames), so it
+ * is as tall as its frames.
+ */
+const CHIP_ROW_TOUCH = {
+  minHeight: BUTTON_MIN_HEIGHT.sm,
+  justifyContent: "center",
+} as const;
+const CHIP_ROW_SCROLL = { flexGrow: 0, flexShrink: 0 } as const;
+
+/**
  * 2a filter chips: 34px pills, 1px line-2 when idle, ink fill + on-ink text when active.
  * Rendered in a horizontal scroller that bleeds 16px past the screen padding.
  */
@@ -24,7 +38,8 @@ export function ChipRow<T extends string>({
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
-      className="-mx-4 max-h-[34px]"
+      className="-mx-4"
+      style={CHIP_ROW_SCROLL}
       contentContainerClassName="flex-row items-center gap-1.5 px-4"
       testID={testID}
     >
@@ -36,13 +51,19 @@ export function ChipRow<T extends string>({
             testID={testID ? `${testID}-${option.value}` : undefined}
             onPress={() => onChange(option.value)}
             accessibilityState={{ selected: active }}
-            className={`h-[34px] justify-center rounded-full border px-[13px] active:opacity-70 ${active ? "border-ink bg-ink" : "border-line-2 bg-transparent"}`}
+            className="active:opacity-70"
+            style={CHIP_ROW_TOUCH}
           >
-            <Text
-              className={`font-sans-medium text-[13px] ${active ? "text-on-ink" : "text-ink"}`}
+            <View
+              testID={testID ? `${testID}-${option.value}-pill` : undefined}
+              className={`min-h-[34px] justify-center rounded-full border px-[13px] py-1 ${active ? "border-ink bg-ink" : "border-line-2 bg-transparent"}`}
             >
-              {option.label}
-            </Text>
+              <Text
+                className={`font-sans-medium text-[13px] ${active ? "text-on-ink" : "text-ink"}`}
+              >
+                {option.label}
+              </Text>
+            </View>
           </Pressable>
         );
       })}
@@ -61,9 +82,10 @@ const SEGMENT_PAD_X = 4;
  * Android and the web build), as a minimum and never a fixed height.
  * J2-032 / J2-033: a label is never cut and never broken inside a word: it stays on one line.
  * The segments share the track equally while every label fits its share (as drawn); otherwise
- * each keeps its label's width and the rest of the track is shared out, and when even that does
- * not fit (font 150 %, a long French word) the row scrolls sideways, the selected segment
- * brought into view.
+ * each keeps its label's width and the rest of the track is shared out. Wave 9: when even that
+ * does not fit (font 150 %, Larger Text, a long French word), the segments wrap onto a second
+ * line inside the track instead of scrolling sideways, so no tab is cut at the edge or hidden
+ * past it (Android round 4: "Thanh toán" cut at 411 dp, only three tabs at 360 dp).
  */
 export function Segmented<T extends string>({
   options,
@@ -71,6 +93,8 @@ export function Segmented<T extends string>({
   onChange,
   testID,
   size = "md",
+  tone = "paper",
+  accessibilityLabel,
 }: {
   options: { value: T; label: string }[];
   value: T;
@@ -78,7 +102,15 @@ export function Segmented<T extends string>({
   testID?: string;
   /** md = r12 track (labor); sm = r9 track (billing). Both at least the touch minimum. */
   size?: "md" | "sm";
+  /**
+   * "ink": on the ink block of a tab screen (Chi phí: "Sổ chi" | "Biểu đồ"). A tile track, a
+   * light thumb with ink text (15.9:1), the other label in the block's muted tone (6.6:1).
+   */
+  tone?: "paper" | "ink";
+  /** Names the group for a screen reader. */
+  accessibilityLabel?: string;
 }) {
+  const ink = tone === "ink";
   const track = size === "md" ? "rounded-xl" : "rounded-[9px]";
   const thumb = size === "md" ? "rounded-[10px]" : "rounded-[7px]";
   const scroll = useRef<ScrollView>(null);
@@ -94,23 +126,34 @@ export function Segmented<T extends string>({
   const equal = options.every(
     (option) => (labelWidths[option.value] ?? 0) + 2 * SEGMENT_PAD_X <= share,
   );
+  // Wave 9: every label measured, and their whole widths side by side are wider than the track.
+  const wrap =
+    trackWidth > 0 &&
+    options.every((option) => labelWidths[option.value] !== undefined) &&
+    options.reduce(
+      (sum, option) =>
+        sum + (labelWidths[option.value] ?? 0) + 2 * SEGMENT_PAD_X,
+      2 * TRACK_PAD,
+    ) > trackWidth;
 
   const reveal = useCallback(() => {
     const item = layouts.current.get(value);
-    if (!item || trackWidth <= 0) return;
+    if (!item || trackWidth <= 0 || wrap) return;
     const left = item.x - TRACK_PAD;
     const right = item.x + item.width + TRACK_PAD;
     if (left < offset.current)
       scroll.current?.scrollTo({ x: Math.max(0, left), animated: true });
     else if (right > offset.current + trackWidth)
       scroll.current?.scrollTo({ x: right - trackWidth, animated: true });
-  }, [value, trackWidth]);
+  }, [value, trackWidth, wrap]);
   useEffect(() => reveal(), [reveal]);
 
   return (
     <View
-      className={`overflow-hidden bg-paper-2 ${track}`}
+      className={`overflow-hidden ${ink ? "bg-ink-block-tile" : "bg-paper-2"} ${track}`}
       testID={testID}
+      accessibilityRole={accessibilityLabel ? "tablist" : undefined}
+      accessibilityLabel={accessibilityLabel}
       onLayout={(event) => setTrackWidth(event.nativeEvent.layout.width)}
     >
       <ScrollView
@@ -126,7 +169,16 @@ export function Segmented<T extends string>({
         onScroll={(event) => {
           offset.current = event.nativeEvent.contentOffset.x;
         }}
-        contentContainerStyle={{ flexGrow: 1, padding: TRACK_PAD }}
+        contentContainerStyle={
+          wrap
+            ? {
+                flexGrow: 1,
+                padding: TRACK_PAD,
+                flexWrap: "wrap",
+                width: trackWidth,
+              }
+            : { flexGrow: 1, padding: TRACK_PAD }
+        }
       >
         {options.map((option) => {
           const active = option.value === value;
@@ -139,8 +191,9 @@ export function Segmented<T extends string>({
                 layouts.current.set(option.value, event.nativeEvent.layout);
                 if (active) reveal();
               }}
+              accessibilityRole={accessibilityLabel ? "tab" : undefined}
               accessibilityState={{ selected: active }}
-              className={`items-center justify-center ${thumb} ${active ? "bg-card" : ""}`}
+              className={`items-center justify-center ${thumb} ${active ? (ink ? "bg-on-ink-block" : "bg-card") : ""}`}
               style={[
                 {
                   minHeight: BUTTON_MIN_HEIGHT.sm,
@@ -161,7 +214,15 @@ export function Segmented<T extends string>({
                       : { ...current, [option.value]: width },
                   );
                 }}
-                className={`font-sans-medium text-[13px] ${active ? "text-ink" : "text-muted"}`}
+                className={`font-sans-medium text-[13px] ${
+                  ink
+                    ? active
+                      ? "text-ink-block"
+                      : "text-ink-block-muted"
+                    : active
+                      ? "text-ink"
+                      : "text-muted"
+                }`}
               >
                 {option.label}
               </Text>

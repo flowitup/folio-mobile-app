@@ -32,7 +32,7 @@ export function InvoiceDetailHeader({
         hitSlop={8}
         className="h-10 w-10 items-center justify-center active:opacity-70"
       >
-        <Icon name="chevron-left" size={22} color={INK_BLOCK.text} />
+        <Icon name="arrow-left" size={22} color={INK_BLOCK.text} />
       </Pressable>
       <Text
         className="min-w-0 flex-1 font-mono-regular text-[13px] text-ink-block-muted"

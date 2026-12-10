@@ -1,6 +1,6 @@
 {
   "name": "folio-mobile-app",
-  "version": "0.5.34",
+  "version": "0.5.35",
   "private": true,
   "main": "expo-router/entry",
   "scripts": {
@@ -31,6 +31,7 @@
     "expo-document-picker": "~57.0.1",
     "expo-file-system": "~57.0.6",
     "expo-font": "^57.0.3",
+    "expo-haptics": "57.0.3",
     "expo-image-picker": "~57.0.15",
     "expo-linking": "~57.0.9",
     "expo-localization": "~57.0.1",
@@ -42,6 +43,7 @@
     "expo-splash-screen": "~57.0.8",
     "expo-status-bar": "~57.0.1",
     "i18next": "^26.4.2",
+    "lucide-react-native": "1.17.0",
     "nativewind": "^4.2.6",
     "openapi-fetch": "^0.17.0",
     "react": "19.2.3",
@@ -51,6 +53,7 @@
     "react-native-reanimated": "4.5.1",
     "react-native-safe-area-context": "~5.7.0",
     "react-native-screens": "~4.26.0",
+    "react-native-svg": "15.15.4",
     "react-native-webview": "13.16.1",
     "react-native-worklets": "0.10.1"
   },
@@ -81,7 +84,8 @@
       "<rootDir>/jest.setup.ts"
     ],
     "moduleNameMapper": {
-      "\\.txt$": "<rootDir>/src/__tests__/helpers/text-asset-stub.js"
+      "\\.txt$": "<rootDir>/src/__tests__/helpers/text-asset-stub.js",
+      "^lucide-react-native/dist/esm/icons/(.*)\\.mjs$": "<rootDir>/node_modules/lucide-react-native/dist/cjs/icons/$1.js"
     }
   }
 }

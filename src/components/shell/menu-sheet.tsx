@@ -36,7 +36,7 @@ import { useTokens } from "@/theme/tokens";
 /** Icons of the site rows of the sheet ("Ảnh & tài liệu" has its own). */
 const SECTION_ICONS: Record<string, IconName> = {
   chiffrage: "clipboard",
-  notes: "edit-3",
+  notes: "sticky-note",
   salaries: "credit-card",
   members: "user-plus",
   settings: "settings",
@@ -182,7 +182,7 @@ export function MenuSheet() {
           },
           {
             testID: "menu-refunds",
-            icon: "rotate-ccw",
+            icon: "badge-euro",
             title: t("shellSheets.refunds"),
             subtitle: t("shellSheets.refundsSub"),
             onPress: () => go("/billing/refundable"),
@@ -226,7 +226,7 @@ export function MenuSheet() {
         return siteOpen && mediaTab
           ? {
               testID: "menu-section-media",
-              icon: "image",
+              icon: "images",
               title: t("shellSheets.media"),
               onPress: () => go(`/projects/${projectId}/${mediaTab}`),
             }

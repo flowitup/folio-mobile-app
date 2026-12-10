@@ -563,6 +563,41 @@ describe("overview tab · home order (L34, B10)", () => {
   });
 });
 
+describe('overview tab · card "Chi 4 tháng" (S3-MOB-14, po.md §17.9)', () => {
+  it("comes after every approved block, which keep their order", async () => {
+    mockPersona = persona("admin");
+    await renderWithProviders(<OverviewTab />);
+    await screen.findByTestId("home-four-months-total");
+
+    const order = [
+      "overview-headline",
+      "overview-today-on-site",
+      "overview-needs-action",
+      "overview-spend-by-type",
+      "overview-type-trends",
+      "overview-agenda",
+      "home-four-months",
+    ].map(treeIndex);
+    expect(order.every((index) => index >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    // No entry to diagrams the phone does not have yet (S3-MOB-15 is not in this build).
+    expect(screen.queryByText("Xem bằng sơ đồ")).toBeNull();
+  });
+
+  it("a site manager gets the same card", async () => {
+    mockPersona = persona("manager");
+    await renderWithProviders(<OverviewTab />);
+    expect(await screen.findByTestId("home-four-months-total")).toBeTruthy();
+  });
+
+  it("worker mode has no money card, so no card either", async () => {
+    mockPersona = persona("member");
+    await renderWithProviders(<OverviewTab />);
+    await screen.findByTestId("worker-log-card");
+    expect(screen.queryByTestId("home-four-months")).toBeNull();
+  });
+});
+
 describe("overview tab · the two 'chờ hoàn' rows (L36)", () => {
   it("gives a manager both rows, each with its own figure, never added", async () => {
     mockPersona = persona("manager");
