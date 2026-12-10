@@ -50,7 +50,6 @@ import {
   buildExpenseCharts,
 } from "@/lib/invoices/expense-charts";
 import { buildPursesSummary } from "@/lib/invoices/expense-purses";
-import { owedAmount, useOwedWorkers } from "@/features/labor/owed-api";
 import {
   groupInvoicesByMonth,
   ledgerTypeOf,
@@ -297,15 +296,6 @@ function ExpensesTabContent() {
   const budgetValue = project?.budget == null ? null : Number(project.budget);
   const laborUnpaid = project?.labor_unpaid ?? 0;
   const hasProject = Boolean(project);
-  // "/ tổng" after "Lương chưa trả" (owner, 10/12): the wages earned, all months, from the same
-  // answer the (i) of that figure reads; nothing when the server has no month table.
-  const owed = useOwedWorkers(projectId ?? "", canViewBudget && hasProject);
-  const laborEarned = owed.data?.by_month
-    ? Math.round(
-        owed.data.by_month.reduce((sum, m) => sum + owedAmount(m.earned), 0) *
-          100,
-      ) / 100
-    : null;
   const siteMoney = useMemo(() => {
     if (!meta || !hasProject || !canViewBudget) return null;
     const money = buildSiteMoney(meta, rows, budgetValue);
@@ -317,7 +307,6 @@ function ExpensesTabContent() {
       bankRemaining: money.bank.hasCredit ? money.bank.remaining : null,
       bankCredit: money.bank.hasCredit ? budgetValue : null,
       laborUnpaid,
-      laborEarned,
     };
   }, [
     meta,
@@ -326,7 +315,6 @@ function ExpensesTabContent() {
     rows,
     budgetValue,
     laborUnpaid,
-    laborEarned,
   ]);
   // The (i) sheet's two links, and the home's "Khách đã trả": the ledger on "Giải ngân".
   const openReleases = () => {

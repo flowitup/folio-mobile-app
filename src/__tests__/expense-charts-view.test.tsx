@@ -668,14 +668,13 @@ describe("Chi phí › Biểu đồ · Số liệu công trình", () => {
     expect(screen.queryByTestId("bank-remaining-explainer")).toBeNull();
   });
 
-  it("puts the whole under each figure when it is given: / budget, / credit, / wages earned", async () => {
+  it("puts the whole under each figure when it is given: / budget, / credit, none after the wages", async () => {
     await renderWith({
       purses: PURSES,
       siteFigures: {
         ...SITE,
         remainingTotal: 185000,
         bankCredit: 185000,
-        laborEarned: 20000,
       },
     });
     expect(
@@ -684,9 +683,8 @@ describe("Chi phí › Biểu đồ · Số liệu công trình", () => {
     expect(
       screen.getByTestId("expense-chart-site-bank-total"),
     ).toHaveTextContent(`/ ${formatMoney(185000)}`);
-    expect(
-      screen.getByTestId("expense-chart-site-labor-total"),
-    ).toHaveTextContent(`/ ${formatMoney(20000)}`);
+    // No whole after "Lương chưa trả" (owner, 10/12 00:12).
+    expect(screen.queryByTestId("expense-chart-site-labor-total")).toBeNull();
   });
 
   it("prints no whole that it is not given", async () => {

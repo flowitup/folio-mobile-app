@@ -163,10 +163,9 @@ export type ExpenseSiteFigures = {
   bankExplainer?: Omit<BankRemainingExplainerProps, "figureText" | "color">;
   /** "Lương chưa trả", the site's own figure (all months). */
   laborUnpaid: number;
-  /** The whole after each figure (owner, 10/12): budget (or money in), bank credit, wages earned. */
+  /** The whole after each figure (owner, 10/12): budget (or money in) and bank credit; none after the wages. */
   remainingTotal?: number | null;
   bankCredit?: number | null;
-  laborEarned?: number | null;
 };
 
 type Props = {
@@ -949,8 +948,8 @@ function SiteFiguresCard({ figures }: { figures: ExpenseSiteFigures }) {
       label: t("dashboard.overview.unpaid"),
       amount: formatMoney(figures.laborUnpaid),
       negative: false,
-      total:
-        figures.laborEarned != null ? formatMoney(figures.laborEarned) : null,
+      // No "/ tổng" here (owner, 10/12 00:12).
+      total: null,
     },
   ];
   return (
