@@ -15,8 +15,10 @@ const MAP: Record<IconName, string> = {
   "alert-circle": "CircleAlert",
   "alert-triangle": "TriangleAlert",
   "arrow-left": "ArrowLeft",
+  "arrow-right": "ArrowRight",
   "badge-euro": "BadgeEuro",
   bell: "Bell",
+  box: "Package",
   calendar: "Calendar",
   camera: "Camera",
   check: "Check",
@@ -24,6 +26,7 @@ const MAP: Record<IconName, string> = {
   "chevron-down": "ChevronDown",
   "chevron-left": "ChevronLeft",
   "chevron-right": "ChevronRight",
+  "circle-dashed": "CircleDashed",
   clipboard: "Calculator",
   cloud: "Cloud",
   "cloud-drizzle": "CloudDrizzle",
@@ -31,6 +34,9 @@ const MAP: Record<IconName, string> = {
   "cloud-off": "CloudOff",
   "cloud-rain": "CloudRain",
   "cloud-snow": "CloudSnow",
+  contrast: "Contrast",
+  copy: "Copy",
+  "corner-up-right": "CornerUpRight",
   "credit-card": "CreditCard",
   download: "Download",
   "edit-3": "Pencil",
@@ -38,6 +44,7 @@ const MAP: Record<IconName, string> = {
   grid: "Menu",
   "help-circle": "CircleQuestionMark",
   home: "House",
+  hourglass: "Hourglass",
   image: "Image",
   "image-plus": "ImagePlus",
   images: "Images",
@@ -57,6 +64,7 @@ const MAP: Record<IconName, string> = {
   "receipt-euro": "ReceiptEuro",
   "refresh-cw": "RefreshCw",
   "rotate-ccw": "RotateCcw",
+  ruler: "Ruler",
   search: "Search",
   send: "Send",
   settings: "SlidersHorizontal",
@@ -70,6 +78,7 @@ const MAP: Record<IconName, string> = {
   "trash-2": "Trash2",
   user: "User",
   "user-plus": "UserPlus",
+  "user-x": "UserX",
   users: "HardHat",
   wind: "Wind",
   x: "X",
@@ -85,9 +94,11 @@ type HostJson = {
 };
 
 describe("Icon: every name draws one Lucide icon (S3-MOB-17)", () => {
-  it("serves exactly the 61 names of the map: no unknown name, none missing", () => {
+  // 61 names of S3-MOB-17, and 9 of the weekly plan ("Kế hoạch tuần": its results, its
+  // reasons and its carry-over, the web's icons).
+  it("serves exactly the 70 names of the map: no unknown name, none missing", () => {
     expect(Object.keys(ICONS).sort()).toEqual(Object.keys(MAP).sort());
-    expect(Object.keys(ICONS)).toHaveLength(61);
+    expect(Object.keys(ICONS)).toHaveLength(70);
   });
 
   it.each(Object.entries(MAP))("%s is Lucide's %s", (name, component) => {
