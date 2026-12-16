@@ -614,6 +614,7 @@
     "segments": {
       "overview": "Résumé",
       "calendar": "Pointage",
+      "weekPlan": "Plan de la semaine",
       "workers": "Ouvriers",
       "payments": "Paiements"
     },
@@ -740,6 +741,229 @@
         "rate_changed": "Taux journalier modifié",
         "rate_change_deleted": "Taux journalier supprimé",
         "other": "Modification"
+      }
+    },
+    "weekPlan": {
+      "weekNumber": "Semaine {{week}}",
+      "prevWeek": "Semaine précédente",
+      "nextWeek": "Semaine suivante",
+      "thisWeek": "Cette semaine",
+      "backToThisWeek": "Revenir à cette semaine",
+      "readOnly": "Lecture seule",
+      "viewMode": {
+        "aria": "Mode d'affichage",
+        "track": "Suivi",
+        "plan": "Planifier"
+      },
+      "dow": {
+        "long": {
+          "mon": "Lundi",
+          "tue": "Mardi",
+          "wed": "Mercredi",
+          "thu": "Jeudi",
+          "fri": "Vendredi",
+          "sat": "Samedi",
+          "sun": "Dimanche"
+        },
+        "short": {
+          "mon": "Lun",
+          "tue": "Mar",
+          "wed": "Mer",
+          "thu": "Jeu",
+          "fri": "Ven",
+          "sat": "Sam",
+          "sun": "Dim"
+        }
+      },
+      "strip": {
+        "caption": "Avancement de la semaine {{week}}",
+        "doneOfTotal": "tâches faites comme prévu",
+        "kpi": {
+          "onPlan": "Conforme au plan",
+          "onPlanHint": "faites comme prévu",
+          "off": "Écart",
+          "offHint": "faites en partie",
+          "blocked": "Bloquées",
+          "blockedHint": "non faites",
+          "remaining": "Restantes",
+          "remainingHint": "à noter ou à venir"
+        },
+        "barAria_one": "{{done}} faites, {{partial}} en partie, {{skipped}} non faites, {{todo}} restantes sur {{count}} tâche",
+        "barAria_other": "{{done}} faites, {{partial}} en partie, {{skipped}} non faites, {{todo}} restantes sur {{count}} tâches",
+        "dayAria_one": "{{day}} {{date}} : {{count}} tâche, {{done}} faites, {{partial}} en partie, {{skipped}} non faites",
+        "dayAria_other": "{{day}} {{date}} : {{count}} tâches, {{done}} faites, {{partial}} en partie, {{skipped}} non faites"
+      },
+      "attendance": {
+        "present_one": "{{count}} ouvrier présent",
+        "present_other": "{{count}} ouvriers présents",
+        "notYet": "Jour à venir",
+        "notLogged": "Pointage non saisi"
+      },
+      "status": {
+        "group": "Résultat",
+        "done": "Fait",
+        "partial": "En partie",
+        "skipped": "Non fait",
+        "todo": "À noter"
+      },
+      "reason": {
+        "group": "Raison du retard ou du blocage",
+        "materials": "Matériaux manquants",
+        "weather": "Météo",
+        "labor": "Manque d'ouvriers",
+        "drawings": "Plans en attente",
+        "client": "Accord du client en attente",
+        "other": "Autre",
+        "whyPartial": "Pourquoi en partie ?",
+        "whySkipped": "Pourquoi non fait ?",
+        "notePlaceholder": "Précision (facultatif)",
+        "noteAria": "Précision sur la raison",
+        "add": "Ajouter une raison"
+      },
+      "cols": {
+        "planned": "Prévu",
+        "actual": "Réalisé",
+        "result": "Résultat"
+      },
+      "day": {
+        "today": "Aujourd'hui",
+        "noTasks": "Aucune tâche",
+        "plannedCount_one": "{{count}} tâche prévue",
+        "plannedCount_other": "{{count}} tâches prévues",
+        "doneCount_one": "{{count}} faite",
+        "doneCount_other": "{{count}} faites",
+        "partialCount": "{{count}} en partie",
+        "skippedCount_one": "{{count}} non faite",
+        "skippedCount_other": "{{count}} non faites",
+        "todoCount": "{{count}} à noter",
+        "edit": "Noter le réalisé",
+        "editDone": "Terminé",
+        "empty": "Aucune tâche prévue ce jour-là.",
+        "saved": "Réalisé enregistré : {{day}}."
+      },
+      "row": {
+        "unplanned": "Hors plan",
+        "carriedFrom": "Reportée de la semaine {{week}}",
+        "carriedFromEarlier": "Reportée d'une semaine précédente",
+        "movedTo": "Reportée à la semaine {{week}}",
+        "notYet": "Jour à venir",
+        "noActualNote": "Aucune note sur le réalisé",
+        "noActual": "Réalisé non noté",
+        "actualPlaceholder": "Réalisé en bref, ex. : 3 posés, rez-de-chaussée fini",
+        "actualAria": "Réalisé : {{task}}",
+        "actualSr": "Réalisé :",
+        "crewAria": "Ouvriers : {{names}}",
+        "crewCountAria_one": "{{count}} ouvrier",
+        "crewCountAria_other": "{{count}} ouvriers",
+        "assign": "Ouvriers",
+        "assignAria": "Affecter des ouvriers (facultatif)",
+        "unassigned": "Aucun ouvrier affecté",
+        "detailsManage": "Raison et ouvriers",
+        "detailsView": "Voir le détail",
+        "untitled": "Tâche hors plan"
+      },
+      "unplanned": {
+        "placeholder": "Ajouter une tâche hors plan…",
+        "aria": "Ajouter une tâche hors plan pour {{day}}",
+        "add": "Ajouter"
+      },
+      "list": {
+        "today": "Aujourd'hui : noter le réalisé",
+        "others": "Autres jours de la semaine",
+        "all": "Jour par jour : prévu et réalisé",
+        "collapseAll": "Tout replier",
+        "expandAll": "Tout déplier",
+        "futureBanner": "La semaine {{week}} n'a pas commencé. Voici le plan ; le réalisé se note jour après jour."
+      },
+      "rail": {
+        "unfinishedTitle": "Tâches inachevées, semaine {{week}}",
+        "unfinishedHint": "Faites en partie ou non faites. Rien n'est reporté automatiquement.",
+        "allMoved_one": "Plus aucune tâche inachevée. {{count}} tâche reportée à la semaine {{week}}.",
+        "allMoved_other": "Plus aucune tâche inachevée. {{count}} tâches reportées à la semaine {{week}}.",
+        "noneUnfinished": "Aucune tâche inachevée cette semaine.",
+        "carry_one": "Reporter {{count}} tâche à la semaine {{week}}",
+        "carry_other": "Reporter {{count}} tâches à la semaine {{week}}",
+        "nextWeek": "Semaine {{week}} · {{from}} – {{to}}",
+        "nextWeekPlanned_zero": "Aucune tâche prévue",
+        "nextWeekPlanned_one": "{{count}} tâche prévue",
+        "nextWeekPlanned_other": "{{count}} tâches prévues",
+        "planNextWeek": "Planifier la semaine {{week}}",
+        "futureTitle": "Plan de la semaine {{week}}",
+        "futureHint": "La semaine n'a pas commencé.",
+        "editPlan": "Modifier le plan",
+        "reasonsTitle": "Retards et blocages",
+        "reasonCount_one": "{{count}} tâche",
+        "reasonCount_other": "{{count}} tâches",
+        "noReasons": "Aucun retard cette semaine."
+      },
+      "plan": {
+        "title": "Plan de la semaine {{week}}",
+        "saved": "Enregistré",
+        "saving": "Enregistrement…",
+        "empty": "Aucune tâche",
+        "intro": "{{fromDay}} {{from}} – {{toDay}} {{to}}. Saisissez les tâches prévues de chaque jour et validez avec Entrée. Affecter des ouvriers est facultatif. Chaque modification est enregistrée aussitôt.",
+        "sunday": "Travailler aussi le dimanche",
+        "save": "Enregistrer le plan",
+        "carryTitle_one": "{{count}} tâche inachevée de la semaine {{week}}",
+        "carryTitle_other": "{{count}} tâches inachevées de la semaine {{week}}",
+        "carryHint": "Cochez les tâches à poursuivre. Elles sont ajoutées au premier jour ({{day}}) ; changez le jour ensuite si besoin.",
+        "carry_one": "Reporter {{count}} tâche à la semaine {{week}}",
+        "carry_other": "Reporter {{count}} tâches à la semaine {{week}}",
+        "count_one": "{{count}} tâche",
+        "count_other": "{{count}} tâches",
+        "taskAria": "Tâche prévue {{index}}, {{day}}",
+        "changeCrewAria": "Changer les ouvriers : {{task}}",
+        "fromWeek": "De la semaine {{week}}",
+        "logged": "Réalisé noté",
+        "repeatAria": "Répéter cette tâche le jour suivant",
+        "deleteAria": "Supprimer la tâche : {{task}}",
+        "dayEmpty": "Aucune tâche. Saisissez la première ci-dessous.",
+        "addPlaceholder": "Ajouter une tâche prévue…",
+        "addAria": "Ajouter une tâche prévue pour {{day}} {{date}}"
+      },
+      "sheet": {
+        "close": "Fermer",
+        "done": "Terminé",
+        "planned": "Tâche prévue",
+        "day": "Jour",
+        "actualPlaceholder": "Qu'est-ce qui a été fait ce jour-là ? ex. : 3 posés, rez-de-chaussée fini",
+        "reason": "Retard ou blocage",
+        "reasonHelp": "Choisissez « En partie » ou « Non fait » pour noter une raison.",
+        "noReason": "Raison non notée",
+        "futureNote": "Jour à venir ({{day}} {{date}}) : vous noterez ici le réalisé, le résultat et la raison.",
+        "crew": "Ouvriers sur cette tâche",
+        "optional": "(facultatif)",
+        "noWorkers": "Ce chantier n'a pas encore d'ouvriers.",
+        "unnamedOnly_one": "{{count}} ouvrier affecté.",
+        "unnamedOnly_other": "{{count}} ouvriers affectés.",
+        "unnamedMore_one": "et {{count}} autre ouvrier",
+        "unnamedMore_other": "et {{count}} autres ouvriers",
+        "present": "Présent",
+        "absent": "Absent",
+        "attTodayNote_one": "{{count}} ouvrier présent aujourd'hui, d'après le pointage. Pour information, non modifiable ici.",
+        "attTodayNote_other": "{{count}} ouvriers présents aujourd'hui, d'après le pointage. Pour information, non modifiable ici.",
+        "attDayNote_one": "{{count}} ouvrier présent ce jour-là, d'après le pointage. Pour information, non modifiable ici.",
+        "attDayNote_other": "{{count}} ouvriers présents ce jour-là, d'après le pointage. Pour information, non modifiable ici.",
+        "attFutureNote": "Jour à venir : pas encore de présences.",
+        "attNoneNote": "Pointage non saisi ce jour-là : pas de présences.",
+        "delete": "Supprimer la tâche",
+        "confirmDelete": "Supprimer cette tâche ?"
+      },
+      "toast": {
+        "carriedHere_one": "{{count}} tâche ajoutée : {{day}}.",
+        "carriedHere_other": "{{count}} tâches ajoutées : {{day}}.",
+        "carriedNext_one": "{{count}} tâche reportée : {{day}}, semaine {{week}}.",
+        "carriedNext_other": "{{count}} tâches reportées : {{day}}, semaine {{week}}.",
+        "lastDay": "C'est le dernier jour de la semaine.",
+        "repeated": "Tâche répétée : {{day}}.",
+        "deleted": "Tâche supprimée : « {{task}} ».",
+        "planSaved": "Plan de la semaine {{week}} enregistré.",
+        "sundayOn": "Dimanche ajouté à la semaine {{week}}.",
+        "sundayOff": "Dimanche retiré."
+      },
+      "errors": {
+        "loadFailed": "Impossible de charger le plan de la semaine.",
+        "saveFailed": "La modification n'a pas été enregistrée. Vérifiez la connexion et réessayez."
       }
     }
   },

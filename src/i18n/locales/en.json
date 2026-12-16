@@ -614,6 +614,7 @@
     "segments": {
       "overview": "Summary",
       "calendar": "Attendance",
+      "weekPlan": "Weekly plan",
       "workers": "Workers",
       "payments": "Payments"
     },
@@ -740,6 +741,229 @@
         "rate_changed": "Daily rate changed",
         "rate_change_deleted": "Daily rate removed",
         "other": "Change"
+      }
+    },
+    "weekPlan": {
+      "weekNumber": "Week {{week}}",
+      "prevWeek": "Previous week",
+      "nextWeek": "Next week",
+      "thisWeek": "This week",
+      "backToThisWeek": "Back to this week",
+      "readOnly": "View only",
+      "viewMode": {
+        "aria": "View",
+        "track": "Track",
+        "plan": "Plan"
+      },
+      "dow": {
+        "long": {
+          "mon": "Monday",
+          "tue": "Tuesday",
+          "wed": "Wednesday",
+          "thu": "Thursday",
+          "fri": "Friday",
+          "sat": "Saturday",
+          "sun": "Sunday"
+        },
+        "short": {
+          "mon": "Mon",
+          "tue": "Tue",
+          "wed": "Wed",
+          "thu": "Thu",
+          "fri": "Fri",
+          "sat": "Sat",
+          "sun": "Sun"
+        }
+      },
+      "strip": {
+        "caption": "Week {{week}} progress",
+        "doneOfTotal": "jobs done as planned",
+        "kpi": {
+          "onPlan": "On plan",
+          "onPlanHint": "done as planned",
+          "off": "Off plan",
+          "offHint": "partly done",
+          "blocked": "Blocked",
+          "blockedHint": "not done",
+          "remaining": "Left",
+          "remainingHint": "not logged or not due yet"
+        },
+        "barAria_one": "{{done}} done, {{partial}} partly done, {{skipped}} not done, {{todo}} left out of {{count}} job",
+        "barAria_other": "{{done}} done, {{partial}} partly done, {{skipped}} not done, {{todo}} left out of {{count}} jobs",
+        "dayAria_one": "{{day}} {{date}}: {{count}} job, {{done}} done, {{partial}} partly done, {{skipped}} not done",
+        "dayAria_other": "{{day}} {{date}}: {{count}} jobs, {{done}} done, {{partial}} partly done, {{skipped}} not done"
+      },
+      "attendance": {
+        "present_one": "{{count}} worker on site",
+        "present_other": "{{count}} workers on site",
+        "notYet": "Not due yet",
+        "notLogged": "No attendance logged"
+      },
+      "status": {
+        "group": "Result",
+        "done": "Done",
+        "partial": "Partly done",
+        "skipped": "Not done",
+        "todo": "Not logged"
+      },
+      "reason": {
+        "group": "Reason for the delay or block",
+        "materials": "Missing materials",
+        "weather": "Weather",
+        "labor": "Short of workers",
+        "drawings": "Waiting for drawings",
+        "client": "Waiting for client approval",
+        "other": "Other",
+        "whyPartial": "Why only partly?",
+        "whySkipped": "Why not done?",
+        "notePlaceholder": "More detail (optional)",
+        "noteAria": "Reason detail",
+        "add": "Add a reason"
+      },
+      "cols": {
+        "planned": "Planned",
+        "actual": "Actual",
+        "result": "Result"
+      },
+      "day": {
+        "today": "Today",
+        "noTasks": "No jobs",
+        "plannedCount_one": "{{count}} job planned",
+        "plannedCount_other": "{{count}} jobs planned",
+        "doneCount_one": "{{count}} done",
+        "doneCount_other": "{{count}} done",
+        "partialCount": "{{count}} partly done",
+        "skippedCount_one": "{{count}} not done",
+        "skippedCount_other": "{{count}} not done",
+        "todoCount": "{{count}} not logged",
+        "edit": "Log actual",
+        "editDone": "Done",
+        "empty": "No jobs planned for this day.",
+        "saved": "Actual saved for {{day}}."
+      },
+      "row": {
+        "unplanned": "Unplanned",
+        "carriedFrom": "Carried from week {{week}}",
+        "carriedFromEarlier": "Carried from an earlier week",
+        "movedTo": "Carried to week {{week}}",
+        "notYet": "Not due yet",
+        "noActualNote": "No note on what was done",
+        "noActual": "Actual not logged",
+        "actualPlaceholder": "What was done, e.g. 3 fitted, ground floor finished",
+        "actualAria": "Actual: {{task}}",
+        "actualSr": "Actual:",
+        "crewAria": "Workers: {{names}}",
+        "crewCountAria_one": "{{count}} worker",
+        "crewCountAria_other": "{{count}} workers",
+        "assign": "Workers",
+        "assignAria": "Assign workers (optional)",
+        "unassigned": "No workers assigned",
+        "detailsManage": "Reason and workers",
+        "detailsView": "View details",
+        "untitled": "Unplanned job"
+      },
+      "unplanned": {
+        "placeholder": "Add an unplanned job…",
+        "aria": "Add an unplanned job for {{day}}",
+        "add": "Add"
+      },
+      "list": {
+        "today": "Today: log what was done",
+        "others": "Other days this week",
+        "all": "Day by day: planned and actual",
+        "collapseAll": "Collapse all",
+        "expandAll": "Expand all",
+        "futureBanner": "Week {{week}} has not started. Below is the plan; log each day as it comes."
+      },
+      "rail": {
+        "unfinishedTitle": "Unfinished jobs, week {{week}}",
+        "unfinishedHint": "Partly done or not done. Nothing moves to next week by itself.",
+        "allMoved_one": "No unfinished jobs left. {{count}} job carried to week {{week}}.",
+        "allMoved_other": "No unfinished jobs left. {{count}} jobs carried to week {{week}}.",
+        "noneUnfinished": "No unfinished jobs this week.",
+        "carry_one": "Carry {{count}} job to week {{week}}",
+        "carry_other": "Carry {{count}} jobs to week {{week}}",
+        "nextWeek": "Week {{week}} · {{from}} – {{to}}",
+        "nextWeekPlanned_zero": "No jobs planned",
+        "nextWeekPlanned_one": "{{count}} job planned",
+        "nextWeekPlanned_other": "{{count}} jobs planned",
+        "planNextWeek": "Plan week {{week}}",
+        "futureTitle": "Week {{week}} plan",
+        "futureHint": "The week has not started.",
+        "editPlan": "Edit the plan",
+        "reasonsTitle": "Delays and blocks",
+        "reasonCount_one": "{{count}} job",
+        "reasonCount_other": "{{count}} jobs",
+        "noReasons": "No delayed jobs this week."
+      },
+      "plan": {
+        "title": "Week {{week}} plan",
+        "saved": "Saved",
+        "saving": "Saving…",
+        "empty": "No jobs yet",
+        "intro": "{{fromDay}} {{from}} to {{toDay}} {{to}}. Type each day's planned jobs and press Enter to add one. Assigning workers is optional. Changes are saved as you go.",
+        "sunday": "Work on Sunday too",
+        "save": "Save plan",
+        "carryTitle_one": "{{count}} unfinished job from week {{week}}",
+        "carryTitle_other": "{{count}} unfinished jobs from week {{week}}",
+        "carryHint": "Tick the jobs to continue. They are added to {{day}}; move them to another day afterwards.",
+        "carry_one": "Carry {{count}} job to week {{week}}",
+        "carry_other": "Carry {{count}} jobs to week {{week}}",
+        "count_one": "{{count}} job",
+        "count_other": "{{count}} jobs",
+        "taskAria": "Planned job {{index}}, {{day}}",
+        "changeCrewAria": "Change workers: {{task}}",
+        "fromWeek": "From week {{week}}",
+        "logged": "Actual logged",
+        "repeatAria": "Repeat this job on the next day",
+        "deleteAria": "Delete job: {{task}}",
+        "dayEmpty": "No jobs yet. Type the first one below.",
+        "addPlaceholder": "Add a planned job…",
+        "addAria": "Add a planned job for {{day}} {{date}}"
+      },
+      "sheet": {
+        "close": "Close",
+        "done": "Done",
+        "planned": "Planned job",
+        "day": "Day",
+        "actualPlaceholder": "What got done that day? e.g. 3 fitted, ground floor finished",
+        "reason": "Delay or block",
+        "reasonHelp": "Choose Partly done or Not done to give a reason.",
+        "noReason": "No reason given",
+        "futureNote": "Not due yet. On {{day}} {{date}} you log what was done, the result and the reason here.",
+        "crew": "Workers on this job",
+        "optional": "(optional)",
+        "noWorkers": "This site has no workers yet.",
+        "unnamedOnly_one": "{{count}} worker assigned.",
+        "unnamedOnly_other": "{{count}} workers assigned.",
+        "unnamedMore_one": "and {{count}} other worker",
+        "unnamedMore_other": "and {{count}} other workers",
+        "present": "On site",
+        "absent": "Absent",
+        "attTodayNote_one": "{{count}} worker on site today, from Attendance. For reference only, not edited here.",
+        "attTodayNote_other": "{{count}} workers on site today, from Attendance. For reference only, not edited here.",
+        "attDayNote_one": "{{count}} worker on site that day, from Attendance. For reference only, not edited here.",
+        "attDayNote_other": "{{count}} workers on site that day, from Attendance. For reference only, not edited here.",
+        "attFutureNote": "Not due yet: no attendance so far.",
+        "attNoneNote": "No attendance logged that day.",
+        "delete": "Delete job",
+        "confirmDelete": "Delete this job?"
+      },
+      "toast": {
+        "carriedHere_one": "{{count}} job added to {{day}}.",
+        "carriedHere_other": "{{count}} jobs added to {{day}}.",
+        "carriedNext_one": "{{count}} job carried to {{day}}, week {{week}}.",
+        "carriedNext_other": "{{count}} jobs carried to {{day}}, week {{week}}.",
+        "lastDay": "This is the last day of the week.",
+        "repeated": "Repeated on {{day}}.",
+        "deleted": "Deleted job \"{{task}}\".",
+        "planSaved": "Week {{week}} plan saved.",
+        "sundayOn": "Sunday added to week {{week}}.",
+        "sundayOff": "Sunday removed."
+      },
+      "errors": {
+        "loadFailed": "Could not load the weekly plan.",
+        "saveFailed": "The change was not saved. Check your connection and try again."
       }
     }
   },

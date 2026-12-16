@@ -614,6 +614,7 @@
     "segments": {
       "overview": "Tổng hợp",
       "calendar": "Chấm công",
+      "weekPlan": "Kế hoạch tuần",
       "workers": "Nhân công",
       "payments": "Thanh toán"
     },
@@ -740,6 +741,229 @@
         "rate_changed": "Đổi lương ngày",
         "rate_change_deleted": "Xóa mức lương",
         "other": "Thay đổi"
+      }
+    },
+    "weekPlan": {
+      "weekNumber": "Tuần {{week}}",
+      "prevWeek": "Tuần trước",
+      "nextWeek": "Tuần sau",
+      "thisWeek": "Tuần này",
+      "backToThisWeek": "Về tuần này",
+      "readOnly": "Chỉ xem",
+      "viewMode": {
+        "aria": "Chế độ xem",
+        "track": "Theo dõi",
+        "plan": "Lập kế hoạch"
+      },
+      "dow": {
+        "long": {
+          "mon": "Thứ 2",
+          "tue": "Thứ 3",
+          "wed": "Thứ 4",
+          "thu": "Thứ 5",
+          "fri": "Thứ 6",
+          "sat": "Thứ 7",
+          "sun": "Chủ nhật"
+        },
+        "short": {
+          "mon": "T2",
+          "tue": "T3",
+          "wed": "T4",
+          "thu": "T5",
+          "fri": "T6",
+          "sat": "T7",
+          "sun": "CN"
+        }
+      },
+      "strip": {
+        "caption": "Tiến độ tuần {{week}}",
+        "doneOfTotal": "việc xong như dự kiến",
+        "kpi": {
+          "onPlan": "Đúng kế hoạch",
+          "onPlanHint": "xong như dự kiến",
+          "off": "Lệch",
+          "offHint": "làm dở dang",
+          "blocked": "Bị block",
+          "blockedHint": "không làm được",
+          "remaining": "Còn lại",
+          "remainingHint": "chưa ghi, chưa tới ngày"
+        },
+        "barAria_one": "{{done}} xong, {{partial}} dở dang, {{skipped}} không làm, {{todo}} còn lại trên {{total}} việc",
+        "barAria_other": "{{done}} xong, {{partial}} dở dang, {{skipped}} không làm, {{todo}} còn lại trên {{total}} việc",
+        "dayAria_one": "{{day}} {{date}}: {{total}} việc, {{done}} xong, {{partial}} dở dang, {{skipped}} không làm",
+        "dayAria_other": "{{day}} {{date}}: {{total}} việc, {{done}} xong, {{partial}} dở dang, {{skipped}} không làm"
+      },
+      "attendance": {
+        "present_one": "{{count}} thợ có mặt",
+        "present_other": "{{count}} thợ có mặt",
+        "notYet": "Chưa tới ngày",
+        "notLogged": "Chưa chấm công"
+      },
+      "status": {
+        "group": "Kết quả",
+        "done": "Xong",
+        "partial": "Dở dang",
+        "skipped": "Không làm",
+        "todo": "Chưa ghi"
+      },
+      "reason": {
+        "group": "Lý do chậm hoặc bị block",
+        "materials": "Thiếu vật tư",
+        "weather": "Thời tiết",
+        "labor": "Thiếu thợ",
+        "drawings": "Chờ bản vẽ",
+        "client": "Chờ khách duyệt",
+        "other": "Khác",
+        "whyPartial": "Vì sao còn dở?",
+        "whySkipped": "Vì sao không làm?",
+        "notePlaceholder": "Ghi chú thêm (tùy chọn)",
+        "noteAria": "Ghi chú lý do",
+        "add": "Thêm lý do"
+      },
+      "cols": {
+        "planned": "Dự kiến",
+        "actual": "Thực tế",
+        "result": "Kết quả"
+      },
+      "day": {
+        "today": "Hôm nay",
+        "noTasks": "Chưa có việc",
+        "plannedCount_one": "{{count}} việc dự kiến",
+        "plannedCount_other": "{{count}} việc dự kiến",
+        "doneCount_one": "{{count}} xong",
+        "doneCount_other": "{{count}} xong",
+        "partialCount": "{{count}} dở dang",
+        "skippedCount_one": "{{count}} không làm",
+        "skippedCount_other": "{{count}} không làm",
+        "todoCount": "{{count}} chưa ghi",
+        "edit": "Ghi thực tế",
+        "editDone": "Xong",
+        "empty": "Chưa có việc dự kiến cho ngày này.",
+        "saved": "Đã lưu thực tế {{day}}."
+      },
+      "row": {
+        "unplanned": "Ngoài kế hoạch",
+        "carriedFrom": "Chuyển từ tuần {{week}}",
+        "carriedFromEarlier": "Chuyển từ tuần trước",
+        "movedTo": "Đã chuyển sang tuần {{week}}",
+        "notYet": "Chưa tới ngày",
+        "noActualNote": "Không có ghi chú thực tế",
+        "noActual": "Chưa ghi thực tế",
+        "actualPlaceholder": "Ghi nhanh thực tế, vd: 3 cái, xong tầng 1",
+        "actualAria": "Thực tế: {{task}}",
+        "actualSr": "Thực tế:",
+        "crewAria": "Thợ: {{names}}",
+        "crewCountAria_one": "{{count}} thợ",
+        "crewCountAria_other": "{{count}} thợ",
+        "assign": "Thợ",
+        "assignAria": "Gán thợ (tùy chọn)",
+        "unassigned": "Chưa gán thợ",
+        "detailsManage": "Lý do và thợ",
+        "detailsView": "Xem chi tiết",
+        "untitled": "Việc ngoài kế hoạch"
+      },
+      "unplanned": {
+        "placeholder": "Thêm việc ngoài kế hoạch…",
+        "aria": "Thêm việc ngoài kế hoạch cho {{day}}",
+        "add": "Thêm"
+      },
+      "list": {
+        "today": "Hôm nay: ghi thực tế",
+        "others": "Các ngày khác trong tuần",
+        "all": "Từng ngày: dự kiến và thực tế",
+        "collapseAll": "Thu gọn tất cả",
+        "expandAll": "Mở tất cả",
+        "futureBanner": "Tuần {{week}} chưa bắt đầu. Bên dưới là kế hoạch; tới ngày nào thì ghi thực tế ngày đó."
+      },
+      "rail": {
+        "unfinishedTitle": "Việc dở tuần {{week}}",
+        "unfinishedHint": "Dở dang hoặc không làm được. Không tự chuyển sang tuần sau.",
+        "allMoved_one": "Không còn việc dở. {{count}} việc đã chuyển sang tuần {{week}}.",
+        "allMoved_other": "Không còn việc dở. {{count}} việc đã chuyển sang tuần {{week}}.",
+        "noneUnfinished": "Tuần này không có việc dở.",
+        "carry_one": "Chuyển {{count}} việc dở sang tuần {{week}}",
+        "carry_other": "Chuyển {{count}} việc dở sang tuần {{week}}",
+        "nextWeek": "Tuần {{week}} · {{from}} – {{to}}",
+        "nextWeekPlanned_zero": "{{count}} việc dự kiến",
+        "nextWeekPlanned_one": "{{count}} việc dự kiến",
+        "nextWeekPlanned_other": "{{count}} việc dự kiến",
+        "planNextWeek": "Lập kế hoạch tuần {{week}}",
+        "futureTitle": "Kế hoạch tuần {{week}}",
+        "futureHint": "Tuần chưa bắt đầu.",
+        "editPlan": "Sửa kế hoạch",
+        "reasonsTitle": "Lý do chậm, bị block",
+        "reasonCount_one": "{{count}} việc",
+        "reasonCount_other": "{{count}} việc",
+        "noReasons": "Tuần này chưa có việc nào bị chậm."
+      },
+      "plan": {
+        "title": "Kế hoạch tuần {{week}}",
+        "saved": "Đã lưu",
+        "saving": "Đang lưu…",
+        "empty": "Chưa có việc",
+        "intro": "{{fromDay}} {{from}} đến {{toDay}} {{to}}. Mỗi ngày gõ các việc dự kiến, nhấn Enter để thêm. Gán thợ là tùy chọn. Thay đổi được lưu ngay.",
+        "sunday": "Làm cả Chủ nhật",
+        "save": "Lưu kế hoạch",
+        "carryTitle_one": "{{count}} việc dở từ tuần {{week}}",
+        "carryTitle_other": "{{count}} việc dở từ tuần {{week}}",
+        "carryHint": "Chọn việc muốn làm tiếp. Việc được thêm vào {{day}}, bạn dời sang ngày khác sau.",
+        "carry_one": "Chuyển {{count}} việc sang tuần {{week}}",
+        "carry_other": "Chuyển {{count}} việc sang tuần {{week}}",
+        "count_one": "{{count}} việc",
+        "count_other": "{{count}} việc",
+        "taskAria": "Việc dự kiến {{index}}, {{day}}",
+        "changeCrewAria": "Đổi thợ: {{task}}",
+        "fromWeek": "Từ tuần {{week}}",
+        "logged": "Đã ghi thực tế",
+        "repeatAria": "Lặp lại việc này sang ngày kế tiếp",
+        "deleteAria": "Xóa việc: {{task}}",
+        "dayEmpty": "Chưa có việc. Gõ việc đầu tiên bên dưới.",
+        "addPlaceholder": "Thêm việc dự kiến…",
+        "addAria": "Thêm việc dự kiến cho {{day}} {{date}}"
+      },
+      "sheet": {
+        "close": "Đóng",
+        "done": "Xong",
+        "planned": "Việc dự kiến",
+        "day": "Ngày",
+        "actualPlaceholder": "Làm được gì hôm đó? vd: 3 cái, xong tầng 1",
+        "reason": "Lý do chậm, bị block",
+        "reasonHelp": "Chọn kết quả Dở dang hoặc Không làm để ghi lý do.",
+        "noReason": "Chưa ghi lý do",
+        "futureNote": "Chưa tới ngày. Tới {{day}} {{date}} bạn ghi thực tế, kết quả và lý do tại đây.",
+        "crew": "Thợ làm việc này",
+        "optional": "(tùy chọn)",
+        "noWorkers": "Công trình chưa có thợ.",
+        "unnamedOnly_one": "{{count}} thợ được gán.",
+        "unnamedOnly_other": "{{count}} thợ được gán.",
+        "unnamedMore_one": "và {{count}} thợ khác",
+        "unnamedMore_other": "và {{count}} thợ khác",
+        "present": "Có mặt",
+        "absent": "Vắng",
+        "attTodayNote_one": "{{count}} thợ có mặt hôm nay, theo Chấm công. Chỉ để tham khảo, không sửa ở đây.",
+        "attTodayNote_other": "{{count}} thợ có mặt hôm nay, theo Chấm công. Chỉ để tham khảo, không sửa ở đây.",
+        "attDayNote_one": "{{count}} thợ có mặt ngày này, theo Chấm công. Chỉ để tham khảo, không sửa ở đây.",
+        "attDayNote_other": "{{count}} thợ có mặt ngày này, theo Chấm công. Chỉ để tham khảo, không sửa ở đây.",
+        "attFutureNote": "Chưa tới ngày: chưa có số thợ có mặt.",
+        "attNoneNote": "Ngày này chưa chấm công: chưa có số thợ có mặt.",
+        "delete": "Xóa việc",
+        "confirmDelete": "Xóa việc này?"
+      },
+      "toast": {
+        "carriedHere_one": "Đã thêm {{count}} việc vào {{day}}.",
+        "carriedHere_other": "Đã thêm {{count}} việc vào {{day}}.",
+        "carriedNext_one": "Đã chuyển {{count}} việc sang {{day}}, tuần {{week}}.",
+        "carriedNext_other": "Đã chuyển {{count}} việc sang {{day}}, tuần {{week}}.",
+        "lastDay": "Đây là ngày cuối của tuần.",
+        "repeated": "Đã lặp lại sang {{day}}.",
+        "deleted": "Đã xóa việc \"{{task}}\".",
+        "planSaved": "Đã lưu kế hoạch tuần {{week}}.",
+        "sundayOn": "Đã thêm Chủ nhật vào tuần {{week}}.",
+        "sundayOff": "Đã bỏ Chủ nhật."
+      },
+      "errors": {
+        "loadFailed": "Không tải được kế hoạch tuần.",
+        "saveFailed": "Không lưu được thay đổi. Kiểm tra kết nối rồi thử lại."
       }
     }
   },

@@ -85,6 +85,7 @@ import {
   useMonthClosureGuard,
 } from "@/features/labor/month-closure";
 import { PayMonth } from "@/features/labor/pay-month-sheet";
+import { WeekPlanTab } from "@/features/labor/week-plan/week-plan-tab";
 import { WorkerProfileTab } from "@/features/labor/worker-profile-tab";
 import { RestrictedArea } from "@/features/labor/restricted-area";
 import {
@@ -110,15 +111,21 @@ import { workerRoleLabel } from "@/lib/labor/labor-role-label";
 import { isInvalidLaborRoleError } from "@/lib/query/api-error-message";
 import { refreshKeys, usePullToRefresh } from "@/lib/query/use-pull-to-refresh";
 
-type Segment = "overview" | "calendar" | "workers" | "payments";
-const SEGMENTS: Segment[] = ["overview", "calendar", "workers", "payments"];
+type Segment = "overview" | "calendar" | "weekPlan" | "workers" | "payments";
+const SEGMENTS: Segment[] = [
+  "overview",
+  "calendar",
+  "weekPlan",
+  "workers",
+  "payments",
+];
 /** Attendance segment view (web ViewToggle): month grid + day card, or the flat day list. */
 type AttendanceView = "calendar" | "list";
 const ATTENDANCE_VIEWS: AttendanceView[] = ["calendar", "list"];
 /** Breathing room kept above the calendar when a day tap scrolls it to the top. */
 const CALENDAR_SCROLL_MARGIN = 8;
 
-/** Nhân công: month stepper, segmented Chấm công / Nhân công / Thanh toán, calendar + day card, worker and payment cards. */
+/** Nhân công: month stepper, segmented Chấm công / Kế hoạch tuần / Nhân công / Thanh toán, calendar + day card, the weekly plan, worker and payment cards. */
 function LaborTabContent() {
   const { t } = useTranslation();
   const router = useRouter();
@@ -153,6 +160,8 @@ function LaborTabContent() {
   const scrollRef = useRef<ScrollView>(null);
   // Content offset of the calendar block, refreshed by its onLayout.
   const calendarTop = useRef(0);
+  // Content offset of the weekly plan, so one of its days can be scrolled to.
+  const weekPlanTop = useRef(0);
 
   // The day card sits under a six-row grid, below the fold on a phone: picking a day used to
   // change a card the user could not see. Bring the grid to the top so the card follows it.
@@ -438,6 +447,13 @@ function LaborTabContent() {
           ref={scrollRef}
           testID="labor-scroll"
           className="flex-1"
+          // The weekly plan is typed in the page itself: a tap on a result or a reason while
+          // the keyboard is up acts at once, and on iOS the field being typed in stays above
+          // the keyboard. Only on that segment: the others scroll as they always did.
+          keyboardShouldPersistTaps={
+            segment === "weekPlan" ? "handled" : undefined
+          }
+          automaticallyAdjustKeyboardInsets={segment === "weekPlan"}
           contentContainerClassName="px-4 pt-3.5"
           // The chat button floats over this tab, and the last row — the export button —
           // is tall enough to reach under it, where it cannot be tapped.
@@ -452,8 +468,9 @@ function LaborTabContent() {
           <View>
             <View className="flex-row flex-wrap items-center justify-between gap-x-2 gap-y-1">
               <ScreenTitle testID="labor-title">{t("tabs.labor")}</ScreenTitle>
-              {/* The Summary has its own period (all history, a year, a month). */}
-              {segment !== "overview" ? (
+              {/* The Summary has its own period (all history, a year, a month); the weekly
+                  plan moves by week, with its own arrows. */}
+              {segment !== "overview" && segment !== "weekPlan" ? (
                 <View className="ml-auto" testID="labor-month-slot">
                   <MonthPicker
                     testID="labor-month"
@@ -613,6 +630,31 @@ function LaborTabContent() {
                 </Pressable>
               ) : null}
             </>
+          ) : null}
+
+          {segment === "weekPlan" ? (
+            <View
+              testID="labor-week-plan"
+              onLayout={(event) => {
+                weekPlanTop.current = event.nativeEvent.layout.y;
+              }}
+            >
+              <WeekPlanTab
+                projectId={id}
+                // Writing the plan needs project:manage_labor; everyone else reads it.
+                canEdit={canManageLabor}
+                fullView={fullLaborView}
+                workers={workers.data ?? []}
+                colorOf={colorOf}
+                roleOf={roleOf}
+                onScrollTo={(y) =>
+                  scrollRef.current?.scrollTo({
+                    y: Math.max(0, weekPlanTop.current + y),
+                    animated: true,
+                  })
+                }
+              />
+            </View>
           ) : null}
 
           {segment === "workers" ? (

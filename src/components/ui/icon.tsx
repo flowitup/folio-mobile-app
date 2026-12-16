@@ -5,6 +5,7 @@
 // outside the package's "exports" map: the version is pinned exactly, the types come from
 // `lucide-icons.d.ts`, Jest maps them to the package's CommonJS build (package.json).
 import ArrowLeft from "lucide-react-native/dist/esm/icons/arrow-left.mjs";
+import ArrowRight from "lucide-react-native/dist/esm/icons/arrow-right.mjs";
 import BadgeEuro from "lucide-react-native/dist/esm/icons/badge-euro.mjs";
 import Bell from "lucide-react-native/dist/esm/icons/bell.mjs";
 import Calculator from "lucide-react-native/dist/esm/icons/calculator.mjs";
@@ -15,6 +16,7 @@ import ChevronDown from "lucide-react-native/dist/esm/icons/chevron-down.mjs";
 import ChevronLeft from "lucide-react-native/dist/esm/icons/chevron-left.mjs";
 import ChevronRight from "lucide-react-native/dist/esm/icons/chevron-right.mjs";
 import CircleAlert from "lucide-react-native/dist/esm/icons/circle-alert.mjs";
+import CircleDashed from "lucide-react-native/dist/esm/icons/circle-dashed.mjs";
 import CircleQuestionMark from "lucide-react-native/dist/esm/icons/circle-question-mark.mjs";
 import Cloud from "lucide-react-native/dist/esm/icons/cloud.mjs";
 import CloudDrizzle from "lucide-react-native/dist/esm/icons/cloud-drizzle.mjs";
@@ -22,12 +24,16 @@ import CloudLightning from "lucide-react-native/dist/esm/icons/cloud-lightning.m
 import CloudOff from "lucide-react-native/dist/esm/icons/cloud-off.mjs";
 import CloudRain from "lucide-react-native/dist/esm/icons/cloud-rain.mjs";
 import CloudSnow from "lucide-react-native/dist/esm/icons/cloud-snow.mjs";
+import Contrast from "lucide-react-native/dist/esm/icons/contrast.mjs";
+import Copy from "lucide-react-native/dist/esm/icons/copy.mjs";
+import CornerUpRight from "lucide-react-native/dist/esm/icons/corner-up-right.mjs";
 import CreditCard from "lucide-react-native/dist/esm/icons/credit-card.mjs";
 import Download from "lucide-react-native/dist/esm/icons/download.mjs";
 import Ellipsis from "lucide-react-native/dist/esm/icons/ellipsis.mjs";
 import EllipsisVertical from "lucide-react-native/dist/esm/icons/ellipsis-vertical.mjs";
 import FileText from "lucide-react-native/dist/esm/icons/file-text.mjs";
 import HardHat from "lucide-react-native/dist/esm/icons/hard-hat.mjs";
+import Hourglass from "lucide-react-native/dist/esm/icons/hourglass.mjs";
 import House from "lucide-react-native/dist/esm/icons/house.mjs";
 import Image from "lucide-react-native/dist/esm/icons/image.mjs";
 import ImagePlus from "lucide-react-native/dist/esm/icons/image-plus.mjs";
@@ -39,6 +45,7 @@ import MapPin from "lucide-react-native/dist/esm/icons/map-pin.mjs";
 import Menu from "lucide-react-native/dist/esm/icons/menu.mjs";
 import MessageCircle from "lucide-react-native/dist/esm/icons/message-circle.mjs";
 import Mic from "lucide-react-native/dist/esm/icons/mic.mjs";
+import Package from "lucide-react-native/dist/esm/icons/package.mjs";
 import Paperclip from "lucide-react-native/dist/esm/icons/paperclip.mjs";
 import Pause from "lucide-react-native/dist/esm/icons/pause.mjs";
 import Pencil from "lucide-react-native/dist/esm/icons/pencil.mjs";
@@ -48,6 +55,7 @@ import Printer from "lucide-react-native/dist/esm/icons/printer.mjs";
 import ReceiptEuro from "lucide-react-native/dist/esm/icons/receipt-euro.mjs";
 import RefreshCw from "lucide-react-native/dist/esm/icons/refresh-cw.mjs";
 import RotateCcw from "lucide-react-native/dist/esm/icons/rotate-ccw.mjs";
+import Ruler from "lucide-react-native/dist/esm/icons/ruler.mjs";
 import Search from "lucide-react-native/dist/esm/icons/search.mjs";
 import Send from "lucide-react-native/dist/esm/icons/send.mjs";
 import Share from "lucide-react-native/dist/esm/icons/share.mjs";
@@ -62,6 +70,7 @@ import Trash2 from "lucide-react-native/dist/esm/icons/trash-2.mjs";
 import TriangleAlert from "lucide-react-native/dist/esm/icons/triangle-alert.mjs";
 import User from "lucide-react-native/dist/esm/icons/user.mjs";
 import UserPlus from "lucide-react-native/dist/esm/icons/user-plus.mjs";
+import UserX from "lucide-react-native/dist/esm/icons/user-x.mjs";
 import Wind from "lucide-react-native/dist/esm/icons/wind.mjs";
 import Wrench from "lucide-react-native/dist/esm/icons/wrench.mjs";
 import X from "lucide-react-native/dist/esm/icons/x.mjs";
@@ -83,8 +92,10 @@ export const ICONS = {
   "alert-circle": CircleAlert,
   "alert-triangle": TriangleAlert,
   "arrow-left": ArrowLeft, // back: help sheet, screen headers, chat, invoice, sign-in (Q-5)
+  "arrow-right": ArrowRight, // weekly plan: planned → actual, "plan next week"
   "badge-euro": BadgeEuro, // menu "Hoàn tiền" (Q-4)
   bell: Bell,
+  box: Package, // weekly plan reason "Thiếu vật tư", as the web ("package" is the library)
   calendar: Calendar, // worker tab "Chấm công" (Q-1)
   camera: Camera,
   check: Check,
@@ -92,6 +103,7 @@ export const ICONS = {
   "chevron-down": ChevronDown,
   "chevron-left": ChevronLeft, // previous month or day (Q-5)
   "chevron-right": ChevronRight,
+  "circle-dashed": CircleDashed, // weekly plan: a job with nothing logged yet
   clipboard: Calculator, // menu "Dự toán", as the web
   cloud: Cloud,
   "cloud-drizzle": CloudDrizzle,
@@ -99,6 +111,9 @@ export const ICONS = {
   "cloud-off": CloudOff,
   "cloud-rain": CloudRain,
   "cloud-snow": CloudSnow,
+  contrast: Contrast, // weekly plan result "Dở dang", as the web
+  copy: Copy, // weekly plan: repeat a job on the next day
+  "corner-up-right": CornerUpRight, // weekly plan: a job carried to another week
   "credit-card": CreditCard,
   download: Download,
   "edit-3": Pencil, // the "Sửa" action, as the web (Q-3)
@@ -106,6 +121,7 @@ export const ICONS = {
   grid: Menu, // tab "Menu", as the web's phone navigation
   "help-circle": CircleQuestionMark,
   home: House,
+  hourglass: Hourglass, // weekly plan reason "Chờ khách duyệt"
   image: Image, // a photo inside a message (Q-6)
   "image-plus": ImagePlus, // the chat's photo button, as the web (Q-6)
   images: Images, // menu "Ảnh & tài liệu" (Q-6)
@@ -125,6 +141,7 @@ export const ICONS = {
   "receipt-euro": ReceiptEuro, // tab "Chi phí" (Q-2)
   "refresh-cw": RefreshCw,
   "rotate-ccw": RotateCcw, // "Kích hoạt lại" (Q-4)
+  ruler: Ruler, // weekly plan reason "Chờ bản vẽ"
   search: Search,
   send: Send,
   settings: SlidersHorizontal, // "Cài đặt công trình", the web's project settings (Q-7)
@@ -138,6 +155,7 @@ export const ICONS = {
   "trash-2": Trash2,
   user: User,
   "user-plus": UserPlus,
+  "user-x": UserX, // weekly plan reason "Thiếu thợ"
   users: HardHat, // tab "Nhân công", as the web
   wind: Wind,
   x: X,

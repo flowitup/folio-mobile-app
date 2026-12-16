@@ -72,7 +72,7 @@ type Props = PropsWithChildren<{
  * `keyboardBehavior: "interactive"` lifts the sheet, and adding padding there would scroll
  * past the content instead.
  */
-function useKeyboardOverlap(): number {
+export function useKeyboardOverlap(): number {
   const [height, setHeight] = useState(0);
   useEffect(() => {
     if (Platform.OS !== "android") return;
