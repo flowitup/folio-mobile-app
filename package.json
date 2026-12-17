@@ -1,6 +1,6 @@
 {
   "name": "folio-mobile-app",
-  "version": "0.5.36",
+  "version": "0.5.37",
   "private": true,
   "main": "expo-router/entry",
   "scripts": {
