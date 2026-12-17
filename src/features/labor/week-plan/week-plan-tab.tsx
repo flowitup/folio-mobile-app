@@ -9,7 +9,7 @@
  */
 
 import type { BottomSheetModal } from "@gorhom/bottom-sheet";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, Switch, Text, View } from "react-native";
 
@@ -24,24 +24,30 @@ import { useLaborEntries } from "@/features/labor/labor-api";
 import type { Worker } from "@/features/labor/labor-types";
 import { businessToday, formatDayMonth } from "@/lib/format/date";
 import {
+  NO_WEEK_FILTER,
   addDaysToDayKey,
+  applyWeekFilter,
   dayHasRecord,
   deleteNeedsConfirm,
   dowKey,
   entryOn,
   formatWeekRange,
   groupOptions,
+  isWeekFilterActive,
   isoWeekNumber,
   nextDayToAdd,
   presentByDay,
   siteTasksOnDay,
   sundayOf,
   tasksOfWeek,
+  toggleWeekFilter,
   totalActual,
+  unitKey,
   weekDays,
   weekRel,
   weekStartOf,
 } from "@/lib/labor/week-plan";
+import type { WeekFilter, WeekFilterClick } from "@/lib/labor/week-plan";
 import { ApiError } from "@/lib/query/api-error";
 import { apiErrorMessage } from "@/lib/query/api-error-message";
 import { useTokens } from "@/theme/tokens";
@@ -57,7 +63,7 @@ import type {
   WeekPlanContextValue,
 } from "./week-plan-context";
 import { OwnerRow } from "./week-plan-owner-row";
-import { Stamp, qtyLabel } from "./week-plan-parts";
+import { OutlineAction, Stamp, qtyLabel } from "./week-plan-parts";
 import { WeekSummary } from "./week-plan-summary";
 import { TaskCard } from "./week-plan-task-card";
 import { TaskSheet } from "./week-plan-task-sheet";
@@ -66,6 +72,11 @@ import type {
   CreateWeekPlanItemPayload,
   WeekPlanItem,
 } from "./week-plan-types";
+
+/** Room left above the card the page scrolls to. */
+const CARD_SCROLL_GAP = 12;
+/** How long the page keeps following that card while the list settles. */
+const FOLLOW_CARD_MS = 800;
 
 /** Statuses of a failed save whose own message says more than "not saved". */
 const SPOKEN_STATUSES = new Set([403, 404, 429]);
@@ -111,6 +122,14 @@ export function WeekPlanTab({
     day: string;
   } | null>(null);
   const [sundayPrefs, setSundayPref] = useSundayPrefs(projectId);
+  // What was tapped in the summary. It lives here only: nothing is saved or sent.
+  const [filter, setFilter] = useState<WeekFilter>(NO_WEEK_FILTER);
+  const toggleFilter = useCallback(
+    (click: WeekFilterClick) =>
+      setFilter((current) => toggleWeekFilter(current, click)),
+    [],
+  );
+  const clearFilter = useCallback(() => setFilter(NO_WEEK_FILTER), []);
   const sheet = useRef<BottomSheetModal>(null);
   // Android (edge to edge): the keyboard covers the bottom of the page instead of resizing
   // it, so the page gets that much room to scroll the field being typed in above it. 0 on
@@ -353,6 +372,9 @@ export function WeekPlanTab({
       siteTasks,
       ownerTasks,
       attendance,
+      filter,
+      toggleFilter,
+      clearFilter,
       workersById,
       editItem,
       logEntry,
@@ -371,6 +393,9 @@ export function WeekPlanTab({
       siteTasks,
       ownerTasks,
       attendance,
+      filter,
+      toggleFilter,
+      clearFilter,
       workersById,
       editItem,
       logEntry,
@@ -382,6 +407,58 @@ export function WeekPlanTab({
     ],
   );
 
+  // ---- What the summary's choices leave ----
+
+  const filtering = isWeekFilterActive(filter);
+  const result = useMemo(
+    () => applyWeekFilter(siteTasks, filter, today),
+    [siteTasks, filter, today],
+  );
+  // The choices, in words, in the order of the summary.
+  const choices: string[] = [];
+  if (filter.rating) choices.push(t(`labor.weekPlan.status.${filter.rating}`));
+  if (filter.late) choices.push(t("labor.weekPlan.filter.late"));
+  if (filter.unit !== null) {
+    const unit =
+      siteTasks
+        .find((item) => unitKey(item.unit) === filter.unit)
+        ?.unit?.trim() || filter.unit;
+    choices.push(
+      t("labor.weekPlan.filter.unit", {
+        unit: unit || t("labor.weekPlan.summary.noUnit"),
+      }),
+    );
+  }
+  if (filter.day)
+    choices.push(t("labor.weekPlan.filter.day", { day: dayLabel(filter.day) }));
+
+  // A day was chosen: the page goes to its first task. Where each card sits is told by its
+  // own layout; the bar that appears above the list moves the cards down, so for a short
+  // while the page follows the card's new place.
+  const scrollTo = useRef(onScrollTo);
+  useEffect(() => {
+    scrollTo.current = onScrollTo;
+  });
+  const cardTops = useRef(new Map<string, number>());
+  const following = useRef<{ id: string; until: number } | null>(null);
+  const firstOnDay = result.firstOnDay;
+  useEffect(() => {
+    if (!firstOnDay) {
+      following.current = null;
+      return;
+    }
+    following.current = { id: firstOnDay, until: Date.now() + FOLLOW_CARD_MS };
+    const y = cardTops.current.get(firstOnDay);
+    if (y !== undefined) scrollTo.current?.(Math.max(0, y - CARD_SCROLL_GAP));
+  }, [filter.day, firstOnDay]);
+  const onCardLayout = useCallback((id: string, y: number) => {
+    const moved = cardTops.current.get(id) !== y;
+    cardTops.current.set(id, y);
+    const target = following.current;
+    if (moved && target?.id === id && Date.now() < target.until)
+      scrollTo.current?.(Math.max(0, y - CARD_SCROLL_GAP));
+  }, []);
+
   // ---- Week ----
 
   const goToWeek = (week: string) => {
@@ -391,12 +468,21 @@ export function WeekPlanTab({
     setForm(null);
     setAddDayQuestion(null);
     setPendingRemoveDay(null);
+    // A choice made on one week's summary says nothing about another week.
+    setFilter(NO_WEEK_FILTER);
     setWeekStart(week);
     // Another week starts from its top: its summary, not the middle of the week just left.
     onScrollTo?.(0);
   };
   const changeSunday = (on: boolean) => {
     setSundayPref(weekStart, on);
+    // Sunday goes away: so does a choice of that day.
+    if (!on)
+      setFilter((current) =>
+        current.day === sundayOf(weekStart)
+          ? { ...current, day: null }
+          : current,
+      );
     showToast(
       on
         ? t("labor.weekPlan.toast.sundayOn", { week: weekNumber })
@@ -603,8 +689,64 @@ export function WeekPlanTab({
               </View>
             ) : null}
 
+            {filtering && siteTasks.length > 0 ? (
+              // What the summary's choices leave: how many tasks, which choices, the way back.
+              <View
+                testID="wp-filter-bar"
+                accessibilityLiveRegion="polite"
+                accessibilityLabel={`${t("labor.weekPlan.filter.title")}: ${t("labor.weekPlan.filter.count", { count: result.count })}`}
+                className="flex-row flex-wrap items-center gap-x-2.5 gap-y-2 rounded-[12px] border border-line-2 bg-paper-2 p-3"
+              >
+                <Text
+                  testID="wp-filter-count"
+                  className="font-sans-semibold text-[15px] leading-[21px] text-ink"
+                >
+                  {t("labor.weekPlan.filter.count", { count: result.count })}
+                </Text>
+                <View className="min-w-0 flex-1 flex-row flex-wrap gap-1.5">
+                  {choices.map((choice) => (
+                    <Stamp key={choice} tone="accent" label={choice} />
+                  ))}
+                </View>
+                <OutlineAction
+                  testID="wp-filter-clear"
+                  compact
+                  icon="x"
+                  label={t("labor.weekPlan.filter.clear")}
+                  onPress={clearFilter}
+                />
+              </View>
+            ) : null}
+            {filtering && siteTasks.length > 0 && result.count === 0 ? (
+              <View
+                testID="wp-filter-empty"
+                className="items-center gap-1 rounded-[16px] border border-dashed border-line-strong p-5"
+              >
+                <Text className="text-center font-sans-medium text-[14.5px] leading-[20px] text-ink">
+                  {t("labor.weekPlan.filter.empty")}
+                </Text>
+                <Text className="text-center font-sans text-[13px] leading-[18px] text-muted">
+                  {t("labor.weekPlan.filter.emptyHint")}
+                </Text>
+              </View>
+            ) : null}
+
             {siteTasks.length > 0 ? (
-              siteTasks.map((item) => <TaskCard key={item.id} item={item} />)
+              result.shown.map((item) => (
+                // A day is chosen in the summary: the tasks that are not on it step back.
+                <View
+                  key={item.id}
+                  testID={`wp-task-slot-${item.id}`}
+                  onLayout={(event) =>
+                    onCardLayout(item.id, event.nativeEvent.layout.y)
+                  }
+                  style={{
+                    opacity: result.dimmed.includes(item.id) ? 0.45 : 1,
+                  }}
+                >
+                  <TaskCard item={item} hitDay={filter.day} />
+                </View>
+              ))
             ) : (
               <View
                 testID="wp-empty"

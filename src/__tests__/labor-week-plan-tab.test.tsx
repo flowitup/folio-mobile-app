@@ -1609,3 +1609,251 @@ describe("weekly plan · an answer that cannot be read", () => {
     expect(screen.queryByTestId("wp-summary")).toBeNull();
   });
 });
+
+describe("weekly plan · tapping the summary", () => {
+  const SITE = [DOORS.id, PAINT.id, PIPES.id, TILES.id];
+  const shown = () =>
+    SITE.filter((id) => screen.queryByTestId(`wp-task-${id}`) !== null);
+  const selected = (testID: string) =>
+    screen.getByTestId(testID).props.accessibilityState?.selected;
+  const opacityOf = (id: string) =>
+    StyleSheet.flatten(screen.getByTestId(`wp-task-slot-${id}`).props.style)
+      .opacity;
+
+  it("narrows the list to a rating, says how many are left, and comes back on a second tap", async () => {
+    await openWeekPlan();
+    expect(shown()).toEqual(SITE);
+    expect(screen.queryByTestId("wp-filter-bar")).toBeNull();
+    const chip = screen.getByTestId("wp-count-unrated");
+    expect(chip.props.accessibilityRole).toBe("button");
+    expect(selected("wp-count-unrated")).toBe(false);
+
+    await fireEvent.press(chip);
+
+    expect(selected("wp-count-unrated")).toBe(true);
+    expect(shown()).toEqual([DOORS.id, PIPES.id, TILES.id]);
+    expect(screen.getByTestId("wp-filter-count")).toHaveTextContent(
+      vi("filter.count", { count: 3 }),
+    );
+    expect(screen.getByTestId("wp-filter-count")).toHaveTextContent("3 việc");
+    expect(
+      within(screen.getByTestId("wp-filter-bar")).getByText(
+        vi("status.unrated"),
+      ),
+    ).toBeTruthy();
+    // The summary still counts the whole week, and the owner's row is as it was.
+    expect(screen.getByTestId("wp-task-total")).toHaveTextContent("4");
+    expect(screen.getByTestId("wp-count-achieved")).toHaveTextContent(
+      containing("1"),
+    );
+    expect(screen.getByText(STOCK.title)).toBeTruthy();
+    expect(screen.getByText(SCAFFOLD.title)).toBeTruthy();
+
+    // Another rating replaces the first.
+    await fireEvent.press(screen.getByTestId("wp-count-achieved"));
+    expect(selected("wp-count-unrated")).toBe(false);
+    expect(shown()).toEqual([PAINT.id]);
+    expect(screen.getByTestId("wp-filter-count")).toHaveTextContent("1 việc");
+
+    await fireEvent.press(screen.getByTestId("wp-count-achieved"));
+    expect(shown()).toEqual(SITE);
+    expect(screen.queryByTestId("wp-filter-bar")).toBeNull();
+    // Nothing was sent or read again: the choice only lives on the screen.
+    expect(callsTo(mockGet, LIST)).toHaveLength(1);
+    expect(mockPatch).not.toHaveBeenCalled();
+    expect(mockPut).not.toHaveBeenCalled();
+  });
+
+  it("says so when nothing matches, and 'Bỏ lọc' brings every task back", async () => {
+    await openWeekPlan();
+
+    await fireEvent.press(screen.getByTestId("wp-count-skipped"));
+
+    expect(shown()).toEqual([]);
+    expect(screen.getByTestId("wp-filter-count")).toHaveTextContent("0 việc");
+    expect(screen.getByTestId("wp-filter-empty")).toHaveTextContent(
+      containing(vi("filter.empty")),
+    );
+    // Not the "no task this week" box: the week has tasks.
+    expect(screen.queryByTestId("wp-empty")).toBeNull();
+
+    const clear = screen.getByTestId("wp-filter-clear");
+    expect(clear).toHaveTextContent("Bỏ lọc");
+    await fireEvent.press(clear);
+    expect(shown()).toEqual(SITE);
+    expect(screen.queryByTestId("wp-filter-empty")).toBeNull();
+    expect(selected("wp-count-skipped")).toBe(false);
+  });
+
+  it("shows only the late tasks from the late line", async () => {
+    await openWeekPlan();
+    const late = screen.getByTestId("wp-count-delayed");
+    expect(late.props.accessibilityRole).toBe("button");
+
+    await fireEvent.press(late);
+
+    expect(selected("wp-count-delayed")).toBe(true);
+    expect(shown()).toEqual([DOORS.id]);
+    expect(
+      within(screen.getByTestId("wp-filter-bar")).getByText(vi("filter.late")),
+    ).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("wp-count-delayed"));
+    expect(shown()).toEqual(SITE);
+  });
+
+  it("keeps the tasks of a unit from its row, and adds it to a rating", async () => {
+    await openWeekPlan();
+
+    await fireEvent.press(screen.getByTestId("wp-unit-row-m²"));
+
+    expect(selected("wp-unit-row-m²")).toBe(true);
+    expect(selected("wp-unit-row-m")).toBe(false);
+    // Square metres, not metres.
+    expect(shown()).toEqual([PAINT.id, TILES.id]);
+    expect(
+      within(screen.getByTestId("wp-filter-bar")).getByText(
+        vi("filter.unit", { unit: "m²" }),
+      ),
+    ).toBeTruthy();
+
+    await fireEvent.press(screen.getByTestId("wp-count-unrated"));
+    expect(shown()).toEqual([TILES.id]);
+    await fireEvent.press(screen.getByTestId("wp-count-not_achieved"));
+    expect(shown()).toEqual([]);
+    expect(screen.getByTestId("wp-filter-empty")).toBeTruthy();
+  });
+
+  it("points at a day's tasks: scrolls to the first, rings them and dims the others", async () => {
+    const scrollTo = jest.fn();
+    const spy = jest
+      .spyOn(
+        ScrollView.prototype as unknown as { scrollTo: () => void },
+        "scrollTo",
+      )
+      .mockImplementation(scrollTo);
+    try {
+      await openWeekPlan();
+      await fireEvent(screen.getByTestId("labor-week-plan"), "layout", {
+        nativeEvent: { layout: { x: 0, y: 212, width: 358, height: 2400 } },
+      });
+      for (const [id, y] of [
+        [DOORS.id, 900],
+        [PAINT.id, 1300],
+        [PIPES.id, 1700],
+        [TILES.id, 2100],
+      ] as const)
+        await fireEvent(screen.getByTestId(`wp-task-slot-${id}`), "layout", {
+          nativeEvent: { layout: { x: 0, y, width: 358, height: 380 } },
+        });
+      scrollTo.mockClear();
+      const tile = screen.getByTestId(`wp-day-${TODAY}`);
+      expect(tile.props.accessibilityRole).toBe("button");
+      expect(selected(`wp-day-${TODAY}`)).toBe(false);
+
+      await fireEvent.press(tile);
+
+      expect(selected(`wp-day-${TODAY}`)).toBe(true);
+      // Nothing is hidden: the tasks that are not on the day step back.
+      expect(shown()).toEqual(SITE);
+      expect(opacityOf(DOORS.id)).toBe(0.45);
+      expect(opacityOf(PAINT.id)).toBe(0.45);
+      expect(opacityOf(PIPES.id)).toBe(1);
+      expect(opacityOf(TILES.id)).toBe(1);
+      const ring = (testID: string) =>
+        StyleSheet.flatten(screen.getByTestId(testID).props.style).borderWidth;
+      expect(ring(`wp-task-${PIPES.id}`)).toBe(2);
+      expect(ring(`wp-cell-${PIPES.id}-${TODAY}`)).toBe(2);
+      expect(ring(`wp-cell-${PIPES.id}-${FRI}`)).toBe(1);
+      expect(ring(`wp-task-${DOORS.id}`)).toBeUndefined();
+      expect(screen.getByTestId("wp-filter-count")).toHaveTextContent("2 việc");
+      // The first task of the day, a little under the top of the page.
+      expect(scrollTo).toHaveBeenLastCalledWith({
+        y: 212 + 1700 - 12,
+        animated: true,
+      });
+
+      // The bar that appeared above the list pushed the card down: the page follows it.
+      scrollTo.mockClear();
+      await fireEvent(
+        screen.getByTestId(`wp-task-slot-${PIPES.id}`),
+        "layout",
+        {
+          nativeEvent: { layout: { x: 0, y: 1776, width: 358, height: 380 } },
+        },
+      );
+      expect(scrollTo).toHaveBeenLastCalledWith({
+        y: 212 + 1776 - 12,
+        animated: true,
+      });
+
+      scrollTo.mockClear();
+      await fireEvent.press(screen.getByTestId(`wp-day-${TODAY}`));
+      expect(opacityOf(DOORS.id)).toBe(1);
+      expect(ring(`wp-task-${PIPES.id}`)).toBeUndefined();
+      expect(screen.queryByTestId("wp-filter-bar")).toBeNull();
+      expect(scrollTo).not.toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("gives every figure of the summary a touch target of 44 pt or more", async () => {
+    await openWeekPlan();
+
+    for (const testID of [
+      "wp-count-achieved",
+      "wp-count-unrated",
+      "wp-count-delayed",
+      "wp-unit-row-cửa",
+      `wp-day-${MON}`,
+      "wp-filter-hint",
+    ]) {
+      const node = screen.getByTestId(testID);
+      if (testID === "wp-filter-hint") continue;
+      expect(node.props.accessibilityRole).toBe("button");
+      expect(
+        StyleSheet.flatten(node.props.style).minHeight,
+      ).toBeGreaterThanOrEqual(44);
+    }
+    await fireEvent.press(screen.getByTestId("wp-count-achieved"));
+    expect(
+      StyleSheet.flatten(screen.getByTestId("wp-filter-clear").props.style)
+        .minHeight,
+    ).toBeGreaterThanOrEqual(44);
+  });
+
+  it("forgets the choice on another week", async () => {
+    await openWeekPlan();
+    await fireEvent.press(screen.getByTestId("wp-count-achieved"));
+    expect(shown()).toEqual([PAINT.id]);
+
+    await fireEvent.press(screen.getByTestId("wp-next-week"));
+    expect(await screen.findByTestId(`wp-task-${CLEANUP.id}`)).toBeTruthy();
+    expect(screen.queryByTestId("wp-filter-bar")).toBeNull();
+    await fireEvent.press(screen.getByTestId("wp-back-to-this-week"));
+    expect(await screen.findByTestId(`wp-task-${DOORS.id}`)).toBeTruthy();
+    expect(shown()).toEqual(SITE);
+    expect(selected("wp-count-achieved")).toBe(false);
+  });
+
+  it("lets a member, who only reads, narrow what they read", async () => {
+    mockPersona = persona("manager", {
+      deny: ["project:manage_labor", "project:view_pay"],
+    });
+    mockWorkers = [];
+    mockEntries = [];
+    await renderWithProviders(
+      <ToastProvider>
+        <LaborTab />
+      </ToastProvider>,
+    );
+    await screen.findByTestId("wp-summary");
+    expect(screen.getByTestId("wp-read-only")).toBeTruthy();
+
+    await fireEvent.press(screen.getByTestId("wp-count-achieved"));
+    expect(shown()).toEqual([PAINT.id]);
+    await fireEvent.press(screen.getByTestId("wp-filter-clear"));
+    expect(shown()).toEqual(SITE);
+    expect(mockPatch).not.toHaveBeenCalled();
+  });
+});

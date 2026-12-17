@@ -2,10 +2,15 @@
  * The week at a glance: how many tasks, how they were rated, how many are late or over plan,
  * planned against done unit by unit, and one tile per day with that day's totals. Different
  * units are never added together. All counted here from the tasks: the API has no summary.
+ *
+ * Every figure is a button: a rating, the late line or a unit narrows the list of tasks under
+ * it; a day points at that day's tasks. Tapping again takes the choice off.
  */
 
 import { useTranslation } from "react-i18next";
-import { Text, View, useWindowDimensions } from "react-native";
+import { Pressable, Text, View, useWindowDimensions } from "react-native";
+
+import { BUTTON_MIN_HEIGHT } from "@/components/ui/button";
 
 import { Icon } from "@/components/ui/icon";
 import { Card } from "@/components/ui/primitives";
@@ -14,6 +19,7 @@ import {
   dayRel,
   dayUnitTotals,
   dowKey,
+  unitKey,
   weekSummary,
 } from "@/lib/labor/week-plan";
 import { useTokens } from "@/theme/tokens";
@@ -46,10 +52,19 @@ export function WeekSummary() {
   const { t } = useTranslation();
   const tokens = useTokens();
   const { fontScale } = useWindowDimensions();
-  const { today, weekNumber, days, siteTasks, ownerTasks, attendance } =
-    useWeekPlanContext();
+  const {
+    today,
+    weekNumber,
+    days,
+    siteTasks,
+    ownerTasks,
+    attendance,
+    filter,
+    toggleFilter,
+  } = useWeekPlanContext();
   const summary = weekSummary([...siteTasks, ...ownerTasks], days, today);
   const perRow = fontScale > TWO_TILES_FROM_FONT_SCALE ? 2 : 3;
+  const lateButton = summary.delayed > 0 || filter.late;
 
   return (
     <Card radius={16} elevated className="gap-3.5" testID="wp-summary">
@@ -74,13 +89,21 @@ export function WeekSummary() {
       >
         {RATING_ORDER.map((status) => {
           const look = toneLook(STATUS_TONE[status], tokens);
+          const chosen = filter.rating === status;
           return (
-            <View
+            <Pressable
               key={status}
               testID={`wp-count-${status}`}
-              accessible
+              accessibilityRole="button"
+              accessibilityState={{ selected: chosen }}
               accessibilityLabel={`${t(`labor.weekPlan.status.${status}`)}: ${summary.ratings[status]}`}
-              className={`flex-row items-center gap-1.5 rounded-full px-2.5 py-1 ${look.box}`}
+              onPress={() => toggleFilter({ rating: status })}
+              className={`flex-row items-center gap-1.5 rounded-full border-2 px-3 py-1 active:opacity-70 ${look.box}`}
+              // Chosen: ringed in ink and set in bold, never by colour alone.
+              style={{
+                minHeight: BUTTON_MIN_HEIGHT.sm,
+                borderColor: chosen ? tokens.ink : "transparent",
+              }}
             >
               <Icon name={STATUS_ICON[status]} size={13} color={look.ink} />
               <Text
@@ -89,18 +112,32 @@ export function WeekSummary() {
                 {summary.ratings[status]}
               </Text>
               <Text
-                className={`shrink font-sans-medium text-[12.5px] leading-[17px] ${look.text}`}
+                className={`shrink text-[12.5px] leading-[17px] ${chosen ? "font-sans-semibold" : "font-sans-medium"} ${look.text}`}
               >
                 {t(`labor.weekPlan.status.${status}`)}
               </Text>
-            </View>
+            </Pressable>
           );
         })}
       </View>
 
       <View className="gap-1.5">
-        <View testID="wp-count-delayed" className="flex-row items-start gap-2">
-          <View className="pt-[2px]">
+        <Pressable
+          testID="wp-count-delayed"
+          accessibilityRole={lateButton ? "button" : undefined}
+          accessibilityState={
+            lateButton ? { selected: filter.late } : undefined
+          }
+          // Nothing is late: there is nothing to show, so the line is not a button.
+          disabled={!lateButton}
+          onPress={() => toggleFilter({ late: true })}
+          className={`flex-row items-center gap-2 rounded-[10px] border-2 active:opacity-70 ${filter.late ? "bg-warning-tint px-2" : ""}`}
+          style={{
+            minHeight: lateButton ? BUTTON_MIN_HEIGHT.sm : undefined,
+            borderColor: filter.late ? tokens.ink : "transparent",
+          }}
+        >
+          <View>
             <Icon
               name="alert-triangle"
               size={15}
@@ -108,13 +145,13 @@ export function WeekSummary() {
             />
           </View>
           <Text
-            className={`min-w-0 flex-1 text-[13.5px] leading-[19px] ${summary.delayed > 0 ? "font-sans-semibold text-ink" : "font-sans text-muted"}`}
+            className={`min-w-0 flex-1 text-[13.5px] leading-[19px] ${summary.delayed > 0 ? "font-sans-semibold text-ink" : "font-sans text-muted"} ${lateButton && !filter.late ? "underline" : ""}`}
           >
             {summary.delayed > 0
               ? t("labor.weekPlan.summary.delayed", { count: summary.delayed })
               : t("labor.weekPlan.summary.delayedNone")}
           </Text>
-        </View>
+        </Pressable>
         {summary.stars > 0 ? (
           <View
             testID="wp-count-stars"
@@ -152,17 +189,24 @@ export function WeekSummary() {
             const unit = row.unit || t("labor.weekPlan.summary.noUnit");
             const actual = qtyLabel(row.actual, null, null);
             const planned = qtyLabel(row.planned, null, null);
+            const chosen = filter.unit === unitKey(row.unit);
             return (
-              <View
+              <Pressable
                 key={row.unit}
                 testID={`wp-unit-row-${row.unit}`}
-                accessible
+                accessibilityRole="button"
+                accessibilityState={{ selected: chosen }}
                 accessibilityLabel={t("labor.weekPlan.summary.unitAria", {
                   unit,
                   actual,
                   planned,
                 })}
-                className="gap-1"
+                onPress={() => toggleFilter({ unit: row.unit })}
+                className={`-mx-2 justify-center gap-1 rounded-[10px] border-2 px-1.5 py-1 active:opacity-70 ${chosen ? "bg-paper-2" : ""}`}
+                style={{
+                  minHeight: BUTTON_MIN_HEIGHT.sm,
+                  borderColor: chosen ? tokens.ink : "transparent",
+                }}
               >
                 <View className="flex-row flex-wrap items-baseline justify-between gap-x-3">
                   <Text className="shrink font-sans-semibold text-[14px] leading-[20px] text-ink">
@@ -176,7 +220,7 @@ export function WeekSummary() {
                   </Text>
                 </View>
                 <Bar ratio={ratio} />
-              </View>
+              </Pressable>
             );
           })
         ) : (
@@ -199,19 +243,26 @@ export function WeekSummary() {
             );
             const totals = dayUnitTotals(onDay, day);
             const present = attendance[day];
+            const chosen = filter.day === day;
             return (
               <View
                 key={day}
                 style={{ width: `${100 / perRow}%`, padding: 3 }}
                 testID={`wp-day-slot-${day}`}
               >
-                <View
+                <Pressable
                   testID={`wp-day-${day}`}
-                  accessible
-                  className="grow gap-0.5 rounded-[12px] border bg-paper-2 px-2.5 py-2"
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: chosen }}
+                  onPress={() => toggleFilter({ day })}
+                  className={`grow gap-0.5 rounded-[12px] border px-2.5 py-2 active:opacity-70 ${chosen ? "bg-card" : "bg-paper-2"}`}
+                  // Chosen: ringed in ink all round. Today keeps its thicker top edge.
                   style={{
-                    borderColor: rel === "today" ? tokens.ink : tokens.line2,
-                    borderTopWidth: rel === "today" ? 3 : 1,
+                    minHeight: BUTTON_MIN_HEIGHT.sm,
+                    borderColor:
+                      chosen || rel === "today" ? tokens.ink : tokens.line2,
+                    borderWidth: chosen ? 2 : 1,
+                    borderTopWidth: rel === "today" ? 3 : chosen ? 2 : 1,
                   }}
                 >
                   <Text className="text-[12.5px] leading-[17px] text-muted">
@@ -267,12 +318,18 @@ export function WeekSummary() {
                       </Text>
                     </View>
                   ) : null}
-                </View>
+                </Pressable>
               </View>
             );
           })}
         </View>
       </View>
+      <Text
+        testID="wp-filter-hint"
+        className="font-sans text-[12.5px] leading-[17px] text-muted"
+      >
+        {t("labor.weekPlan.filter.hint")}
+      </Text>
     </Card>
   );
 }

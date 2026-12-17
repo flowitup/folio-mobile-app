@@ -815,6 +815,18 @@
         "noTasks": "Aucune tâche",
         "noQty": "Quantité non saisie"
       },
+      "filter": {
+        "title": "Tâches filtrées",
+        "hint": "Touchez un élément pour filtrer la liste des tâches ci-dessous.",
+        "clear": "Retirer le filtre",
+        "count_one": "{{count}} tâche",
+        "count_other": "{{count}} tâches",
+        "late": "Tâches en retard",
+        "unit": "Unité : {{unit}}",
+        "day": "Jour : {{day}}",
+        "empty": "Aucune tâche ne correspond à ce choix.",
+        "emptyHint": "Touchez « Retirer le filtre » pour revoir toutes les tâches de la semaine."
+      },
       "status": {
         "group": "Évaluation de la tâche",
         "unrated": "Non évaluée",

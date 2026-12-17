@@ -4,7 +4,9 @@
  */
 
 import {
+  NO_WEEK_FILTER,
   addDaysToDayKey,
+  applyWeekFilter,
   dayHasRecord,
   dayRel,
   dayUnitTotals,
@@ -18,6 +20,7 @@ import {
   groupOptions,
   isDefaultGroup,
   isOverPlan,
+  isWeekFilterActive,
   isoWeekNumber,
   isoWeekday,
   nextDayToAdd,
@@ -28,8 +31,10 @@ import {
   sundayOf,
   taskDays,
   tasksOfWeek,
+  toggleWeekFilter,
   toggleWorker,
   totalActual,
+  unitKey,
   weekDays,
   weekRel,
   weekStartOf,
@@ -498,5 +503,176 @@ describe("the phone's own helpers", () => {
     expect(deleteNeedsConfirm(task({ entries: entries([MON], [TUE]) }))).toBe(
       true,
     );
+  });
+});
+
+describe("tapping the week's summary", () => {
+  // Late: 5 doors foreseen in 2 days, a third day and only 3 done.
+  const doors = task({
+    id: "doors",
+    planned_days: 2,
+    qty_planned: 5,
+    unit: "cửa",
+    entries: entries([MON, 2], [TUE, 1], [WED]),
+  });
+  const paint = task({
+    id: "paint",
+    status: "achieved",
+    qty_planned: 40,
+    unit: "m²",
+    entries: entries([MON, 22], [TUE, 23.5]),
+  });
+  const tiles = task({
+    id: "tiles",
+    status: "achieved",
+    qty_planned: 12,
+    unit: " M² ",
+    entries: entries([THU, 4]),
+  });
+  const vmc = task({ id: "vmc", entries: entries([THU]) });
+  const loose = task({ id: "loose", qty_planned: 3, entries: entries([FRI]) });
+  const all = [doors, paint, tiles, vmc, loose];
+  const ids = (list: WeekPlanItem[]) => list.map((item) => item.id);
+
+  it("shows every task while nothing is chosen", () => {
+    expect(isWeekFilterActive(NO_WEEK_FILTER)).toBe(false);
+    expect(applyWeekFilter(all, NO_WEEK_FILTER, WED)).toEqual({
+      shown: all,
+      dimmed: [],
+      count: 5,
+      firstOnDay: null,
+    });
+  });
+
+  it("chooses on a first tap and takes the choice off on a second", () => {
+    const achieved = toggleWeekFilter(NO_WEEK_FILTER, { rating: "achieved" });
+    expect(achieved).toEqual({ ...NO_WEEK_FILTER, rating: "achieved" });
+    expect(isWeekFilterActive(achieved)).toBe(true);
+    expect(toggleWeekFilter(achieved, { rating: "achieved" })).toEqual(
+      NO_WEEK_FILTER,
+    );
+    // Another rating replaces the first: one choice per group.
+    expect(toggleWeekFilter(achieved, { rating: "unrated" }).rating).toBe(
+      "unrated",
+    );
+
+    const late = toggleWeekFilter(NO_WEEK_FILTER, { late: true });
+    expect(late.late).toBe(true);
+    expect(toggleWeekFilter(late, { late: true })).toEqual(NO_WEEK_FILTER);
+
+    const unit = toggleWeekFilter(NO_WEEK_FILTER, { unit: " M² " });
+    expect(unit.unit).toBe("m²");
+    expect(toggleWeekFilter(unit, { unit: "m²" })).toEqual(NO_WEEK_FILTER);
+    expect(toggleWeekFilter(unit, { unit: "cửa" }).unit).toBe("cửa");
+    // The row of the quantities without a unit.
+    expect(toggleWeekFilter(NO_WEEK_FILTER, { unit: "" }).unit).toBe("");
+    expect(toggleWeekFilter(NO_WEEK_FILTER, { unit: null }).unit).toBe("");
+
+    const day = toggleWeekFilter(NO_WEEK_FILTER, { day: MON });
+    expect(day.day).toBe(MON);
+    expect(toggleWeekFilter(day, { day: MON })).toEqual(NO_WEEK_FILTER);
+    expect(toggleWeekFilter(day, { day: TUE }).day).toBe(TUE);
+  });
+
+  it("keeps the tasks of one rating, in the order given", () => {
+    const achieved = applyWeekFilter(
+      all,
+      { ...NO_WEEK_FILTER, rating: "achieved" },
+      WED,
+    );
+    expect(ids(achieved.shown)).toEqual(["paint", "tiles"]);
+    expect(achieved.count).toBe(2);
+    expect(
+      ids(
+        applyWeekFilter(all, { ...NO_WEEK_FILTER, rating: "unrated" }, WED)
+          .shown,
+      ),
+    ).toEqual(["doors", "vmc", "loose"]);
+    const none = applyWeekFilter(
+      all,
+      { ...NO_WEEK_FILTER, rating: "skipped" },
+      WED,
+    );
+    expect(none.shown).toEqual([]);
+    expect(none.count).toBe(0);
+  });
+
+  it("keeps only the late tasks", () => {
+    expect(
+      ids(applyWeekFilter(all, { ...NO_WEEK_FILTER, late: true }, WED).shown),
+    ).toEqual(["doors"]);
+  });
+
+  it("keeps the tasks of one unit, however it was typed; without a unit, those with a quantity", () => {
+    expect(unitKey(" M² ")).toBe("m²");
+    expect(
+      ids(applyWeekFilter(all, { ...NO_WEEK_FILTER, unit: "m²" }, WED).shown),
+    ).toEqual(["paint", "tiles"]);
+    expect(
+      ids(applyWeekFilter(all, { ...NO_WEEK_FILTER, unit: "cửa" }, WED).shown),
+    ).toEqual(["doors"]);
+    // "vmc" has no unit and no quantity: it is in no row of the summary.
+    expect(
+      ids(applyWeekFilter(all, { ...NO_WEEK_FILTER, unit: "" }, WED).shown),
+    ).toEqual(["loose"]);
+  });
+
+  it("adds the choices up", () => {
+    expect(
+      ids(
+        applyWeekFilter(
+          all,
+          { ...NO_WEEK_FILTER, rating: "unrated", late: true, unit: "cửa" },
+          WED,
+        ).shown,
+      ),
+    ).toEqual(["doors"]);
+    expect(
+      applyWeekFilter(
+        all,
+        { ...NO_WEEK_FILTER, rating: "achieved", late: true },
+        WED,
+      ).count,
+    ).toBe(0);
+  });
+
+  it("hides nothing for a day: it dims the tasks that are not on it and points at the first one that is", () => {
+    const thursday = applyWeekFilter(all, { ...NO_WEEK_FILTER, day: THU }, WED);
+    expect(thursday.shown).toEqual(all);
+    expect(thursday.dimmed).toEqual(["doors", "paint", "loose"]);
+    expect(thursday.count).toBe(2);
+    expect(thursday.firstOnDay).toBe("tiles");
+
+    // With a rating: only that rating is listed, and the day is looked for among those.
+    const both = applyWeekFilter(
+      all,
+      { ...NO_WEEK_FILTER, rating: "achieved", day: MON },
+      WED,
+    );
+    expect(ids(both.shown)).toEqual(["paint", "tiles"]);
+    expect(both.dimmed).toEqual(["tiles"]);
+    expect(both.count).toBe(1);
+    expect(both.firstOnDay).toBe("paint");
+
+    // A day without a task: everything is dimmed, nothing to scroll to.
+    const saturday = applyWeekFilter(all, { ...NO_WEEK_FILTER, day: SAT }, WED);
+    expect(saturday.dimmed).toHaveLength(5);
+    expect(saturday.count).toBe(0);
+    expect(saturday.firstOnDay).toBeNull();
+  });
+
+  it("leaves the tasks and the choice as they were", () => {
+    const before = JSON.stringify(all);
+    const filter = { ...NO_WEEK_FILTER, rating: "achieved" as const };
+    applyWeekFilter(all, filter, WED);
+    toggleWeekFilter(filter, { late: true });
+    expect(JSON.stringify(all)).toBe(before);
+    expect(filter).toEqual({ ...NO_WEEK_FILTER, rating: "achieved" });
+    expect(NO_WEEK_FILTER).toEqual({
+      rating: null,
+      late: false,
+      unit: null,
+      day: null,
+    });
   });
 });

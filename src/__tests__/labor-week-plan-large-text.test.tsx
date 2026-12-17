@@ -11,7 +11,7 @@ import { OwnerRow } from "@/features/labor/week-plan/week-plan-owner-row";
 import { WeekSummary } from "@/features/labor/week-plan/week-plan-summary";
 import { TaskCard } from "@/features/labor/week-plan/week-plan-task-card";
 import type { WeekPlanItem } from "@/features/labor/week-plan/week-plan-types";
-import { weekDays } from "@/lib/labor/week-plan";
+import { NO_WEEK_FILTER, weekDays } from "@/lib/labor/week-plan";
 
 /**
  * The weekly plan at large text (Android "Font size" 150 %, iOS larger text): nothing has a
@@ -89,6 +89,9 @@ function context(canEdit = true): WeekPlanContextValue {
     siteTasks: [JOB],
     ownerTasks: [ERRAND],
     attendance: {},
+    filter: NO_WEEK_FILTER,
+    toggleFilter: jest.fn(),
+    clearFilter: jest.fn(),
     workersById: new Map(),
     editItem: jest.fn(),
     logEntry: jest.fn(),

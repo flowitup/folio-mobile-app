@@ -42,7 +42,13 @@ import type { WeekPlanEntry, WeekPlanItem } from "./week-plan-types";
 /** Above this text size two day cells share a row instead of three. */
 export const TWO_CELLS_FROM_FONT_SCALE = 1.2;
 
-export function TaskCard({ item }: { item: WeekPlanItem }) {
+interface TaskCardProps {
+  item: WeekPlanItem;
+  /** The day chosen in the summary: this task's cell of that day is ringed. */
+  hitDay?: string | null;
+}
+
+export function TaskCard({ item, hitDay = null }: TaskCardProps) {
   const { t } = useTranslation();
   const tokens = useTokens();
   const { fontScale } = useWindowDimensions();
@@ -65,6 +71,12 @@ export function TaskCard({ item }: { item: WeekPlanItem }) {
       elevated
       padded={false}
       className="overflow-hidden"
+      // On the day chosen in the summary: ringed in ink.
+      style={
+        hitDay !== null && shown.includes(hitDay)
+          ? { borderColor: tokens.ink, borderWidth: 2 }
+          : undefined
+      }
       testID={`wp-task-${item.id}`}
     >
       <View className="gap-2.5 p-4">
@@ -135,6 +147,7 @@ export function TaskCard({ item }: { item: WeekPlanItem }) {
                 item={item}
                 entry={entryOn(item, day)!}
                 open={openDay === day}
+                hit={hitDay === day}
                 onToggle={() => setOpenDay(openDay === day ? null : day)}
               />
             </View>
@@ -218,11 +231,13 @@ interface DayCellProps {
   item: WeekPlanItem;
   entry: WeekPlanEntry;
   open: boolean;
+  /** The day chosen in the summary. */
+  hit: boolean;
   onToggle: () => void;
 }
 
 /** One day of the task: the quantity done that day, and a way to say why it was slow. */
-function DayCell({ item, entry, open, onToggle }: DayCellProps) {
+function DayCell({ item, entry, open, hit, onToggle }: DayCellProps) {
   const { t } = useTranslation();
   const tokens = useTokens();
   const { today, canEdit, logEntry, commit, removeDay } = useWeekPlanContext();
@@ -244,9 +259,11 @@ function DayCell({ item, entry, open, onToggle }: DayCellProps) {
       // `grow`, not `flex-1`: the cells of a row end at the same height, and none collapses.
       className="grow overflow-hidden rounded-[12px] border bg-card"
       style={{
-        borderColor: rel === "today" ? tokens.ink : tokens.line2,
+        borderColor: hit || rel === "today" ? tokens.ink : tokens.line2,
+        // The day chosen in the summary is ringed all round.
+        borderWidth: hit ? 2 : 1,
         // Today's cell carries a thick top edge; a day still to come is drawn lighter.
-        borderTopWidth: rel === "today" ? 3 : 1,
+        borderTopWidth: rel === "today" ? 3 : hit ? 2 : 1,
         opacity: rel === "future" && !canEdit ? 0.75 : 1,
       }}
     >

@@ -267,7 +267,8 @@ export interface UnitTotal {
   actual: number;
 }
 
-function unitKey(unit: string | null): string {
+/** How a unit is compared: "M²" and " m² " are one unit; "" stands for quantities without a unit. */
+export function unitKey(unit: string | null): string {
   return (unit ?? "").trim().toLocaleLowerCase();
 }
 
@@ -358,6 +359,109 @@ export function weekSummary(
       total: owner.length,
       done: owner.filter((item) => item.status === "achieved").length,
     },
+  };
+}
+
+// ---- Clicking the summary: which tasks the list shows ----
+
+/**
+ * What was tapped in the week's summary. One choice per group: a rating, the
+ * "late" line, a unit; they add up (a task must pass all of them). The day
+ * hides nothing: it points at that day's tasks and dims the others.
+ */
+export interface WeekFilter {
+  rating: WeekPlanStatus | null;
+  late: boolean;
+  /** A unit as unitKey() writes it; "" = the quantities without a unit. */
+  unit: string | null;
+  day: string | null;
+}
+
+export const NO_WEEK_FILTER: WeekFilter = {
+  rating: null,
+  late: false,
+  unit: null,
+  day: null,
+};
+
+export function isWeekFilterActive(filter: WeekFilter): boolean {
+  return (
+    filter.rating !== null ||
+    filter.late ||
+    filter.unit !== null ||
+    filter.day !== null
+  );
+}
+
+/** A tap in the summary. Tapping what is already chosen takes it off; another one of the same group replaces it. */
+export type WeekFilterClick =
+  | { rating: WeekPlanStatus }
+  | { late: true }
+  | { unit: string | null }
+  | { day: string };
+
+export function toggleWeekFilter(
+  filter: WeekFilter,
+  click: WeekFilterClick,
+): WeekFilter {
+  if ("rating" in click)
+    return {
+      ...filter,
+      rating: filter.rating === click.rating ? null : click.rating,
+    };
+  if ("late" in click) return { ...filter, late: !filter.late };
+  if ("unit" in click) {
+    const unit = unitKey(click.unit);
+    return { ...filter, unit: filter.unit === unit ? null : unit };
+  }
+  return { ...filter, day: filter.day === click.day ? null : click.day };
+}
+
+/**
+ * The task counts in the summary's row of that unit: same unit, and for the
+ * row without a unit, a quantity planned or logged (a task with neither is in
+ * no row).
+ */
+function usesUnit(item: WeekPlanItem, unit: string): boolean {
+  if (unitKey(item.unit) !== unit) return false;
+  return unit !== "" || item.qty_planned !== null || totalActual(item) !== null;
+}
+
+export interface WeekFilterResult {
+  /** The tasks to list, in the order given: those that pass the rating, late and unit choices. */
+  shown: WeekPlanItem[];
+  /** Ids of listed tasks to dim: those without the chosen day. Empty when no day is chosen. */
+  dimmed: string[];
+  /** How many tasks match everything chosen ("2 việc"). */
+  count: number;
+  /** The first matching task of the chosen day: where the list scrolls to. */
+  firstOnDay: string | null;
+}
+
+/** Applies the summary's choices to the crew's tasks of the week. Changes nothing in the data. */
+export function applyWeekFilter(
+  siteTasks: WeekPlanItem[],
+  filter: WeekFilter,
+  today: string,
+): WeekFilterResult {
+  const shown = siteTasks.filter(
+    (item) =>
+      (filter.rating === null || item.status === filter.rating) &&
+      (!filter.late || delayInfo(item, today) !== null) &&
+      (filter.unit === null || usesUnit(item, filter.unit)),
+  );
+  const day = filter.day;
+  if (day === null)
+    return { shown, dimmed: [], count: shown.length, firstOnDay: null };
+  const onDay = shown.filter((item) =>
+    item.entries.some((entry) => entry.date === day),
+  );
+  const hit = new Set(onDay.map((item) => item.id));
+  return {
+    shown,
+    dimmed: shown.filter((item) => !hit.has(item.id)).map((item) => item.id),
+    count: onDay.length,
+    firstOnDay: onDay[0]?.id ?? null,
   };
 }
 

@@ -5,6 +5,8 @@
 
 import { createContext, useContext } from "react";
 
+import type { WeekFilter, WeekFilterClick } from "@/lib/labor/week-plan";
+
 import type {
   UpdateWeekPlanItemPayload,
   WeekPlanEntryPayload,
@@ -43,6 +45,15 @@ export interface WeekPlanContextValue {
   /** The owner's own tasks ("Việc của tôi") with a day in the week. */
   ownerTasks: WeekPlanItem[];
   attendance: Attendance;
+  /**
+   * What was tapped in the summary: it narrows the list of the crew's tasks on screen,
+   * nothing else (not the summary's figures, not the owner's row). Kept on the screen only,
+   * never sent.
+   */
+  filter: WeekFilter;
+  /** A tap in the summary: chooses, or takes off what was chosen. */
+  toggleFilter: (click: WeekFilterClick) => void;
+  clearFilter: () => void;
   workersById: Map<string, PlanWorker>;
   /** Change or rate a task. */
   editItem: (
