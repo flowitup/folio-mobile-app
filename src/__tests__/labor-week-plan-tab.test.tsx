@@ -251,6 +251,14 @@ const bodiesOf = (mock: jest.Mock, path: string) =>
 const vi = (key: string, values?: Record<string, unknown>) =>
   i18n.t(`labor.weekPlan.${key}`, values);
 
+/** Opens every task card that is still closed, like a user tapping each one. */
+async function openAllCards() {
+  for (const toggle of screen.queryAllByTestId(/^wp-task-toggle-/)) {
+    if (!toggle.props.accessibilityState?.expanded)
+      await fireEvent.press(toggle);
+  }
+}
+
 async function openWeekPlan() {
   const rendered = await renderWithProviders(
     <ToastProvider>
@@ -261,6 +269,7 @@ async function openWeekPlan() {
   // The rest of the labor tab (workers, attendance, the project's rights) has answered too.
   await screen.findByTestId(`wp-day-attendance-${TODAY}`);
   await waitFor(() => expect(rendered.queryClient.isFetching()).toBe(0));
+  await openAllCards();
   return rendered;
 }
 
@@ -561,21 +570,25 @@ describe("weekly plan · the week at a glance (manager)", () => {
       containing("10"),
     );
 
-    // Wednesday: 1 door and 24 m² are two figures.
-    const wednesday = screen.getByTestId(`wp-day-totals-${WED}`);
-    expect(wednesday).toHaveTextContent(containing("1 cửa"));
-    expect(wednesday).toHaveTextContent(containing("24 m²"));
-    expect(wednesday).not.toHaveTextContent(containing("25"));
+    // The line under the days spells out today until a day is chosen.
     expect(screen.getByTestId(`wp-day-totals-${TODAY}`)).toHaveTextContent(
       "12 m²",
     );
-    // Friday has a task and nothing to total yet: not "0".
-    expect(screen.queryByTestId(`wp-day-totals-${FRI}`)).toBeNull();
     // Attendance is read only: two workers today, the pending day does not count.
     expect(screen.getByTestId(`wp-day-attendance-${TODAY}`)).toHaveTextContent(
       vi("attendance.present", { count: 2 }),
     );
+    // Wednesday: 1 door and 24 m² are two figures.
+    await fireEvent.press(screen.getByTestId(`wp-day-${WED}`));
+    const wednesday = screen.getByTestId(`wp-day-totals-${WED}`);
+    expect(wednesday).toHaveTextContent(containing("1 cửa"));
+    expect(wednesday).toHaveTextContent(containing("24 m²"));
+    expect(wednesday).not.toHaveTextContent(containing("25"));
     expect(screen.queryByTestId(`wp-day-attendance-${WED}`)).toBeNull();
+    // Friday has a task and nothing to total yet: not "0".
+    await fireEvent.press(screen.getByTestId(`wp-day-${FRI}`));
+    expect(screen.queryByTestId(`wp-day-totals-${FRI}`)).toBeNull();
+    await fireEvent.press(screen.getByTestId(`wp-day-${FRI}`));
   });
 
   it("goes to another week from its top, and reads that week", async () => {
@@ -1267,7 +1280,8 @@ describe("weekly plan · the task form (manager)", () => {
     expect(screen.getByTestId("wp-progress-label-t-new-1")).toHaveTextContent(
       "0/18,5 m²",
     );
-    // One cell per foreseen day.
+    // One cell per foreseen day, once the card is opened.
+    await openAllCards();
     expect(screen.getByTestId(`wp-cell-t-new-1-${TODAY}`)).toBeTruthy();
     expect(screen.getByTestId(`wp-cell-t-new-1-${FRI}`)).toBeTruthy();
     expect(screen.getByTestId("wp-task-total")).toHaveTextContent("5");
@@ -1493,6 +1507,7 @@ describe("weekly plan · a plain member (no labor or pay access, linked to no wo
     );
     await screen.findByTestId("wp-summary");
     await waitFor(() => expect(rendered.queryClient.isFetching()).toBe(0));
+    await openAllCards();
     return rendered;
   }
 
@@ -1797,6 +1812,66 @@ describe("weekly plan · tapping the summary", () => {
     }
   });
 
+  it("keeps every task card closed until it is tapped", async () => {
+    const rendered = await renderWithProviders(
+      <ToastProvider>
+        <LaborTab />
+      </ToastProvider>,
+    );
+    await screen.findByTestId("wp-summary");
+    await waitFor(() => expect(rendered.queryClient.isFetching()).toBe(0));
+
+    const toggle = screen.getByTestId(`wp-task-toggle-${DOORS.id}`);
+    expect(toggle.props.accessibilityRole).toBe("button");
+    expect(toggle.props.accessibilityState).toEqual({ expanded: false });
+    // Closed: the name, the group, the progress, the rating and the late sentence.
+    expect(screen.getByTestId(`wp-task-title-${DOORS.id}`)).toBeTruthy();
+    expect(screen.getByTestId(`wp-group-${DOORS.id}`)).toBeTruthy();
+    expect(screen.getByTestId(`wp-progress-label-${DOORS.id}`)).toBeTruthy();
+    expect(screen.getByTestId(`wp-status-${DOORS.id}`)).toBeTruthy();
+    expect(screen.getByTestId(`wp-delay-${DOORS.id}`)).toBeTruthy();
+    expect(screen.queryByTestId(`wp-cell-${DOORS.id}-${MON}`)).toBeNull();
+    expect(screen.queryByTestId(`wp-task-edit-${DOORS.id}`)).toBeNull();
+    expect(screen.queryByTestId(`wp-add-day-${DOORS.id}`)).toBeNull();
+
+    await fireEvent.press(toggle);
+    expect(
+      screen.getByTestId(`wp-task-toggle-${DOORS.id}`).props.accessibilityState,
+    ).toEqual({ expanded: true });
+    expect(screen.getByTestId(`wp-cell-${DOORS.id}-${MON}`)).toBeTruthy();
+    expect(screen.getByTestId(`wp-task-edit-${DOORS.id}`)).toBeTruthy();
+    expect(screen.getByTestId(`wp-add-day-${DOORS.id}`)).toBeTruthy();
+    // The other cards stay closed.
+    expect(screen.queryByTestId(`wp-cell-${PAINT.id}-${TUE}`)).toBeNull();
+
+    // A tap anywhere on the head closes it again.
+    await fireEvent.press(screen.getByTestId(`wp-task-head-${DOORS.id}`));
+    expect(screen.queryByTestId(`wp-cell-${DOORS.id}-${MON}`)).toBeNull();
+  });
+
+  it("keeps the summary to one row of chips that scrolls sideways, and the days on one line", async () => {
+    await openWeekPlan();
+
+    const chips = screen.getByTestId("wp-summary-chips");
+    expect(chips.props.horizontal).toBe(true);
+    for (const testID of [
+      "wp-task-total",
+      "wp-count-achieved",
+      "wp-count-unrated",
+      "wp-count-delayed",
+      "wp-count-stars",
+      "wp-unit-row-cửa",
+      "wp-unit-row-m²",
+    ]) {
+      expect(within(chips).getByTestId(testID)).toBeTruthy();
+    }
+    expect(screen.getByTestId("wp-unit-row-cửa")).toHaveTextContent("3/5cửa");
+    // A day says its name, today and its tasks to a screen reader.
+    expect(
+      screen.getByTestId(`wp-day-${TODAY}`).props.accessibilityLabel,
+    ).toContain(vi("days.today"));
+  });
+
   it("gives every figure of the summary a touch target of 44 pt or more", async () => {
     await openWeekPlan();
 
@@ -1806,10 +1881,8 @@ describe("weekly plan · tapping the summary", () => {
       "wp-count-delayed",
       "wp-unit-row-cửa",
       `wp-day-${MON}`,
-      "wp-filter-hint",
     ]) {
       const node = screen.getByTestId(testID);
-      if (testID === "wp-filter-hint") continue;
       expect(node.props.accessibilityRole).toBe("button");
       expect(
         StyleSheet.flatten(node.props.style).minHeight,

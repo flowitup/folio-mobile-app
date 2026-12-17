@@ -879,6 +879,8 @@
         "editAria": "Edit task: {{task}}",
         "progressAria": "Progress: {{label}}",
         "noPlannedQty": "No quantity set",
+        "expandHint": "Tap to open the days and the rating",
+        "collapseHint": "Tap to close",
         "totalOnly": "Done: {{total}}",
         "overPlan": "Over plan",
         "days_one": "{{count}} day",

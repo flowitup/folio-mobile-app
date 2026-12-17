@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react-native";
+import { fireEvent, render, screen } from "@testing-library/react-native";
 import type { ReactNode } from "react";
 import { StyleSheet } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -129,32 +129,31 @@ describe("weekly plan at large text", () => {
     [1.2, 3],
     [1.5, 2],
     [2, 2],
-  ])(
-    "at %s× puts %s day cells and day tiles on a row",
-    async (scale, perRow) => {
-      mockFontScale = scale;
-      await render(
-        inApp(
-          <>
-            <WeekSummary />
-            <TaskCard item={JOB} />
-          </>,
-        ),
-      );
+  ])("at %s× puts %s day cells on a row", async (scale, perRow) => {
+    mockFontScale = scale;
+    await render(
+      inApp(
+        <>
+          <WeekSummary />
+          <TaskCard item={JOB} />
+        </>,
+      ),
+    );
+    // The card is closed until it is tapped.
+    await fireEvent.press(screen.getByTestId(`wp-task-toggle-${JOB.id}`));
 
-      const share = `${100 / perRow}%`;
-      for (const day of JOB.entries.map((row) => row.date)) {
-        const slot = flat(`wp-cell-slot-${JOB.id}-${day}`);
-        expect(slot.width).toBe(share);
-        expect(slot.height).toBeUndefined();
-        expect(flat(`wp-cell-${JOB.id}-${day}`).height).toBeUndefined();
-      }
-      for (const day of DAYS) {
-        expect(flat(`wp-day-slot-${day}`).width).toBe(share);
-        expect(flat(`wp-day-${day}`).height).toBeUndefined();
-      }
-    },
-  );
+    const share = `${100 / perRow}%`;
+    for (const day of JOB.entries.map((row) => row.date)) {
+      const slot = flat(`wp-cell-slot-${JOB.id}-${day}`);
+      expect(slot.width).toBe(share);
+      expect(slot.height).toBeUndefined();
+      expect(flat(`wp-cell-${JOB.id}-${day}`).height).toBeUndefined();
+    }
+    // The days stay on one line and grow with the text.
+    for (const day of DAYS) {
+      expect(flat(`wp-day-${day}`).height).toBeUndefined();
+    }
+  });
 
   it("lets a task's title, its rating buttons and its reasons grow with the text", async () => {
     mockFontScale = 1.5;
@@ -165,6 +164,8 @@ describe("weekly plan at large text", () => {
         </>,
       ),
     );
+    // The card is closed until it is tapped.
+    await fireEvent.press(screen.getByTestId(`wp-task-toggle-${JOB.id}`));
 
     // The title wraps on as many lines as it needs.
     expect(

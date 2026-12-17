@@ -879,6 +879,8 @@
         "editAria": "Sửa việc: {{task}}",
         "progressAria": "Tiến độ: {{label}}",
         "noPlannedQty": "Chưa đặt khối lượng",
+        "expandHint": "Chạm để mở các ngày và phần đánh giá",
+        "collapseHint": "Chạm để thu gọn",
         "totalOnly": "Đã làm {{total}}",
         "overPlan": "Vượt kế hoạch",
         "days_one": "{{count}} ngày",

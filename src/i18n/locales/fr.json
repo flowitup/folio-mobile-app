@@ -879,6 +879,8 @@
         "editAria": "Modifier la tâche : {{task}}",
         "progressAria": "Avancement : {{label}}",
         "noPlannedQty": "Quantité non définie",
+        "expandHint": "Touchez pour ouvrir les jours et l’évaluation",
+        "collapseHint": "Touchez pour replier",
         "totalOnly": "Réalisé : {{total}}",
         "overPlan": "Au-delà du prévu",
         "days_one": "{{count}} jour",

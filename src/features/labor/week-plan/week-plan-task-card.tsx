@@ -1,8 +1,8 @@
 /**
- * One task of the crew: a card that runs over its days of the week shown. The header says
- * what, how far (total / planned, with the star when over plan) and whether it is late; under
- * it one cell per day of the task takes that day's quantity and why it was slow; at the bottom
- * the four ratings.
+ * One task of the crew. Closed (as it starts), the card says what, how far (total / planned,
+ * with the star when over plan), how it was rated and whether it is late, so many tasks fit a
+ * screen. A tap opens it: one cell per day of the task takes that day's quantity and why it
+ * was slow, and at the bottom the four ratings.
  *
  * Nothing here has a fixed height: at a larger text size a label wraps and its box grows, and
  * the day cells go from three to two on a row.
@@ -56,6 +56,9 @@ export function TaskCard({ item, hitDay = null }: TaskCardProps) {
     useWeekPlanContext();
   // The day whose "why it was slow" is open.
   const [openDay, setOpenDay] = useState<string | null>(null);
+  // Closed until it is tapped.
+  const [open, setOpen] = useState(false);
+  const toggle = () => setOpen((current) => !current);
 
   const all = taskDays(item);
   const shown = days.filter((day) => entryOn(item, day));
@@ -79,32 +82,41 @@ export function TaskCard({ item, hitDay = null }: TaskCardProps) {
       }
       testID={`wp-task-${item.id}`}
     >
-      <View className="gap-2.5 p-4">
+      {/* A tap anywhere on the closed part opens the card; the title is the button a screen reader finds. */}
+      <Pressable
+        accessible={false}
+        onPress={toggle}
+        className="gap-2.5 p-4"
+        testID={`wp-task-head-${item.id}`}
+      >
         <View className="flex-row items-start gap-2">
-          <View className="min-w-0 flex-1 gap-1.5">
-            <View className="flex-row flex-wrap items-center gap-x-2 gap-y-1.5">
-              <GroupChip group={item.group} testID={`wp-group-${item.id}`} />
-              <WorkerAvatars
-                testID={`wp-crew-${item.id}`}
-                ids={item.worker_ids}
-                workersById={workersById}
-              />
-              {canEdit ? null : (
-                <StatusStamp
-                  testID={`wp-status-${item.id}`}
-                  status={item.status}
-                />
-              )}
-            </View>
+          <Pressable
+            testID={`wp-task-toggle-${item.id}`}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: open }}
+            accessibilityLabel={item.title}
+            accessibilityHint={t(
+              open
+                ? "labor.weekPlan.task.collapseHint"
+                : "labor.weekPlan.task.expandHint",
+            )}
+            onPress={toggle}
+            className="min-w-0 flex-1 flex-row items-center gap-1.5 active:opacity-70"
+            style={{ minHeight: BUTTON_MIN_HEIGHT.sm }}
+          >
             <Text
               testID={`wp-task-title-${item.id}`}
-              accessibilityRole="header"
-              className="font-sans-semibold text-[16px] leading-[22px] text-ink"
+              className="shrink font-sans-semibold text-[16px] leading-[22px] text-ink"
             >
               {item.title}
             </Text>
-          </View>
-          {canEdit ? (
+            <View
+              style={open ? { transform: [{ rotate: "180deg" }] } : undefined}
+            >
+              <Icon name="chevron-down" size={18} color={tokens.muted} />
+            </View>
+          </Pressable>
+          {canEdit && open ? (
             <Pressable
               testID={`wp-task-edit-${item.id}`}
               accessibilityRole="button"
@@ -123,105 +135,122 @@ export function TaskCard({ item, hitDay = null }: TaskCardProps) {
             </Pressable>
           ) : null}
         </View>
-        <TaskProgress item={item} />
-        <Cap>
-          {item.planned_days !== null
-            ? t("labor.weekPlan.task.daysOfPlanned", {
-                count: all.length,
-                planned: item.planned_days,
-              })
-            : t("labor.weekPlan.task.days", { count: all.length })}
-        </Cap>
-        <DelayLabel item={item} today={today} />
-      </View>
-
-      <View className="gap-2.5 border-t border-line bg-paper-2 p-3">
-        <View className="flex-row flex-wrap" style={{ margin: -4 }}>
-          {shown.map((day) => (
-            <View
-              key={day}
-              style={{ width: `${100 / perRow}%`, padding: 4 }}
-              testID={`wp-cell-slot-${item.id}-${day}`}
-            >
-              <DayCell
-                item={item}
-                entry={entryOn(item, day)!}
-                open={openDay === day}
-                hit={hitDay === day}
-                onToggle={() => setOpenDay(openDay === day ? null : day)}
-              />
-            </View>
-          ))}
-        </View>
-
-        {openEntry ? (
-          <DayDetail
-            item={item}
-            entry={openEntry}
-            onClose={() => setOpenDay(null)}
+        <View className="flex-row flex-wrap items-center gap-x-2 gap-y-1.5">
+          <GroupChip group={item.group} testID={`wp-group-${item.id}`} />
+          {!canEdit || !open ? (
+            <StatusStamp testID={`wp-status-${item.id}`} status={item.status} />
+          ) : null}
+          <WorkerAvatars
+            testID={`wp-crew-${item.id}`}
+            ids={item.worker_ids}
+            workersById={workersById}
           />
+        </View>
+        <TaskProgress item={item} />
+        {open ? (
+          <Cap>
+            {item.planned_days !== null
+              ? t("labor.weekPlan.task.daysOfPlanned", {
+                  count: all.length,
+                  planned: item.planned_days,
+                })
+              : t("labor.weekPlan.task.days", { count: all.length })}
+          </Cap>
         ) : null}
+        <DelayLabel item={item} today={today} />
+      </Pressable>
 
-        {before > 0 || after > 0 || canEdit ? (
-          <View className="flex-row flex-wrap items-center justify-between gap-2">
-            <View className="shrink flex-row flex-wrap gap-1.5">
-              {before > 0 ? (
-                <Stamp
-                  testID={`wp-started-${item.id}`}
-                  tone="muted"
-                  label={t("labor.weekPlan.task.startedOn", {
-                    date: formatDayMonth(all[0]),
-                  })}
-                />
-              ) : null}
-              {after > 0 ? (
-                <Stamp
-                  testID={`wp-continues-${item.id}`}
-                  tone="accent"
-                  label={t("labor.weekPlan.task.continuesTo", {
-                    date: formatDayMonth(all[all.length - 1]),
-                  })}
-                />
-              ) : null}
+      {open ? (
+        <>
+          <View className="gap-2.5 border-t border-line bg-paper-2 p-3">
+            <View className="flex-row flex-wrap" style={{ margin: -4 }}>
+              {shown.map((day) => (
+                <View
+                  key={day}
+                  style={{ width: `${100 / perRow}%`, padding: 4 }}
+                  testID={`wp-cell-slot-${item.id}-${day}`}
+                >
+                  <DayCell
+                    item={item}
+                    entry={entryOn(item, day)!}
+                    open={openDay === day}
+                    hit={hitDay === day}
+                    onToggle={() => setOpenDay(openDay === day ? null : day)}
+                  />
+                </View>
+              ))}
             </View>
-            {canEdit ? (
-              <View className="ml-auto">
-                <OutlineAction
-                  testID={`wp-add-day-${item.id}`}
-                  compact
-                  icon="calendar-plus"
-                  label={t("labor.weekPlan.task.addDay")}
-                  accessibilityLabel={t("labor.weekPlan.task.addDayAria", {
-                    task: item.title,
-                  })}
-                  onPress={() => addDay(item)}
-                />
+
+            {openEntry ? (
+              <DayDetail
+                item={item}
+                entry={openEntry}
+                onClose={() => setOpenDay(null)}
+              />
+            ) : null}
+
+            {before > 0 || after > 0 || canEdit ? (
+              <View className="flex-row flex-wrap items-center justify-between gap-2">
+                <View className="shrink flex-row flex-wrap gap-1.5">
+                  {before > 0 ? (
+                    <Stamp
+                      testID={`wp-started-${item.id}`}
+                      tone="muted"
+                      label={t("labor.weekPlan.task.startedOn", {
+                        date: formatDayMonth(all[0]),
+                      })}
+                    />
+                  ) : null}
+                  {after > 0 ? (
+                    <Stamp
+                      testID={`wp-continues-${item.id}`}
+                      tone="accent"
+                      label={t("labor.weekPlan.task.continuesTo", {
+                        date: formatDayMonth(all[all.length - 1]),
+                      })}
+                    />
+                  ) : null}
+                </View>
+                {canEdit ? (
+                  <View className="ml-auto">
+                    <OutlineAction
+                      testID={`wp-add-day-${item.id}`}
+                      compact
+                      icon="calendar-plus"
+                      label={t("labor.weekPlan.task.addDay")}
+                      accessibilityLabel={t("labor.weekPlan.task.addDayAria", {
+                        task: item.title,
+                      })}
+                      onPress={() => addDay(item)}
+                    />
+                  </View>
+                ) : null}
               </View>
             ) : null}
           </View>
-        ) : null}
-      </View>
 
-      {canEdit ? (
-        <View className="gap-2 border-t border-line p-4">
-          <Cap>{t("labor.weekPlan.rating.title")}</Cap>
-          <RatingButtons item={item} />
-        </View>
-      ) : item.reason_code ? (
-        <View
-          testID={`wp-rating-reason-${item.id}`}
-          className="gap-1 border-t border-line p-4"
-        >
-          <Cap>{t("labor.weekPlan.rating.reason")}</Cap>
-          <Text className="font-sans-semibold text-[14px] leading-[20px] text-ink">
-            {t(`labor.weekPlan.reason.${item.reason_code}`)}
-          </Text>
-          {item.reason_note ? (
-            <Text className="font-sans text-[14px] leading-[20px] text-ink">
-              {item.reason_note}
-            </Text>
+          {canEdit ? (
+            <View className="gap-2 border-t border-line p-4">
+              <Cap>{t("labor.weekPlan.rating.title")}</Cap>
+              <RatingButtons item={item} />
+            </View>
+          ) : item.reason_code ? (
+            <View
+              testID={`wp-rating-reason-${item.id}`}
+              className="gap-1 border-t border-line p-4"
+            >
+              <Cap>{t("labor.weekPlan.rating.reason")}</Cap>
+              <Text className="font-sans-semibold text-[14px] leading-[20px] text-ink">
+                {t(`labor.weekPlan.reason.${item.reason_code}`)}
+              </Text>
+              {item.reason_note ? (
+                <Text className="font-sans text-[14px] leading-[20px] text-ink">
+                  {item.reason_note}
+                </Text>
+              ) : null}
+            </View>
           ) : null}
-        </View>
+        </>
       ) : null}
     </Card>
   );
