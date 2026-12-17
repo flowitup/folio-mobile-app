@@ -373,14 +373,17 @@ describe("worker profile tab", () => {
     expect(screen.getByTestId("worker-profile-rate")).toHaveTextContent("—");
   });
 
-  it("tells a member nobody linked that the labor area is reserved, not that the site is empty", async () => {
+  it("gives a member nobody linked the weekly plan to read, and says the rest of labor is reserved", async () => {
     mockWorkers = [];
     await renderWithProviders(<LaborTab />);
 
+    expect(await screen.findByTestId("week-plan")).toBeTruthy();
+    expect(screen.queryByTestId("worker-profile-title")).toBeNull();
+    expect(screen.queryByTestId("restricted-area")).toBeNull();
+
+    await fireEvent.press(screen.getByTestId("labor-tab-workers"));
     expect(await screen.findByTestId("restricted-area")).toBeTruthy();
     expect(screen.getByText(i18n.t("labor.restricted.labor"))).toBeTruthy();
-    expect(screen.queryByTestId("labor-title")).toBeNull();
-    expect(screen.queryByTestId("worker-profile-title")).toBeNull();
   });
 
   it("keeps the full labor screen for an unlinked member granted view_pay", async () => {

@@ -15,11 +15,12 @@ const MAP: Record<IconName, string> = {
   "alert-circle": "CircleAlert",
   "alert-triangle": "TriangleAlert",
   "arrow-left": "ArrowLeft",
-  "arrow-right": "ArrowRight",
   "badge-euro": "BadgeEuro",
+  ban: "Ban",
   bell: "Bell",
   box: "Package",
   calendar: "Calendar",
+  "calendar-plus": "CalendarPlus",
   camera: "Camera",
   check: "Check",
   "check-square": "SquareCheckBig",
@@ -35,8 +36,6 @@ const MAP: Record<IconName, string> = {
   "cloud-rain": "CloudRain",
   "cloud-snow": "CloudSnow",
   contrast: "Contrast",
-  copy: "Copy",
-  "corner-up-right": "CornerUpRight",
   "credit-card": "CreditCard",
   download: "Download",
   "edit-3": "Pencil",
@@ -96,9 +95,9 @@ type HostJson = {
 describe("Icon: every name draws one Lucide icon (S3-MOB-17)", () => {
   // 61 names of S3-MOB-17, and 9 of the weekly plan ("Kế hoạch tuần": its results, its
   // reasons and its carry-over, the web's icons).
-  it("serves exactly the 70 names of the map: no unknown name, none missing", () => {
+  it("serves exactly the 69 names of the map: no unknown name, none missing", () => {
     expect(Object.keys(ICONS).sort()).toEqual(Object.keys(MAP).sort());
-    expect(Object.keys(ICONS)).toHaveLength(70);
+    expect(Object.keys(ICONS)).toHaveLength(69);
   });
 
   it.each(Object.entries(MAP))("%s is Lucide's %s", (name, component) => {

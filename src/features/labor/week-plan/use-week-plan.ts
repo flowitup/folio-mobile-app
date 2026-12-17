@@ -1,10 +1,11 @@
 /**
- * Data of the weekly plan: the items of the week shown and of the weeks around it (one read,
- * see `fetchWindow`) and the writes.
+ * Data of the weekly plan: the tasks with a day in the week shown (each with all its days,
+ * one read, see `fetchWindow`) and the writes.
  *
- * Every change is saved as it is made, there is no draft: a tap (result, reason, worker) at
- * once, typing after a short pause or when the field is left. The screen changes first; if a
- * save fails the user is told and the server's version is read again.
+ * Every change on the board is saved as it is made, there is no draft: a tap (rating, reason,
+ * done) at once, a typed quantity or note after a short pause or when the field is left. The
+ * screen changes first; if a save fails the user is told and the server's version is read
+ * again. Only the task form (name, quantity, days…) is filled first and saved with its button.
  *
  * The query cache holds what the server said. What is typed or tapped and not confirmed yet
  * lives in an overlay drawn over it, so a background re-read (focus, pull to refresh) never
@@ -19,21 +20,52 @@ import { useRefetchOnFocus } from "@/lib/query/use-refetch-on-focus";
 
 import {
   createWeekPlanItem,
+  deleteWeekPlanEntry,
   deleteWeekPlanItem,
+  putWeekPlanEntry,
+  shiftWeekPlanItem,
   updateWeekPlanItem,
-  useWeekPlanItems,
+  useWeekPlanWindow,
   weekPlanKeys,
 } from "./week-plan-api";
+import type { WeekPlanWindow } from "./week-plan-api";
 import type {
   CreateWeekPlanItemPayload,
   UpdateWeekPlanItemPayload,
+  WeekPlanEntryPayload,
   WeekPlanItem,
 } from "./week-plan-types";
 
 /** How long after the last keystroke a typed change is sent. */
 export const TYPING_PAUSE_MS = 700;
 
-type Overlay = Record<string, UpdateWeekPlanItemPayload>;
+type Changes = UpdateWeekPlanItemPayload | WeekPlanEntryPayload;
+/** What waits per target: a task ("<id>") or one day of it ("<id>@<day>"). */
+type Overlay = Record<string, Changes>;
+
+const NO_ITEMS: WeekPlanItem[] = [];
+const NO_GROUPS: string[] = [];
+
+const entryKey = (id: string, day: string) => `${id}@${day}`;
+const taskOf = (key: string) => key.split("@")[0];
+
+/** `item` with what is still on its way drawn over it. */
+function withOverlay(item: WeekPlanItem, overlay: Overlay): WeekPlanItem {
+  let next = item;
+  const own = overlay[item.id] as UpdateWeekPlanItemPayload | undefined;
+  if (own) next = { ...next, ...own };
+  if (item.entries.some((entry) => entryKey(item.id, entry.date) in overlay))
+    next = {
+      ...next,
+      entries: next.entries.map((entry) => {
+        const changes = overlay[entryKey(item.id, entry.date)];
+        return changes
+          ? { ...entry, ...(changes as WeekPlanEntryPayload) }
+          : entry;
+      }),
+    };
+  return next;
+}
 
 interface Options {
   projectId: string;
@@ -46,7 +78,7 @@ interface Options {
 export function useWeekPlan({ projectId, weekStart, onSaveError }: Options) {
   const queryClient = useQueryClient();
   const { from, to } = useMemo(() => fetchWindow(weekStart), [weekStart]);
-  const query = useWeekPlanItems(projectId, from, to);
+  const query = useWeekPlanWindow(projectId, from, to);
   useRefetchOnFocus(query.refetch);
 
   const onSaveErrorRef = useRef(onSaveError);
@@ -55,13 +87,12 @@ export function useWeekPlan({ projectId, weekStart, onSaveError }: Options) {
   }, [onSaveError]);
 
   const [overlay, setOverlay] = useState<Overlay>({});
+  const serverItems = query.data?.items ?? NO_ITEMS;
   const items = useMemo(
-    () =>
-      (query.data ?? []).map((item) =>
-        overlay[item.id] ? { ...item, ...overlay[item.id] } : item,
-      ),
-    [query.data, overlay],
+    () => serverItems.map((item) => withOverlay(item, overlay)),
+    [serverItems, overlay],
   );
+  const groups = query.data?.groups ?? NO_GROUPS;
   const status: "loading" | "ready" | "error" =
     query.data !== undefined ? "ready" : query.isError ? "error" : "loading";
 
@@ -72,15 +103,15 @@ export function useWeekPlan({ projectId, weekStart, onSaveError }: Options) {
   const rewrite = useCallback(
     (
       change: (
-        cached: WeekPlanItem[],
+        cached: WeekPlanWindow,
         window: { from: string; to: string },
-      ) => WeekPlanItem[],
+      ) => WeekPlanWindow,
     ) => {
-      for (const [key, cached] of queryClient.getQueriesData<WeekPlanItem[]>({
+      for (const [key, cached] of queryClient.getQueriesData<WeekPlanWindow>({
         queryKey: everyWindow,
       })) {
         if (!cached) continue;
-        queryClient.setQueryData<WeekPlanItem[]>(
+        queryClient.setQueryData<WeekPlanWindow>(
           key,
           change(cached, { from: String(key[3]), to: String(key[4]) }),
         );
@@ -88,14 +119,25 @@ export function useWeekPlan({ projectId, weekStart, onSaveError }: Options) {
     },
     [queryClient, everyWindow],
   );
-  /** The server's version of one item, in every window that holds its day. */
+  /** The server's version of one task, in every window that holds one of its days. */
   const store = useCallback(
     (saved: WeekPlanItem) =>
       rewrite((cached, window) => {
-        const others = cached.filter((item) => item.id !== saved.id);
-        return saved.date >= window.from && saved.date <= window.to
-          ? [...others, saved]
-          : others;
+        const inWindow = saved.entries.some(
+          (entry) => entry.date >= window.from && entry.date <= window.to,
+        );
+        const known = cached.items.some((item) => item.id === saved.id);
+        const items = !inWindow
+          ? cached.items.filter((item) => item.id !== saved.id)
+          : known
+            ? cached.items.map((item) => (item.id === saved.id ? saved : item))
+            : [...cached.items, saved];
+        // A group the user just added is offered again.
+        const groups =
+          saved.group && !cached.groups.includes(saved.group)
+            ? [...cached.groups, saved.group]
+            : cached.groups;
+        return { items, groups };
       }),
     [rewrite],
   );
@@ -110,7 +152,7 @@ export function useWeekPlan({ projectId, weekStart, onSaveError }: Options) {
 
   // ---- Writes ----
 
-  const pendingRef = useRef(new Map<string, UpdateWeekPlanItemPayload>());
+  const pendingRef = useRef(new Map<string, Changes>());
   const timersRef = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const chainsRef = useRef(new Map<string, Promise<void>>());
   const inFlightRef = useRef(0);
@@ -119,14 +161,14 @@ export function useWeekPlan({ projectId, weekStart, onSaveError }: Options) {
     () => setUnsaved(pendingRef.current.size + inFlightRef.current),
     [],
   );
-  /** Keeps over an item only what is still waiting to be sent. */
-  const dropConfirmed = useCallback((id: string) => {
+  /** Keeps over a target only what is still waiting to be sent. */
+  const dropConfirmed = useCallback((key: string) => {
     setOverlay((current) => {
-      const waiting = pendingRef.current.get(id);
-      if (!waiting && !(id in current)) return current;
+      const waiting = pendingRef.current.get(key);
+      if (!waiting && !(key in current)) return current;
       const next = { ...current };
-      if (waiting) next[id] = waiting;
-      else delete next[id];
+      if (waiting) next[key] = waiting;
+      else delete next[key];
       return next;
     });
   }, []);
@@ -139,101 +181,13 @@ export function useWeekPlan({ projectId, weekStart, onSaveError }: Options) {
     [queryClient, everyWindow],
   );
 
-  /** Send what is waiting for one item, after any save of that item still on its way. */
-  const send = useCallback(
-    (id: string): Promise<void> => {
-      const timer = timersRef.current.get(id);
-      if (timer) {
-        clearTimeout(timer);
-        timersRef.current.delete(id);
-      }
-      const previous = chainsRef.current.get(id) ?? Promise.resolve();
-      const next = previous.then(async () => {
-        const body = pendingRef.current.get(id);
-        if (!body) return;
-        pendingRef.current.delete(id);
-        inFlightRef.current += 1;
-        syncUnsaved();
-        try {
-          store(await updateWeekPlanItem(projectId, id, body));
-          settle();
-        } catch (error) {
-          failed(error);
-        } finally {
-          dropConfirmed(id);
-          inFlightRef.current -= 1;
-          syncUnsaved();
-        }
-      });
-      chainsRef.current.set(id, next);
-      return next;
-    },
-    [projectId, store, settle, failed, dropConfirmed, syncUnsaved],
-  );
-
-  /**
-   * Change an item: on screen at once, then saved. `typing` waits for a pause (or for
-   * `commitItem`), so a sentence is one request, not one per letter.
-   */
-  const editItem = useCallback(
-    (
-      id: string,
-      changes: UpdateWeekPlanItemPayload,
-      mode: "now" | "typing" = "now",
-    ) => {
-      setOverlay((current) => ({
-        ...current,
-        [id]: { ...current[id], ...changes },
-      }));
-      pendingRef.current.set(id, { ...pendingRef.current.get(id), ...changes });
-      syncUnsaved();
-      if (mode === "now") {
-        void send(id);
-        return;
-      }
-      const timer = timersRef.current.get(id);
-      if (timer) clearTimeout(timer);
-      timersRef.current.set(
-        id,
-        setTimeout(() => void send(id), TYPING_PAUSE_MS),
-      );
-    },
-    [send, syncUnsaved],
-  );
-
-  /** Save now what was typed on one item (the field was left). */
-  const commitItem = useCallback(
-    (id: string) => {
-      if (pendingRef.current.has(id)) void send(id);
-    },
-    [send],
-  );
-
-  /** Save everything still waiting, and wait for the saves on their way. */
-  const flush = useCallback(async () => {
-    await Promise.all([...pendingRef.current.keys()].map((id) => send(id)));
-    await Promise.all([...chainsRef.current.values()]);
-  }, [send]);
-
-  // Leaving the tab: what was typed in the last instant is still sent.
-  useEffect(() => {
-    const pending = pendingRef.current;
-    return () => {
-      for (const id of [...pending.keys()]) void send(id);
-    };
-  }, [send]);
-
-  const addItem = useCallback(
-    async (
-      payload: CreateWeekPlanItemPayload,
-    ): Promise<WeekPlanItem | null> => {
+  /** Run one write, counted as "saving"; a failure tells the user and reads the server again. */
+  const run = useCallback(
+    async <T>(write: () => Promise<T>): Promise<T | null> => {
       inFlightRef.current += 1;
       syncUnsaved();
       try {
-        const created = await createWeekPlanItem(projectId, payload);
-        store(created);
-        settle();
-        return created;
+        return await write();
       } catch (error) {
         failed(error);
         return null;
@@ -242,78 +196,248 @@ export function useWeekPlan({ projectId, weekStart, onSaveError }: Options) {
         syncUnsaved();
       }
     },
-    [projectId, store, settle, failed, syncUnsaved],
+    [failed, syncUnsaved],
+  );
+
+  /** Put the server's version of a task on screen (after a write that answers with it). */
+  const accept = useCallback(
+    (saved: WeekPlanItem | null): WeekPlanItem | null => {
+      if (saved) {
+        store(saved);
+        settle();
+      }
+      return saved;
+    },
+    [store, settle],
+  );
+
+  /** Send what is waiting for one target, after any save of that target still on its way. */
+  const send = useCallback(
+    (key: string): Promise<void> => {
+      const timer = timersRef.current.get(key);
+      if (timer) {
+        clearTimeout(timer);
+        timersRef.current.delete(key);
+      }
+      const previous = chainsRef.current.get(key) ?? Promise.resolve();
+      const next = previous.then(async () => {
+        const body = pendingRef.current.get(key);
+        if (!body) return;
+        pendingRef.current.delete(key);
+        const [id, day] = key.split("@");
+        accept(
+          await run(() =>
+            day
+              ? putWeekPlanEntry(
+                  projectId,
+                  id,
+                  day,
+                  body as WeekPlanEntryPayload,
+                )
+              : updateWeekPlanItem(
+                  projectId,
+                  id,
+                  body as UpdateWeekPlanItemPayload,
+                ),
+          ),
+        );
+        dropConfirmed(key);
+      });
+      chainsRef.current.set(key, next);
+      return next;
+    },
+    [projectId, run, accept, dropConfirmed],
+  );
+
+  const queue = useCallback(
+    (key: string, changes: Changes, mode: "now" | "typing") => {
+      setOverlay((current) => ({
+        ...current,
+        [key]: { ...current[key], ...changes },
+      }));
+      pendingRef.current.set(key, {
+        ...pendingRef.current.get(key),
+        ...changes,
+      });
+      syncUnsaved();
+      if (mode === "now") {
+        void send(key);
+        return;
+      }
+      const timer = timersRef.current.get(key);
+      if (timer) clearTimeout(timer);
+      timersRef.current.set(
+        key,
+        setTimeout(() => void send(key), TYPING_PAUSE_MS),
+      );
+    },
+    [send, syncUnsaved],
+  );
+
+  /** Change or rate a task: on screen at once, then saved. */
+  const editItem = useCallback(
+    (
+      id: string,
+      changes: UpdateWeekPlanItemPayload,
+      mode: "now" | "typing" = "now",
+    ) => queue(id, changes, mode),
+    [queue],
+  );
+
+  /**
+   * Log one day of a task (quantity, reason, note): on screen at once, then saved. `typing`
+   * waits for a pause (or for `commit`), so a number is one request, not one per digit.
+   */
+  const logEntry = useCallback(
+    (
+      id: string,
+      day: string,
+      changes: WeekPlanEntryPayload,
+      mode: "now" | "typing" = "now",
+    ) => queue(entryKey(id, day), changes, mode),
+    [queue],
+  );
+
+  /** Save now what was typed on a task or on one of its days (the field was left). */
+  const commit = useCallback(
+    (id: string, day?: string) => {
+      const key = day ? entryKey(id, day) : id;
+      if (pendingRef.current.has(key)) void send(key);
+    },
+    [send],
+  );
+
+  /** Save everything still waiting, and wait for the saves on their way. */
+  const flush = useCallback(async () => {
+    await Promise.all([...pendingRef.current.keys()].map((key) => send(key)));
+    await Promise.all([...chainsRef.current.values()]);
+  }, [send]);
+
+  // Leaving the tab: what was typed in the last instant is still sent.
+  useEffect(() => {
+    const pending = pendingRef.current;
+    return () => {
+      for (const key of [...pending.keys()]) void send(key);
+    };
+  }, [send]);
+
+  /** The saves of one task (and of its days) still on their way. */
+  const savesOf = useCallback(
+    (id: string) =>
+      Promise.all(
+        [...chainsRef.current.entries()]
+          .filter(([key]) => taskOf(key) === id)
+          .map(([, chain]) => chain),
+      ),
+    [],
+  );
+
+  const addItem = useCallback(
+    async (payload: CreateWeekPlanItemPayload) =>
+      accept(await run(() => createWeekPlanItem(projectId, payload))),
+    [projectId, run, accept],
+  );
+
+  /** Save the task form: one request, and the server's version comes back on screen. */
+  const saveItem = useCallback(
+    async (id: string, changes: UpdateWeekPlanItemPayload) => {
+      await savesOf(id);
+      return accept(
+        await run(() => updateWeekPlanItem(projectId, id, changes)),
+      );
+    },
+    [projectId, run, accept, savesOf],
   );
 
   const removeItem = useCallback(
     async (id: string): Promise<boolean> => {
-      const timer = timersRef.current.get(id);
-      if (timer) clearTimeout(timer);
-      timersRef.current.delete(id);
-      pendingRef.current.delete(id);
+      for (const key of [...pendingRef.current.keys()]) {
+        if (taskOf(key) !== id) continue;
+        const timer = timersRef.current.get(key);
+        if (timer) clearTimeout(timer);
+        timersRef.current.delete(key);
+        pendingRef.current.delete(key);
+      }
       const without = () =>
-        rewrite((cached) => cached.filter((item) => item.id !== id));
+        rewrite((cached) => ({
+          ...cached,
+          items: cached.items.filter((item) => item.id !== id),
+        }));
       without();
-      inFlightRef.current += 1;
-      syncUnsaved();
-      try {
-        // A save of this item still on its way must land before the delete.
-        await chainsRef.current.get(id);
+      const done = await run(async () => {
+        // Saves of this task still on their way must land before the delete.
+        await savesOf(id);
         await deleteWeekPlanItem(projectId, id);
+        return true;
+      });
+      if (done) {
         without();
         settle();
-        return true;
-      } catch (error) {
-        failed(error);
-        return false;
-      } finally {
-        dropConfirmed(id);
-        inFlightRef.current -= 1;
-        syncUnsaved();
       }
+      setOverlay((current) => {
+        const keys = Object.keys(current).filter((key) => taskOf(key) === id);
+        if (keys.length === 0) return current;
+        const next = { ...current };
+        for (const key of keys) delete next[key];
+        return next;
+      });
+      return done === true;
     },
-    [projectId, rewrite, settle, failed, dropConfirmed, syncUnsaved],
+    [projectId, rewrite, run, settle, savesOf],
   );
 
-  /**
-   * Carry unfinished jobs to another day: one new item each, linked to the old one by
-   * `carried_from`. The old items are left as they are. Returns how many were created.
-   */
-  const carryItems = useCallback(
-    async (sources: WeekPlanItem[], date: string): Promise<number> => {
-      let created = 0;
-      // One after the other, so they keep their order on the day.
-      for (const source of sources) {
-        const item = await addItem({
-          date,
-          planned: source.planned,
-          // In the new week it is a planned job; only one without a text stays "unplanned"
-          // (the API asks for a text otherwise).
-          unplanned: !source.planned.trim(),
-          worker_ids: source.worker_ids,
-          carried_from: source.id,
-        });
-        if (!item) break;
-        created += 1;
-      }
-      return created;
+  /** "Thêm ngày": add a day to a task. */
+  const addDay = useCallback(
+    async (id: string, day: string) =>
+      accept(await run(() => putWeekPlanEntry(projectId, id, day))),
+    [projectId, run, accept],
+  );
+
+  /** Take a day off a task (what was logged on it goes with it). */
+  const removeDay = useCallback(
+    async (id: string, day: string) => {
+      const key = entryKey(id, day);
+      const timer = timersRef.current.get(key);
+      if (timer) clearTimeout(timer);
+      timersRef.current.delete(key);
+      pendingRef.current.delete(key);
+      await chainsRef.current.get(key);
+      const saved = accept(
+        await run(() => deleteWeekPlanEntry(projectId, id, day)),
+      );
+      dropConfirmed(key);
+      return saved;
     },
-    [addItem],
+    [projectId, run, accept, dropConfirmed],
+  );
+
+  /** Push the days of a task dated `fromDay` or later one working day on. */
+  const shiftItem = useCallback(
+    async (id: string, fromDay: string) => {
+      await flush();
+      return accept(await run(() => shiftWeekPlanItem(projectId, id, fromDay)));
+    },
+    [projectId, run, accept, flush],
   );
 
   const reload = useCallback(() => void query.refetch(), [query]);
 
   return {
     items,
+    groups,
     status,
     reload,
     saving: unsaved > 0,
     editItem,
-    commitItem,
+    logEntry,
+    commit,
     flush,
     addItem,
+    saveItem,
     removeItem,
-    carryItems,
+    addDay,
+    removeDay,
+    shiftItem,
   };
 }
 

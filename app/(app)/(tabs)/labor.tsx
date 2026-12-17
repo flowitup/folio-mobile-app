@@ -87,7 +87,7 @@ import {
 import { PayMonth } from "@/features/labor/pay-month-sheet";
 import { WeekPlanTab } from "@/features/labor/week-plan/week-plan-tab";
 import { WorkerProfileTab } from "@/features/labor/worker-profile-tab";
-import { RestrictedArea } from "@/features/labor/restricted-area";
+import { MemberLaborTab } from "@/features/labor/member-labor-tab";
 import {
   useRestrictedMember,
   useWorkerMode,
@@ -498,8 +498,10 @@ function LaborTabContent() {
               />
             )}
           </View>
+          {/* Five segments do not fit 390 pt: one line that scrolls (faded edge), never two. */}
           <Segmented<Segment>
             testID="labor-tab"
+            overflow="scroll"
             value={segment}
             onChange={setSegment}
             options={segments.map((value) => ({
@@ -987,17 +989,11 @@ export default function LaborTab() {
 }
 
 function LaborTabRoute() {
-  const { t } = useTranslation();
   const { workerMode } = useWorkerMode();
   const restricted = useRestrictedMember();
   if (workerMode) return <WorkerProfileTab />;
-  // An unlinked member without labor or pay access gets empty lists from every labor endpoint.
-  if (restricted)
-    return (
-      <RestrictedArea
-        title={t("tabs.labor")}
-        message={t("labor.restricted.labor")}
-      />
-    );
+  // An unlinked member without labor or pay access gets empty lists from every labor endpoint
+  // but the weekly plan (project:read): they read the plan, the other segments stay reserved.
+  if (restricted) return <MemberLaborTab />;
   return <LaborTabContent />;
 }

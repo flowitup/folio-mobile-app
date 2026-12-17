@@ -1,18 +1,23 @@
 /**
- * Weekly labor plan ("Kế hoạch tuần"): the pure rules of the tab, the same as the web's
+ * Weekly labor plan ("Kế hoạch tuần") v2: the pure rules of the tab, the same as the web's
  * src/lib/labor/week-plan.ts.
  *
- * A week runs Monday to Saturday; Sunday can be switched on. Days are YYYY-MM-DD keys of the
- * business calendar (Europe/Paris, see `businessToday` in src/lib/format/date.ts): every
- * computation here is done on the key itself (UTC arithmetic on the calendar day), never on
- * the phone's clock, so the phone, the web and the server always agree.
+ * A task runs over one or more days (its entries); each day holds the
+ * quantity done that day. The total is the sum of the days. A task is rated
+ * by hand, once; nothing here ever suggests a rating.
  *
- * The back end has no "summary" endpoint: the week's figures, the unfinished jobs and the
- * carry-over links are derived here from the items.
+ * A week runs Monday to Saturday; Sunday can be switched on. Days are
+ * YYYY-MM-DD keys of the business calendar (Europe/Paris, see
+ * `businessToday` in src/lib/format/date.ts): every computation here is done on the key
+ * itself (UTC arithmetic on the calendar day), never on the runtime's clock,
+ * so the phone, the web and the server always agree.
+ *
+ * The back end has no "summary" endpoint: the week's figures (planned vs
+ * actual per unit, ratings, late tasks) are derived here from the tasks.
  */
 
-import { WEEK_PLAN_REASONS } from "@/features/labor/week-plan/week-plan-types";
 import type {
+  WeekPlanEntry,
   WeekPlanItem,
   WeekPlanReason,
   WeekPlanStatus,
@@ -43,7 +48,7 @@ export function isoWeekday(day: string): number {
 const DOW_KEYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 export type DowKey = (typeof DOW_KEYS)[number];
 
-/** Message key of a day's weekday, under `labor.weekPlan.dow.long` / `.short`. */
+/** Message key of a day's weekday, under `labor.weekPlan.dow.long` / `.short` / `.inline`. */
 export function dowKey(day: string): DowKey {
   return DOW_KEYS[isoWeekday(day) - 1];
 }
@@ -86,123 +91,355 @@ export function weekRel(days: string[], today: string): WeekRel {
   return days[0] > today ? "future" : "current";
 }
 
-/**
- * One read covers the week before (its unfinished jobs can be carried into this one), the
- * week shown and the week after (where jobs carried out of this one land): 21 days, under
- * the API's 31-day limit.
- */
+/** One read covers the week shown, Monday to Sunday: a task with a day in it comes with all its days. */
 export function fetchWindow(weekStart: string): { from: string; to: string } {
-  return {
-    from: addDaysToDayKey(weekStart, -7),
-    to: addDaysToDayKey(weekStart, 13),
-  };
+  return { from: weekStart, to: addDaysToDayKey(weekStart, 6) };
 }
 
-export interface WeekPlanCounts {
-  done: number;
-  partial: number;
-  skipped: number;
-  /** Nothing logged yet (status "planned"). */
-  todo: number;
+// ---- Quantities ----
+
+/** Sums without the float dust of 0.1 + 0.2: quantities carry at most 3 decimals. */
+function round3(value: number): number {
+  return Math.round(value * 1000) / 1000;
+}
+
+type WithEntries = Pick<WeekPlanItem, "entries">;
+
+/** The days of a task, in date order. */
+export function taskDays(item: WithEntries): string[] {
+  return item.entries.map((entry) => entry.date).sort();
+}
+
+export function lastTaskDay(item: WithEntries): string {
+  const days = taskDays(item);
+  return days[days.length - 1];
+}
+
+export function entryOn(
+  item: WithEntries,
+  day: string,
+): WeekPlanEntry | undefined {
+  return item.entries.find((entry) => entry.date === day);
+}
+
+/** Total done so far: the sum of the days' quantities. Null when no day has one. */
+export function totalActual(item: WithEntries): number | null {
+  const logged = item.entries.filter((entry) => entry.qty_actual !== null);
+  if (logged.length === 0) return null;
+  return round3(
+    logged.reduce((sum, entry) => sum + (entry.qty_actual ?? 0), 0),
+  );
+}
+
+/** More was done than planned: the star. Exactly the plan is not a star. */
+export function isOverPlan(
+  item: WithEntries & Pick<WeekPlanItem, "qty_planned">,
+): boolean {
+  const total = totalActual(item);
+  return (
+    item.qty_planned !== null && total !== null && total > item.qty_planned
+  );
+}
+
+/** How full the progress bar is, 0–1 (an over-plan task is a full bar). Null when the task has no planned quantity. */
+export function progressRatio(
+  item: WithEntries & Pick<WeekPlanItem, "qty_planned">,
+): number | null {
+  if (item.qty_planned === null) return null;
+  const total = totalActual(item) ?? 0;
+  if (item.qty_planned <= 0) return total > 0 ? 1 : 0;
+  return Math.min(1, Math.max(0, total / item.qty_planned));
+}
+
+/** Reads what a user typed in a quantity field ("2,5", " 3 "): a number ≥ 0, null for empty, undefined for nonsense. */
+export function parseQty(text: string): number | null | undefined {
+  const cleaned = text.trim().replace(/\s/g, "").replace(",", ".");
+  if (!cleaned) return null;
+  if (!/^\d+(\.\d*)?$|^\.\d+$/.test(cleaned)) return undefined;
+  const value = Number(cleaned);
+  if (!Number.isFinite(value) || value < 0 || value > 999_999_999)
+    return undefined;
+  return round3(value);
+}
+
+// ---- Late against what was foreseen ----
+
+export interface DelayInfo {
+  /** The day the label speaks of: the task's latest day up to today. */
+  day: string;
   total: number;
+  planned: number;
+  unit: string | null;
+  /** The most recent reason given on a day of the task, if any. */
+  reason: WeekPlanReason | null;
+  reasonNote: string | null;
 }
 
-/** The key a status is shown under: "planned" reads as "not logged yet". */
-export type StatusKey = "done" | "partial" | "skipped" | "todo";
+type DelayFields = WithEntries &
+  Pick<
+    WeekPlanItem,
+    "kind" | "status" | "planned_days" | "qty_planned" | "unit"
+  >;
 
-export function statusKey(status: WeekPlanStatus): StatusKey {
-  return status === "planned" ? "todo" : status;
-}
-
-export function countItems(
-  items: Pick<WeekPlanItem, "status">[],
-): WeekPlanCounts {
-  const counts: WeekPlanCounts = {
-    done: 0,
-    partial: 0,
-    skipped: 0,
-    todo: 0,
-    total: items.length,
+/**
+ * A task is late when it runs on more days than foreseen and the planned
+ * quantity is still not reached ("Trễ so với dự tính: thứ 4 mới 3/5 cửa,
+ * thiếu vật tư"). It needs both a planned duration and a planned quantity;
+ * a task that was not done at all ("skipped") is not "late".
+ */
+export function delayInfo(item: DelayFields, today: string): DelayInfo | null {
+  if (item.kind !== "site" || item.status === "skipped") return null;
+  if (item.planned_days === null || item.qty_planned === null) return null;
+  const days = taskDays(item);
+  if (days.length <= item.planned_days) return null;
+  const total = totalActual(item) ?? 0;
+  if (total >= item.qty_planned) return null;
+  const reached = days.filter((day) => day <= today);
+  const day =
+    reached.length > 0 ? reached[reached.length - 1] : days[days.length - 1];
+  const explained = [...item.entries]
+    .filter((entry) => entry.reason_code && entry.date <= day)
+    .sort((a, b) => b.date.localeCompare(a.date))[0];
+  return {
+    day,
+    total,
+    planned: item.qty_planned,
+    unit: item.unit,
+    reason: explained?.reason_code ?? null,
+    reasonNote: explained?.reason_note ?? null,
   };
-  for (const item of items) counts[statusKey(item.status)] += 1;
-  return counts;
 }
 
-/** The items of each day in `days`, in the day's order. Items dated outside `days` are left out. */
-export function groupByDay(
-  items: WeekPlanItem[],
-  days: string[],
-): Record<string, WeekPlanItem[]> {
-  const byDay: Record<string, WeekPlanItem[]> = Object.fromEntries(
-    days.map((d) => [d, [] as WeekPlanItem[]]),
-  );
-  for (const item of items) byDay[item.date]?.push(item);
-  for (const day of days) byDay[day].sort((a, b) => a.position - b.position);
-  return byDay;
-}
+// ---- The week ----
 
-/** The items dated on one of `days`, day by day and in each day's order. */
-export function itemsOfDays(
-  items: WeekPlanItem[],
-  days: string[],
-): WeekPlanItem[] {
-  const byDay = groupByDay(items, days);
-  return days.flatMap((d) => byDay[d]);
-}
-
-/** A job that did not get done as planned: only part of it, or none of it. */
-export function isUnfinished(status: WeekPlanStatus): boolean {
-  return status === "partial" || status === "skipped";
-}
-
-/**
- * For each job that was carried over: the job that continues it (the item whose
- * `carried_from` is its id). "Carry to next week" never edits the old item, so this link is
- * the only trace of it.
- */
-export function carriedTargets(
-  items: WeekPlanItem[],
-): Map<string, WeekPlanItem> {
-  const targets = new Map<string, WeekPlanItem>();
-  for (const item of items) {
-    if (item.carried_from && !targets.has(item.carried_from))
-      targets.set(item.carried_from, item);
-  }
-  return targets;
-}
-
-/**
- * The jobs of `days` left unfinished and not carried over yet. `allItems` is everything
- * loaded (the weeks around too), to see what was already carried.
- */
-export function unfinishedItems(
-  allItems: WeekPlanItem[],
-  days: string[],
-): WeekPlanItem[] {
-  const carried = carriedTargets(allItems);
-  return itemsOfDays(allItems, days).filter(
-    (item) => isUnfinished(item.status) && !carried.has(item.id),
+function byStart(a: WeekPlanItem, b: WeekPlanItem): number {
+  return (
+    a.start_date.localeCompare(b.start_date) ||
+    a.position - b.position ||
+    a.id.localeCompare(b.id)
   );
 }
 
-/** How many unfinished jobs each reason explains, most frequent first (then in the reasons' own order). */
-export function reasonTally(
-  items: Pick<WeekPlanItem, "status" | "reason_code">[],
-): { reason: WeekPlanReason; count: number }[] {
-  const tally = new Map<WeekPlanReason, number>();
-  for (const item of items) {
-    if (isUnfinished(item.status) && item.reason_code)
-      tally.set(item.reason_code, (tally.get(item.reason_code) ?? 0) + 1);
-  }
-  return WEEK_PLAN_REASONS.filter((reason) => tally.has(reason))
-    .map((reason) => ({ reason, count: tally.get(reason)! }))
-    .sort((a, b) => b.count - a.count);
+/** The tasks of one kind with at least one day among `days`, by start date. */
+export function tasksOfWeek(
+  items: WeekPlanItem[],
+  days: string[],
+  kind: WeekPlanItem["kind"],
+): WeekPlanItem[] {
+  const shown = new Set(days);
+  return items
+    .filter(
+      (item) =>
+        item.kind === kind &&
+        item.entries.some((entry) => shown.has(entry.date)),
+    )
+    .sort(byStart);
+}
+
+/** The other site tasks that already have `day` (asked about when a day is added to a task). */
+export function siteTasksOnDay(
+  items: WeekPlanItem[],
+  day: string,
+  exceptId: string,
+): WeekPlanItem[] {
+  return items
+    .filter(
+      (item) =>
+        item.kind === "site" &&
+        item.id !== exceptId &&
+        item.entries.some((entry) => entry.date === day),
+    )
+    .sort(byStart);
+}
+
+/** The day "Thêm ngày" offers: the day after the task's last one, skipping Sunday unless the week works on Sundays. */
+export function nextDayToAdd(item: WithEntries, includeSunday = false): string {
+  const next = addDaysToDayKey(lastTaskDay(item), 1);
+  return !includeSunday && isoWeekday(next) === 7
+    ? addDaysToDayKey(next, 1)
+    : next;
+}
+
+export interface UnitTotal {
+  /** The unit as first written ("m²"); "" for quantities without a unit. */
+  unit: string;
+  planned: number;
+  actual: number;
+}
+
+function unitKey(unit: string | null): string {
+  return (unit ?? "").trim().toLocaleLowerCase();
+}
+
+function addUnit(
+  totals: Map<string, UnitTotal>,
+  unit: string | null,
+  planned: number,
+  actual: number,
+): void {
+  const key = unitKey(unit);
+  const row = totals.get(key) ?? {
+    unit: (unit ?? "").trim(),
+    planned: 0,
+    actual: 0,
+  };
+  row.planned = round3(row.planned + planned);
+  row.actual = round3(row.actual + actual);
+  totals.set(key, row);
 }
 
 /**
- * Who was on site each day, from attendance (read only, never written here): the workers
- * with a logged day. A day a worker sent that no manager has validated yet ("pending") does
- * not count. A day without any is absent from the result: "not logged", not "nobody".
+ * What was done on one day, unit by unit. Different units are never added
+ * together: 3 cửa and 12 m² stay two figures.
+ */
+export function dayUnitTotals(items: WeekPlanItem[], day: string): UnitTotal[] {
+  const totals = new Map<string, UnitTotal>();
+  for (const item of items) {
+    if (item.kind !== "site") continue;
+    const qty = entryOn(item, day)?.qty_actual;
+    if (qty === null || qty === undefined) continue;
+    addUnit(totals, item.unit, 0, qty);
+  }
+  return [...totals.values()];
+}
+
+export type RatingCounts = Record<WeekPlanStatus, number>;
+
+export interface WeekSummary {
+  /** Site tasks with a day in the week. */
+  tasks: number;
+  /** Planned and done per unit, over the tasks that have a planned quantity or a logged one. */
+  units: UnitTotal[];
+  ratings: RatingCounts;
+  /** Tasks late against what was foreseen (see delayInfo). */
+  delayed: number;
+  /** Tasks that did more than planned (the stars). */
+  stars: number;
+  owner: { total: number; done: number };
+}
+
+/**
+ * The week's figures. Quantities are those of the whole task (every day of
+ * it, also outside the week), like its progress bar: a task is planned and
+ * measured as one piece.
+ */
+export function weekSummary(
+  items: WeekPlanItem[],
+  days: string[],
+  today: string,
+): WeekSummary {
+  const site = tasksOfWeek(items, days, "site");
+  const owner = tasksOfWeek(items, days, "owner");
+  const units = new Map<string, UnitTotal>();
+  const ratings: RatingCounts = {
+    unrated: 0,
+    achieved: 0,
+    acceptable: 0,
+    not_achieved: 0,
+    skipped: 0,
+  };
+  let delayed = 0;
+  let stars = 0;
+  for (const item of site) {
+    ratings[item.status] += 1;
+    const total = totalActual(item);
+    if (item.qty_planned !== null || total !== null)
+      addUnit(units, item.unit, item.qty_planned ?? 0, total ?? 0);
+    if (delayInfo(item, today)) delayed += 1;
+    if (isOverPlan(item)) stars += 1;
+  }
+  return {
+    tasks: site.length,
+    units: [...units.values()],
+    ratings,
+    delayed,
+    stars,
+    owner: {
+      total: owner.length,
+      done: owner.filter((item) => item.status === "achieved").length,
+    },
+  };
+}
+
+// ---- Groups and units ----
+
+/** The groups every project starts with. Their names are translated (labor.weekPlan.group.*). */
+export const WEEK_PLAN_DEFAULT_GROUPS = [
+  "doors",
+  "plumbing_electric",
+  "paint",
+  "finishing",
+  "other",
+] as const;
+export type WeekPlanDefaultGroup = (typeof WEEK_PLAN_DEFAULT_GROUPS)[number];
+
+export function isDefaultGroup(
+  group: string | null,
+): group is WeekPlanDefaultGroup {
+  return (
+    group !== null &&
+    (WEEK_PLAN_DEFAULT_GROUPS as readonly string[]).includes(group)
+  );
+}
+
+/** Units offered when planning a quantity; any other text can be typed. */
+export const WEEK_PLAN_UNIT_SUGGESTIONS = [
+  "cái",
+  "m",
+  "m²",
+  "m³",
+  "ca",
+  "giờ",
+  "bộ",
+] as const;
+
+const DEFAULT_GROUP_COLORS: Record<WeekPlanDefaultGroup, string> = {
+  doors: "#b45309",
+  plumbing_electric: "#1d4ed8",
+  paint: "#be185d",
+  finishing: "#15803d",
+  other: "#57534e",
+};
+const CUSTOM_GROUP_COLORS = [
+  "#7c3aed",
+  "#0e7490",
+  "#a16207",
+  "#b91c1c",
+  "#4d7c0f",
+  "#0f766e",
+  "#9d174d",
+  "#4338ca",
+];
+
+/** The colour of a group's chip: fixed for the default groups, stable (from the name) for the others. */
+export function groupColor(group: string): string {
+  if (isDefaultGroup(group)) return DEFAULT_GROUP_COLORS[group];
+  let hash = 0;
+  for (const char of group.trim().toLocaleLowerCase())
+    hash = (hash * 31 + char.codePointAt(0)!) >>> 0;
+  return CUSTOM_GROUP_COLORS[hash % CUSTOM_GROUP_COLORS.length];
+}
+
+/** The groups to offer: the defaults first, then the project's own (those in use and those just added), by name. */
+export function groupOptions(...lists: (string | null)[][]): string[] {
+  const custom = new Map<string, string>();
+  for (const group of lists.flat()) {
+    const name = group?.trim();
+    if (!name || isDefaultGroup(name)) continue;
+    const key = name.toLocaleLowerCase();
+    if (!custom.has(key)) custom.set(key, name);
+  }
+  return [
+    ...WEEK_PLAN_DEFAULT_GROUPS,
+    ...[...custom.values()].sort((a, b) => a.localeCompare(b)),
+  ];
+}
+
+/**
+ * Who was on site each day, from attendance (read only, never written here):
+ * the workers with a logged day. A day a worker sent that no manager has
+ * validated yet ("pending") does not count. A day without any is absent from
+ * the result: "not logged", not "nobody".
  */
 export function presentByDay(
   entries: { worker_id: string; date: string; status?: string | null }[],
@@ -231,20 +468,35 @@ export function toggleWorker(
 }
 
 /**
- * Whether deleting a job asks first: something was logged on it (a result or a note of what
- * was done), so one tap must not lose it.
+ * Something was written on that day (a quantity, even 0, a reason or a note): taking the day
+ * off the task loses it, so it is not done on one tap.
  */
-export function deleteNeedsConfirm(
-  item: Pick<WeekPlanItem, "status" | "actual">,
+export function dayHasRecord(
+  entry: Pick<
+    WeekPlanEntry,
+    "qty_actual" | "reason_code" | "reason_note" | "note"
+  >,
 ): boolean {
-  return item.status !== "planned" || Boolean(item.actual);
+  return (
+    entry.qty_actual !== null ||
+    Boolean(entry.reason_code) ||
+    Boolean(entry.reason_note?.trim()) ||
+    Boolean(entry.note?.trim())
+  );
 }
 
-/**
- * The first and last shown day of a week: "14/12 – 19/12/2026"; the first day carries its year
- * too when the week crosses the new year ("28/12/2026 – 02/01/2027"). Same as the web's
- * `formatDayRange`.
- */
+/** A task with something logged on it (a rating, a quantity, more than one day) is not deleted on one tap. */
+export function deleteNeedsConfirm(
+  item: Pick<WeekPlanItem, "status" | "entries">,
+): boolean {
+  return (
+    item.status !== "unrated" ||
+    totalActual(item) !== null ||
+    item.entries.length > 1
+  );
+}
+
+/** "14/12 – 19/12/2026"; the first day carries its year when the week spans two. */
 export function formatWeekRange(first: string, last: string): string {
   const sameYear = first.slice(0, 4) === last.slice(0, 4);
   return `${sameYear ? formatDayMonth(first) : formatDate(first)} – ${formatDate(last)}`;

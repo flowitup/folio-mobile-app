@@ -1,11 +1,21 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import {
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react-native";
+import { ScrollView, StyleSheet } from "react-native";
 
 import i18n from "@/i18n";
 import LaborTab from "../../app/(app)/(tabs)/labor";
 import { ToastProvider } from "@/components/ui/toast";
-import type { LaborEntry } from "@/features/labor/labor-types";
+import type { LaborEntry, Worker } from "@/features/labor/labor-types";
+import { formatDayMonth } from "@/lib/format/date";
 import { sundayPrefsKey } from "@/features/labor/week-plan/sunday-prefs";
-import type { WeekPlanItem } from "@/features/labor/week-plan/week-plan-types";
+import type {
+  WeekPlanEntry,
+  WeekPlanItem,
+} from "@/features/labor/week-plan/week-plan-types";
 import {
   ENTRIES,
   WORKERS,
@@ -21,9 +31,10 @@ import {
 import type { Persona } from "./helpers/release-qa-fixtures";
 
 /**
- * "Kế hoạch tuần" on the labor tab, through the screen: the segment, the week read in one
- * call, logging a day (result, reason, what was done), jobs added on the day, the carry-over
- * that only happens when asked, the planning view, and who may write.
+ * "Kế hoạch tuần" v2 on the labor tab, through the screen: the segment, the week read in one
+ * call, a task that runs over several days (progress, late label, star), a day's quantity and
+ * reason, the four ratings set by hand, "Thêm ngày" and its one question, the owner's own
+ * row, the task form, and who may write.
  *
  * The plan lives on the business's day (Paris). It is pinned to Thursday 17 December 2026,
  * week 51, so the cases do not depend on the day the suite runs.
@@ -32,18 +43,22 @@ const MON = "2026-12-14";
 const TUE = "2026-12-15";
 const WED = "2026-12-16";
 const TODAY = "2026-12-17";
+const FRI = "2026-12-18";
 const SAT = "2026-12-19";
 const SUN = "2026-12-20";
 const NEXT_MON = "2026-12-21";
-const PREV_WED = "2026-12-09";
 
 const LIST = "/api/v1/projects/{project_id}/labor-week-plan";
 const ITEM = "/api/v1/projects/{project_id}/labor-week-plan/{item_id}";
+const ENTRY =
+  "/api/v1/projects/{project_id}/labor-week-plan/{item_id}/entries/{day}";
+const SHIFT = "/api/v1/projects/{project_id}/labor-week-plan/{item_id}/shift";
 
 let mockPersona: Persona = persona("manager");
 let mockParams: { segment?: string } = {};
 let mockItems: WeekPlanItem[] = [];
 let mockEntries: LaborEntry[] = [];
+let mockWorkers: Worker[] = WORKERS;
 let mockListBroken = false;
 let mockPatchFails = false;
 let mockSeq = 0;
@@ -96,13 +111,14 @@ jest.mock("@/features/projects/selected-project", () => {
 
 const mockGet = jest.fn();
 const mockPost = jest.fn();
+const mockPut = jest.fn();
 const mockPatch = jest.fn();
 const mockDelete = jest.fn();
 jest.mock("@/api/client", () => ({
   api: {
     GET: (...args: unknown[]) => mockGet(...args),
     POST: (...args: unknown[]) => mockPost(...args),
-    PUT: jest.fn(),
+    PUT: (...args: unknown[]) => mockPut(...args),
     PATCH: (...args: unknown[]) => mockPatch(...args),
     DELETE: (...args: unknown[]) => mockDelete(...args),
   },
@@ -113,26 +129,42 @@ type Call = {
   body?: Record<string, unknown>;
 };
 
-function item(
+type Day = [string, (number | null)?, WeekPlanEntry["reason_code"]?];
+
+function entries(id: string, ...days: Day[]): WeekPlanEntry[] {
+  return days.map(([date, qty_actual = null, reason_code = null]) => ({
+    id: `${id}@${date}`,
+    date,
+    qty_actual,
+    reason_code,
+    reason_note: null,
+    note: null,
+  }));
+}
+
+function task(
   id: string,
-  date: string,
-  planned: string,
+  title: string,
+  days: Day[],
   overrides: Partial<WeekPlanItem> = {},
 ): WeekPlanItem {
   return {
     id,
     project_id: "p1",
-    date,
-    position: 0,
-    planned,
-    actual: null,
-    status: "planned",
+    title,
+    kind: "site",
+    group: null,
+    start_date: days[0][0],
+    planned_days: null,
+    qty_planned: null,
+    unit: null,
+    worker_ids: [],
+    status: "unrated",
     reason_code: null,
     reason_note: null,
-    worker_ids: [],
-    unplanned: false,
-    carried_from: null,
-    updated_at: `${date}T08:00:00+00:00`,
+    position: 0,
+    entries: entries(id, ...days),
+    updated_at: `${days[0][0]}T08:00:00+00:00`,
     ...overrides,
   };
 }
@@ -153,27 +185,71 @@ function attendance(
   };
 }
 
-/** Week 51: one job done, one partial, one skipped, two still to log today. */
-const SLAB = item("i-slab", MON, "Đổ sàn tầng 1", { status: "done" });
-const WIRING = item("i-wiring", TUE, "Đi dây điện", {
-  status: "partial",
-  actual: "Xong 2 phòng",
-  reason_code: "drawings",
+/** Foreseen for 2 days, on its 3rd day with 3 of 5 doors, Wednesday short of materials: late. */
+const DOORS = task(
+  "t-doors",
+  "Lắp cửa tầng 2",
+  [
+    [MON, 1],
+    [TUE, 1],
+    [WED, 1, "materials"],
+  ],
+  {
+    group: "doors",
+    qty_planned: 5,
+    unit: "cửa",
+    planned_days: 2,
+    worker_ids: [WORKER_MINH.id],
+  },
+);
+/** 46 m² for 40 planned: the star. Rated. */
+const PAINT = task(
+  "t-paint",
+  "Sơn tường phòng khách",
+  [
+    [TUE, 22],
+    [WED, 24],
+  ],
+  {
+    group: "paint",
+    qty_planned: 40,
+    unit: "m²",
+    planned_days: 2,
+    status: "achieved",
+    position: 1,
+  },
+);
+/** Today and tomorrow, nothing logged yet. */
+const PIPES = task("t-pipes", "Đi ống nước WC", [[TODAY], [FRI]], {
+  group: "plumbing_electric",
+  qty_planned: 10,
+  unit: "m",
+  planned_days: 2,
+  position: 2,
 });
-const PAINT = item("i-paint", WED, "Sơn mặt ngoài", {
-  status: "skipped",
-  reason_code: "weather",
+/** Exactly the plan (12/12): no star. A group the project added. */
+const TILES = task("t-tiles", "Lát gạch bếp", [[TODAY, 12]], {
+  group: "Ốp lát",
+  qty_planned: 12,
+  unit: "m²",
+  planned_days: 1,
+  position: 3,
 });
-const WINDOWS = item("i-windows", TODAY, "Lắp cửa sổ");
-const TILES = item("i-tiles", TODAY, "Ốp gạch", { position: 1 });
-/** Week 52 already has one job; week 50 left one unfinished. */
-const CLEANUP = item("i-cleanup", NEXT_MON, "Dọn công trường");
-const SEALING = item("i-sealing", PREV_WED, "Chống thấm", {
-  status: "partial",
+const STOCK = task("o-stock", "Đi stock đồ", [[MON]], {
+  kind: "owner",
+  status: "achieved",
 });
+const SCAFFOLD = task("o-scaffold", "Thuê giàn giáo", [[TODAY]], {
+  kind: "owner",
+});
+/** Week 52 has one task of its own. */
+const CLEANUP = task("t-cleanup", "Dọn công trường", [[NEXT_MON]]);
 
+const pathOf = (call: unknown[]) => (call[1] as Call).params?.path;
 const bodiesOf = (mock: jest.Mock, path: string) =>
   callsTo(mock, path).map(([, options]) => (options as Call).body);
+const vi = (key: string, values?: Record<string, unknown>) =>
+  i18n.t(`labor.weekPlan.${key}`, values);
 
 async function openWeekPlan() {
   const rendered = await renderWithProviders(
@@ -181,61 +257,118 @@ async function openWeekPlan() {
       <LaborTab />
     </ToastProvider>,
   );
-  await screen.findByTestId("wp-strip");
+  await screen.findByTestId("wp-summary");
   // The rest of the labor tab (workers, attendance, the project's rights) has answered too.
   await screen.findByTestId(`wp-day-attendance-${TODAY}`);
   await waitFor(() => expect(rendered.queryClient.isFetching()).toBe(0));
   return rendered;
 }
 
+const nextWorkingDay = (day: string) => {
+  const next = new Date(`${day}T00:00:00Z`);
+  next.setUTCDate(next.getUTCDate() + (next.getUTCDay() === 6 ? 2 : 1));
+  return next.toISOString().slice(0, 10);
+};
+const find = (id?: string) => mockItems.find((row) => row.id === id);
+const put = (next: WeekPlanItem) => {
+  next.entries.sort((a, b) => a.date.localeCompare(b.date));
+  next.start_date = next.entries[0].date;
+  mockItems = mockItems.map((row) => (row.id === next.id ? next : row));
+  return ok(next);
+};
+const refused = (status: number, message: string) => ({
+  error: { message },
+  response: { status, statusText: "Error" },
+});
+
 beforeEach(() => {
   jest.clearAllMocks();
   mockPersona = persona("manager");
   mockParams = { segment: "weekPlan" };
-  mockItems = [SLAB, WIRING, PAINT, WINDOWS, TILES, CLEANUP, SEALING];
+  mockItems = [DOORS, PAINT, PIPES, TILES, STOCK, SCAFFOLD, CLEANUP];
   mockEntries = [
     attendance("a-minh", WORKER_MINH, TODAY),
     attendance("a-tuan", WORKER_TUAN, TODAY),
-    // A second shift the same day is still one worker on site.
-    attendance("a-minh-2", WORKER_MINH, TODAY),
     // A day waiting for the manager is not attendance yet.
     attendance("a-minh-wed", WORKER_MINH, WED, "pending"),
   ];
+  mockWorkers = WORKERS;
   mockListBroken = false;
   mockPatchFails = false;
   mockSeq = 0;
   mockStore.clear();
 
+  // The same rules as app/application/labor/labor_week_plan_usecases.py, in small.
   mockGet.mockImplementation(async (path: string, options?: Call) => {
     if (path !== LIST)
       return answerGet(() => mockPersona, {
         entries: mockEntries,
-        workers: WORKERS,
+        workers: mockWorkers,
       })(path, options as never);
     if (mockListBroken) return ok({});
     const { from, to } = options?.params?.query ?? {};
     return ok({
-      items: mockItems.filter((row) => row.date >= from && row.date <= to),
+      items: mockItems.filter((row) =>
+        row.entries.some((entry) => entry.date >= from && entry.date <= to),
+      ),
+      groups: ["Ốp lát"],
     });
   });
   mockPatch.mockImplementation(async (_path: string, options: Call) => {
-    if (mockPatchFails)
-      return {
-        error: { message: "boom" },
-        response: { status: 500, statusText: "Server Error" },
-      };
-    const id = options.params?.path?.item_id;
-    mockItems = mockItems.map((row) =>
-      row.id === id ? ({ ...row, ...options.body } as WeekPlanItem) : row,
-    );
-    return ok(mockItems.find((row) => row.id === id));
+    if (mockPatchFails) return refused(500, "boom");
+    const row = find(options.params?.path?.item_id);
+    if (!row) return refused(404, "Item not found");
+    const next = { ...row, ...options.body } as WeekPlanItem;
+    if (
+      (next.status === "acceptable" || next.status === "not_achieved") &&
+      !next.reason_code
+    )
+      return refused(400, "A reason is required for this rating");
+    if (next.status === "unrated" || next.status === "achieved") {
+      next.reason_code = null;
+      next.reason_note = null;
+    }
+    return put(next);
   });
-  mockPost.mockImplementation(async (_path: string, options: Call) => {
+  mockPut.mockImplementation(async (_path: string, options: Call) => {
+    const { item_id, day } = options.params?.path ?? {};
+    const row = find(item_id);
+    if (!row) return refused(404, "Item not found");
+    const known = row.entries.some((entry) => entry.date === day);
+    return put({
+      ...row,
+      entries: known
+        ? row.entries.map((entry) =>
+            entry.date === day ? { ...entry, ...options.body } : entry,
+          )
+        : [...row.entries, { ...entries(row.id, [day])[0], ...options.body }],
+    });
+  });
+  mockPost.mockImplementation(async (path: string, options: Call) => {
+    if (path === SHIFT) {
+      const row = find(options.params?.path?.item_id);
+      if (!row) return refused(404, "Item not found");
+      const from = String(options.body?.from_date);
+      return put({
+        ...row,
+        entries: row.entries.map((entry) =>
+          entry.date >= from
+            ? { ...entry, date: nextWorkingDay(entry.date) }
+            : entry,
+        ),
+      });
+    }
     mockSeq += 1;
-    const body = options.body as { date: string; planned: string };
-    const created = item(`i-new-${mockSeq}`, body.date, body.planned, {
+    const body = options.body as Partial<WeekPlanItem> & {
+      title: string;
+      start_date: string;
+    };
+    const days: Day[] = [[body.start_date]];
+    while (days.length < (body.planned_days ?? 1))
+      days.push([nextWorkingDay(days[days.length - 1][0])]);
+    const created = task(`t-new-${mockSeq}`, body.title, days, {
+      ...body,
       position: 10 + mockSeq,
-      ...(options.body as Partial<WeekPlanItem>),
     });
     mockItems = [...mockItems, created];
     return {
@@ -243,9 +376,17 @@ beforeEach(() => {
       response: { status: 201, statusText: "Created" },
     };
   });
-  mockDelete.mockImplementation(async (_path: string, options: Call) => {
-    const id = options.params?.path?.item_id;
-    mockItems = mockItems.filter((row) => row.id !== id);
+  mockDelete.mockImplementation(async (path: string, options: Call) => {
+    const { item_id, day } = options.params?.path ?? {};
+    if (path === ENTRY) {
+      const row = find(item_id);
+      if (!row) return refused(404, "Item not found");
+      return put({
+        ...row,
+        entries: row.entries.filter((entry) => entry.date !== day),
+      });
+    }
+    mockItems = mockItems.filter((row) => row.id !== item_id);
     return ok({ deleted: true });
   });
 });
@@ -283,13 +424,60 @@ describe("weekly plan · the segment on the labor tab", () => {
     ).toBe(false);
 
     await fireEvent.press(screen.getByTestId("labor-tab-weekPlan"));
-    expect(await screen.findByTestId("wp-strip")).toBeTruthy();
+    expect(await screen.findByTestId("wp-summary")).toBeTruthy();
     expect(screen.getByTestId("labor-week-plan")).toBeTruthy();
     expect(screen.queryByTestId("labor-month")).toBeNull();
     expect(screen.getByTestId("labor-scroll").props).toMatchObject({
       keyboardShouldPersistTaps: "handled",
       automaticallyAdjustKeyboardInsets: true,
     });
+  });
+
+  it("keeps the five segments on one line that scrolls, with a faded edge, on a 390 pt phone", async () => {
+    mockParams = {};
+    await renderWithProviders(<LaborTab />);
+    await screen.findByTestId("labor-title");
+    const layout = (width: number) => ({
+      nativeEvent: { layout: { width, height: 20, x: 0, y: 0 } },
+    });
+
+    // iPhone 13: a 358 pt track; the five labels and their padding need 402 pt.
+    await fireEvent(screen.getByTestId("labor-tab"), "layout", layout(358));
+    const widths = [60, 68, 92, 66, 70];
+    const names = ["overview", "calendar", "weekPlan", "workers", "payments"];
+    for (const [index, name] of names.entries())
+      await fireEvent(
+        within(screen.getByTestId(`labor-tab-${name}`)).getByText(
+          i18n.t(`labor.segments.${name}`),
+        ),
+        "layout",
+        layout(widths[index]),
+      );
+    const scroller = screen.getByTestId("labor-tab-scroll");
+    await fireEvent(scroller, "contentSizeChange", 402, 50);
+
+    // Not wrapped onto a second line: one row, each label whole on its line.
+    const content = StyleSheet.flatten(
+      scroller.props.contentContainerStyle as never,
+    ) as Record<string, unknown>;
+    expect(content.flexWrap).toBeUndefined();
+    expect(content.width).toBeUndefined();
+    expect(scroller.props.horizontal).toBe(true);
+    for (const name of names)
+      expect(
+        within(screen.getByTestId(`labor-tab-${name}`)).getByText(
+          i18n.t(`labor.segments.${name}`),
+        ).props.numberOfLines,
+      ).toBe(1);
+    // The cut edge fades, so the row shows it goes on; nothing is cut on the left yet.
+    expect(screen.getByTestId("labor-tab-fade-right")).toBeTruthy();
+    expect(screen.queryByTestId("labor-tab-fade-left")).toBeNull();
+
+    await fireEvent.scroll(scroller, {
+      nativeEvent: { contentOffset: { x: 44, y: 0 } },
+    });
+    expect(screen.queryByTestId("labor-tab-fade-right")).toBeNull();
+    expect(screen.getByTestId("labor-tab-fade-left")).toBeTruthy();
   });
 
   it("is not offered in worker mode: a linked member keeps their profile", async () => {
@@ -306,442 +494,138 @@ describe("weekly plan · the segment on the labor tab", () => {
   });
 });
 
-describe("weekly plan · tracking the week (manager)", () => {
-  it("reads the week before, the week and the week after in one call, and shows week 51", async () => {
+describe("weekly plan · the week at a glance (manager)", () => {
+  it("reads the week in one call and shows week 51", async () => {
     await openWeekPlan();
 
     expect(callsTo(mockGet, LIST)).toHaveLength(1);
     expect((callsTo(mockGet, LIST)[0][1] as Call).params).toEqual({
       path: { project_id: "p1" },
-      query: { from: "2026-12-07", to: "2026-12-27" },
+      query: { from: MON, to: SUN },
     });
     expect(screen.getByTestId("wp-week-number")).toHaveTextContent(
-      i18n.t("labor.weekPlan.weekNumber", { week: 51 }),
+      vi("weekNumber", { week: 51 }),
     );
     expect(screen.getByTestId("wp-week-range")).toHaveTextContent(
       "14/12 – 19/12/2026",
     );
     expect(screen.getByTestId("wp-this-week")).toBeTruthy();
-    // Done as planned, over the week's jobs; the other weeks' jobs are not counted.
-    expect(screen.getByTestId("wp-done-total")).toHaveTextContent("1/5");
-    expect(screen.getByTestId("wp-kpi-todo")).toHaveTextContent(
-      containing("2"),
-    );
-
-    // Monday to Saturday: Sunday is off until it is switched on or has a job.
-    expect(screen.getByTestId(`wp-tile-${MON}`)).toBeTruthy();
-    expect(screen.getByTestId(`wp-tile-${SAT}`)).toBeTruthy();
-    expect(screen.queryByTestId(`wp-tile-${SUN}`)).toBeNull();
-    expect(screen.queryByTestId(`wp-day-${SUN}`)).toBeNull();
+    // No print on the phone, and no second view.
+    expect(screen.queryByTestId("wp-view")).toBeNull();
+    expect(screen.queryByText(/In hoặc lưu PDF|Xem để in/)).toBeNull();
   });
 
-  it("opens today ready to log, with who was on site, and keeps the other days closed", async () => {
+  it("counts the crew's tasks by rating, the late ones and the stars; the owner's tasks apart", async () => {
     await openWeekPlan();
 
-    expect(screen.getByTestId(`wp-day-body-${TODAY}`)).toBeTruthy();
-    expect(screen.getByTestId(`wp-status-${WINDOWS.id}`)).toBeTruthy();
-    expect(screen.getByTestId(`wp-actual-${TILES.id}`)).toBeTruthy();
-    // Two workers, one of them logged twice: counted once each.
-    await waitFor(() =>
+    // Four site tasks: the two tasks of the owner are not work of the site.
+    expect(screen.getByTestId("wp-task-total")).toHaveTextContent("4");
+    expect(screen.getByTestId("wp-count-achieved")).toHaveTextContent(
+      containing("1"),
+    );
+    expect(screen.getByTestId("wp-count-unrated")).toHaveTextContent(
+      containing("3"),
+    );
+    for (const status of ["acceptable", "not_achieved", "skipped"])
+      expect(screen.getByTestId(`wp-count-${status}`)).toHaveTextContent(
+        containing("0"),
+      );
+    expect(screen.getByTestId("wp-count-delayed")).toHaveTextContent(
+      vi("summary.delayed", { count: 1 }),
+    );
+    expect(screen.getByTestId("wp-count-stars")).toHaveTextContent(
+      vi("summary.stars", { count: 1 }),
+    );
+    expect(screen.getByTestId("wp-count-owner")).toHaveTextContent(
+      vi("summary.owner", { done: 1, total: 2 }),
+    );
+  });
+
+  it("totals planned and done per unit, and never adds two units together", async () => {
+    await openWeekPlan();
+
+    // cửa 3/5; m² 46 + 12 against 40 + 12; m 0/10: three rows, never one sum.
+    expect(screen.getByTestId("wp-unit-row-cửa")).toHaveTextContent(
+      containing("3"),
+    );
+    expect(screen.getByTestId("wp-unit-row-cửa")).toHaveTextContent(
+      containing("5"),
+    );
+    expect(screen.getByTestId("wp-unit-row-m²")).toHaveTextContent(
+      containing("58"),
+    );
+    expect(screen.getByTestId("wp-unit-row-m²")).toHaveTextContent(
+      containing("52"),
+    );
+    expect(screen.getByTestId("wp-unit-row-m")).toHaveTextContent(
+      containing("10"),
+    );
+
+    // Wednesday: 1 door and 24 m² are two figures.
+    const wednesday = screen.getByTestId(`wp-day-totals-${WED}`);
+    expect(wednesday).toHaveTextContent(containing("1 cửa"));
+    expect(wednesday).toHaveTextContent(containing("24 m²"));
+    expect(wednesday).not.toHaveTextContent(containing("25"));
+    expect(screen.getByTestId(`wp-day-totals-${TODAY}`)).toHaveTextContent(
+      "12 m²",
+    );
+    // Friday has a task and nothing to total yet: not "0".
+    expect(screen.queryByTestId(`wp-day-totals-${FRI}`)).toBeNull();
+    // Attendance is read only: two workers today, the pending day does not count.
+    expect(screen.getByTestId(`wp-day-attendance-${TODAY}`)).toHaveTextContent(
+      vi("attendance.present", { count: 2 }),
+    );
+    expect(screen.queryByTestId(`wp-day-attendance-${WED}`)).toBeNull();
+  });
+
+  it("goes to another week from its top, and reads that week", async () => {
+    const scrollTo = jest.fn();
+    const spy = jest
+      .spyOn(
+        ScrollView.prototype as unknown as { scrollTo: () => void },
+        "scrollTo",
+      )
+      .mockImplementation(scrollTo);
+    try {
+      await openWeekPlan();
+      await fireEvent(screen.getByTestId("labor-week-plan"), "layout", {
+        nativeEvent: { layout: { x: 0, y: 212, width: 358, height: 2400 } },
+      });
+      scrollTo.mockClear();
+
+      await fireEvent.press(screen.getByTestId("wp-next-week"));
+
+      expect(scrollTo).toHaveBeenCalledWith({ y: 212, animated: true });
+      expect(await screen.findByTestId(`wp-task-${CLEANUP.id}`)).toBeTruthy();
+      expect(screen.getByTestId("wp-week-number")).toHaveTextContent(
+        vi("weekNumber", { week: 52 }),
+      );
+      expect(screen.queryByTestId(`wp-task-${DOORS.id}`)).toBeNull();
       expect(
-        screen.getByTestId(`wp-day-attendance-${TODAY}`),
-      ).toHaveTextContent(
-        i18n.t("labor.weekPlan.attendance.present", { count: 2 }),
-      ),
-    );
+        (callsTo(mockGet, LIST).at(-1)?.[1] as Call).params?.query,
+      ).toEqual({ from: NEXT_MON, to: "2026-12-27" });
 
-    expect(screen.queryByTestId(`wp-day-body-${TUE}`)).toBeNull();
-    expect(screen.getByTestId(`wp-day-summary-${TUE}`)).toHaveTextContent(
-      i18n.t("labor.weekPlan.day.partialCount", { count: 1 }),
-    );
-
-    // A closed day opens in read mode: the result and what was done, no entry line.
-    await fireEvent.press(screen.getByTestId(`wp-day-toggle-${TUE}`));
-    expect(screen.getByTestId(`wp-row-actual-${WIRING.id}`)).toHaveTextContent(
-      "Xong 2 phòng",
-    );
-    expect(screen.getByTestId(`wp-row-status-${WIRING.id}`)).toBeTruthy();
-    expect(screen.queryByTestId(`wp-status-${WIRING.id}`)).toBeNull();
-
-    // Wednesday's only attendance is still pending: shown as not logged, not as one worker.
-    await fireEvent.press(screen.getByTestId(`wp-day-toggle-${WED}`));
-    expect(screen.getByTestId(`wp-day-attendance-${WED}`)).toHaveTextContent(
-      i18n.t("labor.weekPlan.attendance.notLogged"),
-    );
+      scrollTo.mockClear();
+      await fireEvent.press(screen.getByTestId("wp-back-to-this-week"));
+      expect(scrollTo).toHaveBeenCalledWith({ y: 212, animated: true });
+      expect(await screen.findByTestId(`wp-task-${DOORS.id}`)).toBeTruthy();
+    } finally {
+      spy.mockRestore();
+    }
   });
 
-  it("saves a result as soon as it is tapped, and takes it back on a second tap", async () => {
-    await openWeekPlan();
-
-    await fireEvent.press(screen.getByTestId(`wp-status-${WINDOWS.id}-done`));
-    await waitFor(() =>
-      expect(bodiesOf(mockPatch, ITEM)).toEqual([{ status: "done" }]),
-    );
-    expect((callsTo(mockPatch, ITEM)[0][1] as Call).params?.path).toEqual({
-      project_id: "p1",
-      item_id: WINDOWS.id,
-    });
-    await waitFor(() =>
-      expect(screen.getByTestId("wp-done-total")).toHaveTextContent("2/5"),
-    );
-    expect(
-      screen.getByTestId(`wp-status-${WINDOWS.id}-done`).props
-        .accessibilityState,
-    ).toMatchObject({ selected: true });
-
-    await fireEvent.press(screen.getByTestId(`wp-status-${WINDOWS.id}-done`));
-    await waitFor(() =>
-      expect(bodiesOf(mockPatch, ITEM)).toEqual([
-        { status: "done" },
-        { status: "planned" },
-      ]),
-    );
-    await waitFor(() =>
-      expect(screen.getByTestId("wp-done-total")).toHaveTextContent("1/5"),
-    );
-  });
-
-  it("asks why a job was not done, and saves the reason and the note", async () => {
-    await openWeekPlan();
-    expect(screen.queryByTestId(`wp-reasons-${TILES.id}`)).toBeNull();
-
-    await fireEvent.press(screen.getByTestId(`wp-status-${TILES.id}-skipped`));
-    expect(await screen.findByTestId(`wp-reasons-${TILES.id}`)).toBeTruthy();
-
-    await fireEvent.press(
-      screen.getByTestId(`wp-reason-${TILES.id}-materials`),
-    );
-    const note = screen.getByTestId(`wp-reason-note-${TILES.id}`);
-    await fireEvent.changeText(note, "Gạch chưa về");
-    // Typing is not a request per letter: it goes when the field is left.
-    expect(bodiesOf(mockPatch, ITEM)).not.toContainEqual({
-      reason_note: "Gạch chưa về",
-    });
-    await fireEvent(note, "blur");
-
-    await waitFor(() =>
-      expect(bodiesOf(mockPatch, ITEM)).toEqual([
-        { status: "skipped" },
-        { reason_code: "materials" },
-        { reason_note: "Gạch chưa về" },
-      ]),
-    );
-    await waitFor(() =>
-      expect(screen.getByTestId("wp-reason-tally-materials")).toHaveTextContent(
-        containing(i18n.t("labor.weekPlan.rail.reasonCount", { count: 1 })),
-      ),
-    );
-  });
-
-  it("saves what was done once, when the field is left", async () => {
-    await openWeekPlan();
-
-    const field = screen.getByTestId(`wp-actual-${WINDOWS.id}`);
-    await fireEvent.changeText(field, "3");
-    await fireEvent.changeText(field, "3 cái");
-    await fireEvent(field, "blur");
-
-    await waitFor(() =>
-      expect(bodiesOf(mockPatch, ITEM)).toEqual([{ actual: "3 cái" }]),
-    );
-  });
-
-  it("adds a job that was not planned on the day", async () => {
-    await openWeekPlan();
-
-    await fireEvent.changeText(
-      screen.getByTestId(`wp-unplanned-input-${TODAY}`),
-      "  Sửa ống nước  ",
-    );
-    await fireEvent.press(screen.getByTestId(`wp-unplanned-add-${TODAY}`));
-
-    await waitFor(() =>
-      expect(bodiesOf(mockPost, LIST)).toEqual([
-        { date: TODAY, planned: "Sửa ống nước", unplanned: true },
-      ]),
-    );
-    expect(await screen.findByTestId("wp-row-i-new-1")).toHaveTextContent(
-      containing("Sửa ống nước"),
-    );
-    expect(screen.getByTestId("wp-done-total")).toHaveTextContent("1/6");
-    expect(screen.getByTestId(`wp-unplanned-input-${TODAY}`).props.value).toBe(
-      "",
-    );
-  });
-
-  it("tells the user when a save fails and shows the server's version again", async () => {
-    mockPatchFails = true;
-    await openWeekPlan();
-
-    await fireEvent.press(screen.getByTestId(`wp-status-${WINDOWS.id}-done`));
-
-    expect(await screen.findByTestId("toast-error")).toHaveTextContent(
-      i18n.t("labor.weekPlan.errors.saveFailed"),
-    );
-    await waitFor(() =>
-      expect(callsTo(mockGet, LIST).length).toBeGreaterThan(1),
-    );
-    await waitFor(() =>
-      expect(
-        screen.getByTestId(`wp-status-${WINDOWS.id}-done`).props
-          .accessibilityState,
-      ).toMatchObject({ selected: false }),
-    );
-    expect(screen.getByTestId("wp-done-total")).toHaveTextContent("1/5");
-  });
-
-  it("gives a job to a worker from its sheet", async () => {
-    await openWeekPlan();
-
-    await fireEvent.press(screen.getByTestId(`wp-row-assign-${WINDOWS.id}`));
-    expect(await screen.findByTestId("wp-sheet-title")).toHaveTextContent(
-      containing(WINDOWS.planned),
-    );
-    const minh = screen.getByTestId(`wp-sheet-worker-${WORKER_MINH.id}`);
-    expect(minh.props.accessibilityState).toMatchObject({ checked: false });
-    await fireEvent.press(minh);
-
-    await waitFor(() =>
-      expect(bodiesOf(mockPatch, ITEM)).toEqual([
-        { worker_ids: [WORKER_MINH.id] },
-      ]),
-    );
-    await waitFor(() =>
-      expect(
-        screen.getByTestId(`wp-sheet-worker-${WORKER_MINH.id}`).props
-          .accessibilityState,
-      ).toMatchObject({ checked: true }),
-    );
-    expect(screen.getByTestId(`wp-row-crew-${WINDOWS.id}`)).toBeTruthy();
-    // Attendance is shown for reference in the sheet, never written from it.
-    expect(screen.getByTestId("wp-sheet-att-note")).toHaveTextContent(
-      i18n.t("labor.weekPlan.sheet.attTodayNote", { count: 2 }),
-    );
-  });
-});
-
-describe("weekly plan · unfinished jobs", () => {
-  it("lists them and carries only the ticked ones, only when asked", async () => {
-    await openWeekPlan();
-
-    expect(screen.getByTestId(`wp-carry-${WIRING.id}`)).toBeTruthy();
-    expect(screen.getByTestId(`wp-carry-${PAINT.id}`)).toBeTruthy();
-    expect(screen.getByTestId("wp-next-week-planned")).toHaveTextContent(
-      containing(i18n.t("labor.weekPlan.rail.nextWeekPlanned", { count: 1 })),
-    );
-    // Showing the list moved nothing.
-    expect(mockPost).not.toHaveBeenCalled();
-
-    // The paint job is left behind.
-    await fireEvent.press(screen.getByTestId(`wp-carry-${PAINT.id}`));
-    expect(screen.getByTestId("wp-carry-next")).toHaveTextContent(
-      containing(i18n.t("labor.weekPlan.rail.carry", { count: 1, week: 52 })),
-    );
-    await fireEvent.press(screen.getByTestId("wp-carry-next"));
-
-    await waitFor(() =>
-      expect(bodiesOf(mockPost, LIST)).toEqual([
-        {
-          date: NEXT_MON,
-          planned: WIRING.planned,
-          unplanned: false,
-          worker_ids: [],
-          carried_from: WIRING.id,
-        },
-      ]),
-    );
-    // The old job stays as it was logged.
-    expect(mockPatch).not.toHaveBeenCalled();
-    expect(mockDelete).not.toHaveBeenCalled();
-
-    // "… sang Thứ 2 21/12, tuần 52."
-    expect(await screen.findByTestId("toast-success")).toHaveTextContent(
-      /21\/12.*52/,
-    );
-    // A job carried once is not offered again; the other one still is.
-    await waitFor(() =>
-      expect(screen.queryByTestId(`wp-carry-${WIRING.id}`)).toBeNull(),
-    );
-    expect(screen.getByTestId(`wp-carry-${PAINT.id}`)).toBeTruthy();
-    expect(screen.getByTestId("wp-next-week-planned")).toHaveTextContent(
-      containing(i18n.t("labor.weekPlan.rail.nextWeekPlanned", { count: 2 })),
-    );
-    await fireEvent.press(screen.getByTestId(`wp-day-toggle-${TUE}`));
-    expect(screen.getByTestId(`wp-row-moved-${WIRING.id}`)).toHaveTextContent(
-      containing(i18n.t("labor.weekPlan.row.movedTo", { week: 52 })),
-    );
-  });
-
-  it("shows a week that has not started as a plan, without results to log", async () => {
-    await openWeekPlan();
-
-    await fireEvent.press(screen.getByTestId("wp-next-week"));
-    expect(await screen.findByTestId("wp-future-banner")).toBeTruthy();
-    expect(screen.getByTestId("wp-week-number")).toHaveTextContent(
-      i18n.t("labor.weekPlan.weekNumber", { week: 52 }),
-    );
-    await waitFor(() =>
-      expect(
-        callsTo(mockGet, LIST).map(
-          ([, options]) => (options as Call).params?.query,
-        ),
-      ).toContainEqual({ from: "2026-12-14", to: "2027-01-03" }),
-    );
-    expect(await screen.findByTestId(`wp-row-${CLEANUP.id}`)).toBeTruthy();
-    expect(screen.queryByTestId(`wp-edit-day-${NEXT_MON}`)).toBeNull();
-    expect(screen.queryByTestId(`wp-status-${CLEANUP.id}`)).toBeNull();
-    expect(screen.getByTestId("wp-future-card")).toBeTruthy();
-    expect(screen.queryByTestId("wp-carry-next")).toBeNull();
-    expect(screen.queryByTestId("wp-reasons-card")).toBeNull();
-
-    await fireEvent.press(screen.getByTestId("wp-back-to-this-week"));
-    expect(await screen.findByTestId("wp-this-week")).toBeTruthy();
-  });
-});
-
-describe("weekly plan · planning the week (manager)", () => {
-  async function openPlanView() {
-    await openWeekPlan();
-    await fireEvent.press(screen.getByTestId("wp-view-plan"));
-    await screen.findByTestId("wp-plan-head");
-  }
-
-  it("adds a planned job to a day", async () => {
-    await openPlanView();
-
-    expect(screen.getByTestId(`wp-plan-day-${SAT}`)).toHaveTextContent(
-      containing(i18n.t("labor.weekPlan.plan.dayEmpty")),
-    );
-    expect(screen.queryByTestId(`wp-plan-count-${SAT}`)).toBeNull();
-    await fireEvent.changeText(
-      screen.getByTestId(`wp-plan-add-input-${SAT}`),
-      "Nghiệm thu",
-    );
-    await fireEvent.press(screen.getByTestId(`wp-plan-add-${SAT}`));
-
-    await waitFor(() =>
-      expect(bodiesOf(mockPost, LIST)).toEqual([
-        { date: SAT, planned: "Nghiệm thu" },
-      ]),
-    );
-    expect(await screen.findByTestId("wp-plan-item-i-new-1")).toBeTruthy();
-    expect(screen.getByTestId(`wp-plan-count-${SAT}`)).toHaveTextContent(
-      i18n.t("labor.weekPlan.plan.count", { count: 1 }),
-    );
-  });
-
-  it("renames a job when its field is left, and never to nothing", async () => {
-    await openPlanView();
-
-    const field = screen.getByTestId(`wp-plan-input-${WINDOWS.id}`);
-    await fireEvent.changeText(field, "Lắp cửa sổ tầng 2");
-    await fireEvent(field, "blur");
-    await waitFor(() =>
-      expect(bodiesOf(mockPatch, ITEM)).toEqual([
-        { planned: "Lắp cửa sổ tầng 2" },
-      ]),
-    );
-
-    const other = screen.getByTestId(`wp-plan-input-${TILES.id}`);
-    await fireEvent.changeText(other, "   ");
-    await fireEvent(other, "blur");
-    await waitFor(() =>
-      expect(screen.getByTestId(`wp-plan-input-${TILES.id}`).props.value).toBe(
-        TILES.planned,
-      ),
-    );
-    // An emptied name is never sent: the job keeps the name it had.
-    for (const body of bodiesOf(mockPatch, ITEM))
-      expect(String(body?.planned).trim()).not.toBe("");
-    expect(mockItems.find((row) => row.id === TILES.id)?.planned).toBe(
-      TILES.planned,
-    );
-  });
-
-  it("deletes a job nothing was logged on at once", async () => {
-    await openPlanView();
-
-    await fireEvent.press(screen.getByTestId(`wp-plan-delete-${TILES.id}`));
-
-    expect(screen.queryByTestId("confirm-ok")).toBeNull();
-    await waitFor(() =>
-      expect((callsTo(mockDelete, ITEM)[0][1] as Call).params?.path).toEqual({
-        project_id: "p1",
-        item_id: TILES.id,
-      }),
-    );
-    await waitFor(() =>
-      expect(screen.queryByTestId(`wp-plan-item-${TILES.id}`)).toBeNull(),
-    );
-  });
-
-  it("asks before deleting a job that has a result logged", async () => {
-    await openPlanView();
-    expect(screen.getByTestId(`wp-plan-logged-${WIRING.id}`)).toBeTruthy();
-
-    await fireEvent.press(screen.getByTestId(`wp-plan-delete-${WIRING.id}`));
-    expect(await screen.findByTestId("confirm-ok")).toBeTruthy();
-    expect(mockDelete).not.toHaveBeenCalled();
-
-    await fireEvent.press(screen.getByTestId("confirm-cancel"));
-    expect(mockDelete).not.toHaveBeenCalled();
-    expect(screen.getByTestId(`wp-plan-item-${WIRING.id}`)).toBeTruthy();
-
-    await fireEvent.press(screen.getByTestId(`wp-plan-delete-${WIRING.id}`));
-    await fireEvent.press(await screen.findByTestId("confirm-ok"));
-    await waitFor(() => expect(callsTo(mockDelete, ITEM)).toHaveLength(1));
-    await waitFor(() =>
-      expect(screen.queryByTestId(`wp-plan-item-${WIRING.id}`)).toBeNull(),
-    );
-  });
-
-  it("repeats a job on the next day", async () => {
-    await openPlanView();
-
-    await fireEvent.press(screen.getByTestId(`wp-plan-repeat-${WINDOWS.id}`));
-
-    await waitFor(() =>
-      expect(bodiesOf(mockPost, LIST)).toEqual([
-        {
-          date: "2026-12-18",
-          planned: WINDOWS.planned,
-          unplanned: false,
-          worker_ids: [],
-        },
-      ]),
-    );
-  });
-
-  it("offers last week's unfinished jobs, added to Monday only when asked", async () => {
-    await openPlanView();
-
-    expect(screen.getByTestId("wp-carrybox")).toBeTruthy();
-    expect(screen.getByTestId(`wp-carry-${SEALING.id}`)).toBeTruthy();
-    expect(mockPost).not.toHaveBeenCalled();
-
-    await fireEvent.press(screen.getByTestId("wp-carry-here"));
-    await waitFor(() =>
-      expect(bodiesOf(mockPost, LIST)).toEqual([
-        {
-          date: MON,
-          planned: SEALING.planned,
-          unplanned: false,
-          worker_ids: [],
-          carried_from: SEALING.id,
-        },
-      ]),
-    );
-    await waitFor(() => expect(screen.queryByTestId("wp-carrybox")).toBeNull());
-  });
-
-  it("switches Sunday on for the week and remembers it on the phone", async () => {
+  it("switches Sunday on for the week and remembers it on the phone; nothing asks to save the plan", async () => {
     const first = await openWeekPlan();
-    await fireEvent.press(screen.getByTestId("wp-view-plan"));
-    await screen.findByTestId("wp-plan-head");
-    expect(screen.queryByTestId(`wp-plan-day-${SUN}`)).toBeNull();
+    expect(screen.queryByTestId(`wp-day-${SUN}`)).toBeNull();
+    // Every change is saved as it is made: the mark says so, there is no button for it.
+    expect(screen.getByTestId("wp-save-state")).toHaveTextContent(
+      vi("saving.saved"),
+    );
+    expect(screen.queryByTestId("wp-save-plan")).toBeNull();
+    expect(screen.queryByText("Lưu kế hoạch")).toBeNull();
 
     await fireEvent.press(screen.getByTestId("wp-sunday"));
-    expect(await screen.findByTestId(`wp-plan-day-${SUN}`)).toBeTruthy();
+    expect(await screen.findByTestId(`wp-day-${SUN}`)).toBeTruthy();
     expect(screen.getByTestId("wp-week-range")).toHaveTextContent(
       "14/12 – 20/12/2026",
     );
@@ -752,21 +636,778 @@ describe("weekly plan · planning the week (manager)", () => {
     // Coming back to the tab later: the week still shows its Sunday.
     await first.unmount();
     await openWeekPlan();
-    expect(await screen.findByTestId(`wp-tile-${SUN}`)).toBeTruthy();
+    expect(await screen.findByTestId(`wp-day-${SUN}`)).toBeTruthy();
   });
+});
 
-  it("shows Sunday by itself when the week has a job on it", async () => {
-    mockItems = [...mockItems, item("i-sunday", SUN, "Trực công trường")];
+describe("weekly plan · a task over several days (manager)", () => {
+  it("shows total / planned with its unit, the days against the foreseen ones, and the late sentence", async () => {
     await openWeekPlan();
 
-    expect(screen.getByTestId(`wp-tile-${SUN}`)).toBeTruthy();
-    expect(screen.getByTestId("wp-done-total")).toHaveTextContent("1/6");
+    expect(
+      screen.getByTestId(`wp-progress-label-${DOORS.id}`),
+    ).toHaveTextContent("3/5 cửa");
+    expect(screen.getByTestId(`wp-bar-${DOORS.id}`)).toBeTruthy();
+    expect(screen.getByTestId(`wp-task-${DOORS.id}`)).toHaveTextContent(
+      containing(vi("task.daysOfPlanned", { count: 3, planned: 2 })),
+    );
+    expect(screen.getByTestId(`wp-delay-${DOORS.id}`)).toHaveTextContent(
+      "Trễ so với dự tính: thứ 4 mới 3/5 cửa, thiếu vật tư",
+    );
+    expect(screen.getByTestId(`wp-group-${DOORS.id}`)).toHaveTextContent(
+      vi("group.doors"),
+    );
+    // A group the project typed keeps its own name.
+    expect(screen.getByTestId(`wp-group-${TILES.id}`)).toHaveTextContent(
+      "Ốp lát",
+    );
+    expect(screen.getByTestId(`wp-crew-${DOORS.id}`)).toBeTruthy();
+    // One cell per day of the task, each with its quantity.
+    for (const day of [MON, TUE, WED])
+      expect(screen.getByTestId(`wp-qty-${DOORS.id}-${day}`).props.value).toBe(
+        "1",
+      );
+    expect(screen.queryByTestId(`wp-cell-${DOORS.id}-${TODAY}`)).toBeNull();
+    // On time, or not started: no late label.
+    expect(screen.queryByTestId(`wp-delay-${PAINT.id}`)).toBeNull();
+    expect(screen.queryByTestId(`wp-delay-${PIPES.id}`)).toBeNull();
+  });
+
+  it("draws the star only when more was done than planned", async () => {
+    await openWeekPlan();
+
+    expect(
+      screen.getByTestId(`wp-progress-label-${PAINT.id}`),
+    ).toHaveTextContent("46/40 m²");
+    expect(screen.getByTestId(`wp-star-${PAINT.id}`)).toBeTruthy();
+    // Exactly the plan is not a star; under it neither.
+    expect(
+      screen.getByTestId(`wp-progress-label-${TILES.id}`),
+    ).toHaveTextContent("12/12 m²");
+    expect(screen.queryByTestId(`wp-star-${TILES.id}`)).toBeNull();
+    expect(screen.queryByTestId(`wp-star-${DOORS.id}`)).toBeNull();
+  });
+
+  it("saves a day's quantity once, when the field is left, and the total follows", async () => {
+    await openWeekPlan();
+
+    const field = screen.getByTestId(`wp-qty-${PIPES.id}-${TODAY}`);
+    await fireEvent.changeText(field, "4");
+    await fireEvent.changeText(field, "4,5");
+    // Typing is not a request per digit.
+    expect(mockPut).not.toHaveBeenCalled();
+    expect(
+      screen.getByTestId(`wp-progress-label-${PIPES.id}`),
+    ).toHaveTextContent("4,5/10 m");
+    await fireEvent(field, "blur");
+
+    await waitFor(() =>
+      expect(bodiesOf(mockPut, ENTRY)).toEqual([{ qty_actual: 4.5 }]),
+    );
+    expect(pathOf(callsTo(mockPut, ENTRY)[0])).toEqual({
+      project_id: "p1",
+      item_id: PIPES.id,
+      day: TODAY,
+    });
+    await waitFor(() =>
+      expect(screen.getByTestId(`wp-day-totals-${TODAY}`)).toHaveTextContent(
+        containing("4,5 m"),
+      ),
+    );
+    // The app proposes no rating from the quantities.
+    expect(mockPatch).not.toHaveBeenCalled();
+  });
+
+  it("never sends something that is not a quantity", async () => {
+    await openWeekPlan();
+
+    const field = screen.getByTestId(`wp-qty-${PIPES.id}-${TODAY}`);
+    await fireEvent.changeText(field, "ba mét");
+    await fireEvent(field, "blur");
+
+    expect(mockPut).not.toHaveBeenCalled();
+    expect(screen.getByTestId(`wp-qty-${PIPES.id}-${TODAY}`).props.value).toBe(
+      "",
+    );
+  });
+
+  it("says why a day was slow: one reason and a note", async () => {
+    await openWeekPlan();
+    expect(screen.queryByTestId(`wp-day-detail-${PIPES.id}`)).toBeNull();
+
+    await fireEvent.press(screen.getByTestId(`wp-why-${PIPES.id}-${TODAY}`));
+    expect(await screen.findByTestId(`wp-day-detail-${PIPES.id}`)).toBeTruthy();
+    await fireEvent.press(
+      screen.getByTestId(`wp-day-reason-${PIPES.id}-weather`),
+    );
+    const note = screen.getByTestId(`wp-day-reason-note-${PIPES.id}`);
+    await fireEvent.changeText(note, "Mưa cả sáng");
+    await fireEvent(note, "blur");
+
+    await waitFor(() =>
+      expect(bodiesOf(mockPut, ENTRY)).toEqual([
+        { reason_code: "weather" },
+        { reason_note: "Mưa cả sáng" },
+      ]),
+    );
+    expect(screen.getByTestId(`wp-why-${PIPES.id}-${TODAY}`)).toHaveTextContent(
+      vi("reason.weather"),
+    );
+  });
+
+  it("adds the next day at once when that day is free", async () => {
+    await openWeekPlan();
+
+    // Pipes run Thursday and Friday; Saturday holds no other task.
+    await fireEvent.press(screen.getByTestId(`wp-add-day-${PIPES.id}`));
+
+    await waitFor(() =>
+      expect(callsTo(mockPut, ENTRY).map(pathOf)).toEqual([
+        { project_id: "p1", item_id: PIPES.id, day: SAT },
+      ]),
+    );
+    expect(screen.queryByTestId("wp-add-day-dialog")).toBeNull();
+    expect(
+      await screen.findByTestId(`wp-cell-${PIPES.id}-${SAT}`),
+    ).toBeTruthy();
+    expect(mockPost).not.toHaveBeenCalled();
+  });
+
+  it("asks once when the day has other tasks, and keeps both by default", async () => {
+    await openWeekPlan();
+
+    // Doors end Wednesday; Thursday already has the pipes and the tiles.
+    await fireEvent.press(screen.getByTestId(`wp-add-day-${DOORS.id}`));
+    expect(await screen.findByTestId("wp-add-day-dialog")).toBeTruthy();
+    expect(screen.getByTestId("wp-add-day-conflict")).toHaveTextContent(
+      containing(`${PIPES.title}, ${TILES.title}`),
+    );
+    expect(mockPut).not.toHaveBeenCalled();
+    // One question for the whole day; "keep both" comes first.
+    const choices = screen
+      .getAllByTestId(/^wp-add-day-(keep|push|cancel)$/)
+      .map((node) => node.props.testID);
+    expect(choices[0]).toBe("wp-add-day-keep");
+
+    await fireEvent.press(screen.getByTestId("wp-add-day-keep"));
+
+    await waitFor(() =>
+      expect(callsTo(mockPut, ENTRY).map(pathOf)).toEqual([
+        { project_id: "p1", item_id: DOORS.id, day: TODAY },
+      ]),
+    );
+    expect(callsTo(mockPost, SHIFT)).toHaveLength(0);
+    await waitFor(() =>
+      expect(screen.queryByTestId("wp-add-day-dialog")).toBeNull(),
+    );
+    expect(
+      await screen.findByTestId(`wp-cell-${DOORS.id}-${TODAY}`),
+    ).toBeTruthy();
+    expect(screen.getByTestId(`wp-cell-${PIPES.id}-${TODAY}`)).toBeTruthy();
+  });
+
+  it("pushes the other tasks one working day on when asked to", async () => {
+    await openWeekPlan();
+
+    await fireEvent.press(screen.getByTestId(`wp-add-day-${DOORS.id}`));
+    await fireEvent.press(await screen.findByTestId("wp-add-day-push"));
+
+    await waitFor(() => expect(callsTo(mockPut, ENTRY)).toHaveLength(1));
+    expect(callsTo(mockPost, SHIFT).map(pathOf)).toEqual([
+      { project_id: "p1", item_id: PIPES.id },
+      { project_id: "p1", item_id: TILES.id },
+    ]);
+    expect(bodiesOf(mockPost, SHIFT)).toEqual([
+      { from_date: TODAY },
+      { from_date: TODAY },
+    ]);
+    // The pipes now run Friday and Saturday; the tiles moved to Friday.
+    expect(
+      await screen.findByTestId(`wp-cell-${PIPES.id}-${SAT}`),
+    ).toBeTruthy();
+    expect(screen.queryByTestId(`wp-cell-${PIPES.id}-${TODAY}`)).toBeNull();
+    expect(screen.getByTestId(`wp-cell-${TILES.id}-${FRI}`)).toBeTruthy();
+  });
+
+  it("adds nothing when the question is cancelled", async () => {
+    await openWeekPlan();
+
+    await fireEvent.press(screen.getByTestId(`wp-add-day-${DOORS.id}`));
+    await fireEvent.press(await screen.findByTestId("wp-add-day-cancel"));
+
+    await waitFor(() =>
+      expect(screen.queryByTestId("wp-add-day-dialog")).toBeNull(),
+    );
+    expect(mockPut).not.toHaveBeenCalled();
+    expect(mockPost).not.toHaveBeenCalled();
+  });
+
+  it("takes an empty day off a task at once", async () => {
+    await openWeekPlan();
+
+    await fireEvent.press(
+      screen.getByTestId(`wp-remove-day-${PIPES.id}-${FRI}`),
+    );
+
+    expect(screen.queryByTestId("confirm-dialog")).toBeNull();
+    await waitFor(() =>
+      expect(callsTo(mockDelete, ENTRY).map(pathOf)).toEqual([
+        { project_id: "p1", item_id: PIPES.id, day: FRI },
+      ]),
+    );
+    await waitFor(() =>
+      expect(screen.queryByTestId(`wp-cell-${PIPES.id}-${FRI}`)).toBeNull(),
+    );
+    // A task keeps at least one day: the last one cannot be taken off.
+    expect(
+      screen.queryByTestId(`wp-remove-day-${PIPES.id}-${TODAY}`),
+    ).toBeNull();
+    expect(
+      screen.queryByTestId(`wp-remove-day-${TILES.id}-${TODAY}`),
+    ).toBeNull();
+  });
+});
+
+describe("weekly plan · taking off a day that has something logged (manager)", () => {
+  const dayLabel = (day: string, dow: string) =>
+    `${vi(`dow.long.${dow}`)} ${formatDayMonth(day)}`;
+
+  it("asks first, naming the day and the quantity that would be lost", async () => {
+    await openWeekPlan();
+
+    await fireEvent.press(
+      screen.getByTestId(`wp-remove-day-${DOORS.id}-${MON}`),
+    );
+
+    const dialog = await screen.findByTestId("confirm-dialog");
+    expect(dialog).toHaveTextContent(
+      containing(
+        vi("task.removeDayConfirmTitle", { day: dayLabel(MON, "mon") }),
+      ),
+    );
+    expect(dialog).toHaveTextContent(
+      containing(
+        vi("task.removeDayConfirmQty", { task: DOORS.title, qty: "1 cửa" }),
+      ),
+    );
+    expect(screen.getByTestId("confirm-ok")).toHaveTextContent(
+      vi("task.removeDayConfirm"),
+    );
+    expect(mockDelete).not.toHaveBeenCalled();
+
+    // Cancelled: the day and its quantity stay.
+    await fireEvent.press(screen.getByTestId("confirm-cancel"));
+    await waitFor(() =>
+      expect(screen.queryByTestId("confirm-dialog")).toBeNull(),
+    );
+    expect(mockDelete).not.toHaveBeenCalled();
+    expect(screen.getByTestId(`wp-cell-${DOORS.id}-${MON}`)).toBeTruthy();
+
+    // Confirmed: the day goes.
+    await fireEvent.press(
+      screen.getByTestId(`wp-remove-day-${DOORS.id}-${MON}`),
+    );
+    await fireEvent.press(await screen.findByTestId("confirm-ok"));
+    await waitFor(() =>
+      expect(callsTo(mockDelete, ENTRY).map(pathOf)).toEqual([
+        { project_id: "p1", item_id: DOORS.id, day: MON },
+      ]),
+    );
+    await waitFor(() =>
+      expect(screen.queryByTestId(`wp-cell-${DOORS.id}-${MON}`)).toBeNull(),
+    );
+  });
+
+  it("asks for a quantity of 0 too, and for a quantity just typed", async () => {
+    mockItems = [
+      ...mockItems,
+      task("t-zero", "Trát tường", [[TODAY, 0], [FRI]], { unit: "m²" }),
+    ];
+    await openWeekPlan();
+
+    await fireEvent.press(screen.getByTestId(`wp-remove-day-t-zero-${TODAY}`));
+    expect(await screen.findByTestId("confirm-dialog")).toHaveTextContent(
+      containing("0 m²"),
+    );
+    await fireEvent.press(screen.getByTestId("confirm-cancel"));
+
+    // Friday was empty when the week was read; 4 is typed on it, then × is pressed.
+    const field = screen.getByTestId(`wp-qty-t-zero-${FRI}`);
+    await fireEvent.changeText(field, "4");
+    await fireEvent(field, "blur");
+    await waitFor(() => expect(callsTo(mockPut, ENTRY)).toHaveLength(1));
+    await fireEvent.press(screen.getByTestId(`wp-remove-day-t-zero-${FRI}`));
+    expect(await screen.findByTestId("confirm-dialog")).toHaveTextContent(
+      containing("4 m²"),
+    );
+    expect(mockDelete).not.toHaveBeenCalled();
+  });
+
+  it("asks when the day only has a reason or a note", async () => {
+    mockItems = [
+      ...mockItems,
+      task("t-rain", "Đổ bê tông sân", [[TODAY, null, "weather"], [FRI]]),
+    ];
+    await openWeekPlan();
+
+    await fireEvent.press(screen.getByTestId(`wp-remove-day-t-rain-${TODAY}`));
+
+    expect(await screen.findByTestId("confirm-dialog")).toHaveTextContent(
+      containing(vi("task.removeDayConfirmNote", { task: "Đổ bê tông sân" })),
+    );
+    expect(mockDelete).not.toHaveBeenCalled();
+  });
+});
+
+describe("weekly plan · rating a task by hand (manager)", () => {
+  const pressed = (id: string, rating: string) =>
+    screen.getByTestId(`wp-rate-${id}-${rating}`).props.accessibilityState;
+
+  it("offers the four ratings, in order, on every task", async () => {
+    await openWeekPlan();
+
+    const ratings = ["achieved", "acceptable", "not_achieved", "skipped"];
+    expect(
+      screen
+        .getAllByTestId(new RegExp(`^wp-rate-${TILES.id}-[a-z_]+$`))
+        .map((node) => String(node.props.testID).split("-").pop()),
+    ).toEqual(ratings);
+    for (const rating of ratings)
+      expect(
+        screen.getByTestId(`wp-rate-${TILES.id}-${rating}`),
+      ).toHaveTextContent(vi(`status.${rating}`));
+    // A task done exactly as planned is still not rated by the app.
+    for (const rating of ratings)
+      expect(pressed(TILES.id, rating)).toMatchObject({ selected: false });
+    expect(pressed(PAINT.id, "achieved")).toMatchObject({ selected: true });
+  });
+
+  it("saves 'Đạt yêu cầu' as soon as it is tapped, and takes it back on a second tap", async () => {
+    await openWeekPlan();
+
+    await fireEvent.press(screen.getByTestId(`wp-rate-${TILES.id}-achieved`));
+    await waitFor(() =>
+      expect(bodiesOf(mockPatch, ITEM)).toEqual([
+        { status: "achieved", reason_code: null, reason_note: null },
+      ]),
+    );
+    expect(pathOf(callsTo(mockPatch, ITEM)[0])).toEqual({
+      project_id: "p1",
+      item_id: TILES.id,
+    });
+    await waitFor(() =>
+      expect(screen.getByTestId("wp-count-achieved")).toHaveTextContent(
+        containing("2"),
+      ),
+    );
+    expect(pressed(TILES.id, "achieved")).toMatchObject({ selected: true });
+    expect(screen.queryByTestId(`wp-rate-reason-${TILES.id}`)).toBeNull();
+
+    await fireEvent.press(screen.getByTestId(`wp-rate-${TILES.id}-achieved`));
+    await waitFor(() =>
+      expect(bodiesOf(mockPatch, ITEM)[1]).toEqual({
+        status: "unrated",
+        reason_code: null,
+        reason_note: null,
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId("wp-count-achieved")).toHaveTextContent(
+        containing("1"),
+      ),
+    );
+  });
+
+  it.each(["acceptable", "not_achieved"] as const)(
+    "saves '%s' only once a reason is chosen",
+    async (rating) => {
+      await openWeekPlan();
+
+      await fireEvent.press(
+        screen.getByTestId(`wp-rate-${PIPES.id}-${rating}`),
+      );
+      expect(
+        await screen.findByTestId(`wp-rate-reason-${PIPES.id}`),
+      ).toBeTruthy();
+      expect(screen.getByTestId(`wp-rate-hint-${PIPES.id}`)).toHaveTextContent(
+        vi("rating.reasonRequired", { rating: vi(`status.${rating}`) }),
+      );
+      // Nothing is saved without its reason.
+      expect(mockPatch).not.toHaveBeenCalled();
+      expect(screen.getByTestId(`wp-count-${rating}`)).toHaveTextContent(
+        containing("0"),
+      );
+
+      await fireEvent.press(
+        screen.getByTestId(`wp-rate-why-${PIPES.id}-labor`),
+      );
+      await waitFor(() =>
+        expect(bodiesOf(mockPatch, ITEM)).toEqual([
+          { status: rating, reason_code: "labor" },
+        ]),
+      );
+      await waitFor(() =>
+        expect(screen.getByTestId(`wp-count-${rating}`)).toHaveTextContent(
+          containing("1"),
+        ),
+      );
+      expect(screen.queryByTestId(`wp-rate-hint-${PIPES.id}`)).toBeNull();
+    },
+  );
+
+  it("drops a rating that was pressed and then cancelled", async () => {
+    await openWeekPlan();
+
+    await fireEvent.press(
+      screen.getByTestId(`wp-rate-${PIPES.id}-not_achieved`),
+    );
+    await fireEvent.press(
+      await screen.findByTestId(`wp-rate-cancel-${PIPES.id}`),
+    );
+
+    expect(screen.queryByTestId(`wp-rate-reason-${PIPES.id}`)).toBeNull();
+    expect(pressed(PIPES.id, "not_achieved")).toMatchObject({
+      selected: false,
+    });
+    expect(mockPatch).not.toHaveBeenCalled();
+  });
+
+  it("asks for the note when the reason is 'Khác'", async () => {
+    await openWeekPlan();
+
+    await fireEvent.press(screen.getByTestId(`wp-rate-${PIPES.id}-acceptable`));
+    await fireEvent.press(
+      await screen.findByTestId(`wp-rate-why-${PIPES.id}-other`),
+    );
+    const note = await screen.findByTestId(`wp-rate-other-${PIPES.id}`);
+    expect(mockPatch).not.toHaveBeenCalled();
+    expect(
+      screen.getByTestId(`wp-rate-save-${PIPES.id}`).props.accessibilityState,
+    ).toMatchObject({ disabled: true });
+
+    await fireEvent.changeText(note, "  Thiếu máy cắt  ");
+    await fireEvent.press(screen.getByTestId(`wp-rate-save-${PIPES.id}`));
+
+    await waitFor(() =>
+      expect(bodiesOf(mockPatch, ITEM)).toEqual([
+        {
+          status: "acceptable",
+          reason_code: "other",
+          reason_note: "Thiếu máy cắt",
+        },
+      ]),
+    );
+  });
+
+  it("saves 'Không làm' at once; its reason is optional", async () => {
+    await openWeekPlan();
+
+    await fireEvent.press(screen.getByTestId(`wp-rate-${PIPES.id}-skipped`));
+    await waitFor(() =>
+      expect(bodiesOf(mockPatch, ITEM)).toEqual([{ status: "skipped" }]),
+    );
+    expect(
+      await screen.findByTestId(`wp-rate-reason-${PIPES.id}`),
+    ).toHaveTextContent(containing(vi("rating.whySkipped")));
+    expect(screen.queryByTestId(`wp-rate-hint-${PIPES.id}`)).toBeNull();
+  });
+
+  it("tells the user when a save fails and shows the server's version again", async () => {
+    mockPatchFails = true;
+    await openWeekPlan();
+
+    await fireEvent.press(screen.getByTestId(`wp-rate-${TILES.id}-achieved`));
+
+    expect(await screen.findByTestId("toast-error")).toHaveTextContent(
+      vi("errors.saveFailed"),
+    );
+    await waitFor(() =>
+      expect(callsTo(mockGet, LIST).length).toBeGreaterThan(1),
+    );
+    await waitFor(() =>
+      expect(pressed(TILES.id, "achieved")).toMatchObject({ selected: false }),
+    );
+    expect(screen.getByTestId("wp-count-achieved")).toHaveTextContent(
+      containing("1"),
+    );
+  });
+});
+
+describe("weekly plan · Việc của tôi (manager)", () => {
+  it("lists the owner's tasks apart, done or not done", async () => {
+    await openWeekPlan();
+
+    expect(screen.getByTestId("wp-owner")).toHaveTextContent(
+      containing(vi("owner.title")),
+    );
+    expect(screen.getByTestId("wp-owner-count")).toHaveTextContent(
+      vi("owner.count", { done: 1, total: 2 }),
+    );
+    expect(
+      screen.getByTestId(`wp-owner-check-${STOCK.id}`).props.accessibilityState,
+    ).toMatchObject({ checked: true });
+    expect(
+      screen.getByTestId(`wp-owner-check-${SCAFFOLD.id}`).props
+        .accessibilityState,
+    ).toMatchObject({ checked: false });
+    // Not a card of the crew: no quantity, no four ratings.
+    expect(screen.queryByTestId(`wp-task-${STOCK.id}`)).toBeNull();
+    expect(screen.queryByTestId(`wp-rate-${SCAFFOLD.id}`)).toBeNull();
+  });
+
+  it("ticks a task done and back", async () => {
+    await openWeekPlan();
+
+    await fireEvent.press(screen.getByTestId(`wp-owner-check-${SCAFFOLD.id}`));
+    await waitFor(() =>
+      expect(bodiesOf(mockPatch, ITEM)).toEqual([{ status: "achieved" }]),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId("wp-owner-count")).toHaveTextContent(
+        vi("owner.count", { done: 2, total: 2 }),
+      ),
+    );
+    // The site's figures do not move.
+    expect(screen.getByTestId("wp-count-achieved")).toHaveTextContent(
+      containing("1"),
+    );
+
+    await fireEvent.press(screen.getByTestId(`wp-owner-check-${SCAFFOLD.id}`));
+    await waitFor(() =>
+      expect(bodiesOf(mockPatch, ITEM)[1]).toEqual({ status: "unrated" }),
+    );
+  });
+
+  it("adds a task of the owner on today", async () => {
+    await openWeekPlan();
+    expect(
+      screen.getByTestId("wp-owner-add").props.accessibilityState,
+    ).toMatchObject({ disabled: true });
+
+    await fireEvent.changeText(
+      screen.getByTestId("wp-owner-input"),
+      "  Chuẩn bị xi măng  ",
+    );
+    await fireEvent.press(screen.getByTestId("wp-owner-add"));
+
+    await waitFor(() =>
+      expect(bodiesOf(mockPost, LIST)).toEqual([
+        { title: "Chuẩn bị xi măng", start_date: TODAY, kind: "owner" },
+      ]),
+    );
+    expect(
+      await screen.findByTestId("wp-owner-task-t-new-1"),
+    ).toHaveTextContent(containing("Chuẩn bị xi măng"));
+    expect(screen.getByTestId("wp-owner-input").props.value).toBe("");
+    expect(screen.getByTestId("wp-task-total")).toHaveTextContent("4");
+  });
+});
+
+describe("weekly plan · the task form (manager)", () => {
+  it("creates a task with its group, quantity, unit, days and workers, with one button", async () => {
+    await openWeekPlan();
+
+    await fireEvent.press(screen.getByTestId("wp-new-task"));
+    expect(await screen.findByTestId("wp-form-heading")).toHaveTextContent(
+      vi("form.createTitle"),
+    );
+    // The default groups, then the project's own; the units offered.
+    for (const group of [
+      "doors",
+      "plumbing_electric",
+      "paint",
+      "finishing",
+      "other",
+      "Ốp lát",
+    ])
+      expect(screen.getByTestId(`wp-form-group-${group}`)).toBeTruthy();
+    for (const unit of ["cái", "m", "m²", "m³", "ca", "giờ", "bộ"])
+      expect(screen.getByTestId(`wp-form-unit-${unit}`)).toBeTruthy();
+
+    // Without a name nothing is sent.
+    await fireEvent.press(screen.getByTestId("wp-form-submit"));
+    expect(await screen.findByText(vi("form.errors.title"))).toBeTruthy();
+    expect(mockPost).not.toHaveBeenCalled();
+
+    await fireEvent.changeText(
+      screen.getByTestId("wp-form-title"),
+      "Trát tường ban công",
+    );
+    await fireEvent.press(screen.getByTestId("wp-form-group-finishing"));
+    await fireEvent.changeText(screen.getByTestId("wp-form-qty"), "18,5");
+    await fireEvent.press(screen.getByTestId("wp-form-unit-m²"));
+    expect(screen.getByTestId("wp-form-unit").props.value).toBe("m²");
+    await fireEvent.changeText(screen.getByTestId("wp-form-days"), "2");
+    await fireEvent.press(
+      screen.getByTestId(`wp-form-worker-${WORKER_TUAN.id}`),
+    );
+    // Nothing is sent while the form is filled.
+    expect(mockPost).not.toHaveBeenCalled();
+    // One button saves; there is no second "Xong".
+    expect(screen.queryByTestId("wp-sheet-done")).toBeNull();
+    expect(screen.queryByText("Xong")).toBeNull();
+
+    await fireEvent.press(screen.getByTestId("wp-form-submit"));
+
+    await waitFor(() =>
+      expect(bodiesOf(mockPost, LIST)).toEqual([
+        {
+          title: "Trát tường ban công",
+          start_date: TODAY,
+          kind: "site",
+          group: "finishing",
+          planned_days: 2,
+          qty_planned: 18.5,
+          unit: "m²",
+          worker_ids: [WORKER_TUAN.id],
+        },
+      ]),
+    );
+    expect(await screen.findByTestId("wp-task-t-new-1")).toBeTruthy();
+    expect(screen.getByTestId("wp-progress-label-t-new-1")).toHaveTextContent(
+      "0/18,5 m²",
+    );
+    // One cell per foreseen day.
+    expect(screen.getByTestId(`wp-cell-t-new-1-${TODAY}`)).toBeTruthy();
+    expect(screen.getByTestId(`wp-cell-t-new-1-${FRI}`)).toBeTruthy();
+    expect(screen.getByTestId("wp-task-total")).toHaveTextContent("5");
+  });
+
+  it("takes a unit typed freely and a group typed freely", async () => {
+    await openWeekPlan();
+
+    await fireEvent.press(screen.getByTestId("wp-new-task"));
+    await fireEvent.changeText(
+      await screen.findByTestId("wp-form-title"),
+      "Đổ bê tông sân",
+    );
+    await fireEvent.press(screen.getByTestId("wp-form-group-add"));
+    await fireEvent.changeText(
+      await screen.findByTestId("wp-form-group-input"),
+      "Bê tông",
+    );
+    await fireEvent.press(screen.getByTestId("wp-form-group-confirm"));
+    expect(
+      screen.getByTestId("wp-form-group-Bê tông").props.accessibilityState,
+    ).toMatchObject({ selected: true });
+    await fireEvent.changeText(screen.getByTestId("wp-form-qty"), "3");
+    await fireEvent.changeText(screen.getByTestId("wp-form-unit"), "xe");
+    await fireEvent.press(screen.getByTestId("wp-form-submit"));
+
+    await waitFor(() =>
+      expect(bodiesOf(mockPost, LIST)[0]).toMatchObject({
+        group: "Bê tông",
+        qty_planned: 3,
+        unit: "xe",
+        planned_days: null,
+      }),
+    );
+  });
+
+  it("refuses a quantity or a number of days that makes no sense", async () => {
+    await openWeekPlan();
+
+    await fireEvent.press(screen.getByTestId("wp-new-task"));
+    await fireEvent.changeText(
+      await screen.findByTestId("wp-form-title"),
+      "Việc thử",
+    );
+    await fireEvent.changeText(screen.getByTestId("wp-form-qty"), "-2");
+    await fireEvent.changeText(screen.getByTestId("wp-form-days"), "0");
+    await fireEvent.press(screen.getByTestId("wp-form-submit"));
+
+    expect(await screen.findByText(vi("form.errors.qty"))).toBeTruthy();
+    expect(screen.getByText(vi("form.errors.days"))).toBeTruthy();
+    expect(mockPost).not.toHaveBeenCalled();
+  });
+
+  it("changes a task with one request, when its button is pressed", async () => {
+    await openWeekPlan();
+
+    await fireEvent.press(screen.getByTestId(`wp-task-edit-${PIPES.id}`));
+    expect(await screen.findByTestId("wp-form-heading")).toHaveTextContent(
+      vi("form.editTitle"),
+    );
+    // The kind of a task does not change once it exists.
+    expect(screen.queryByTestId("wp-form-kind")).toBeNull();
+    expect(screen.getByTestId("wp-form-title").props.value).toBe(PIPES.title);
+    expect(screen.getByTestId("wp-form-qty").props.value).toBe("10");
+
+    await fireEvent.changeText(screen.getByTestId("wp-form-qty"), "12");
+    expect(mockPatch).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId("wp-form-submit"));
+
+    await waitFor(() =>
+      expect(bodiesOf(mockPatch, ITEM)).toEqual([
+        {
+          title: PIPES.title,
+          start_date: TODAY,
+          group: "plumbing_electric",
+          planned_days: 2,
+          qty_planned: 12,
+          unit: "m",
+          worker_ids: [],
+        },
+      ]),
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByTestId(`wp-progress-label-${PIPES.id}`),
+      ).toHaveTextContent("0/12 m"),
+    );
+  });
+
+  it("deletes a task nothing was logged on at once", async () => {
+    mockItems = [...mockItems, task("t-bare", "Việc chưa ghi gì", [[FRI]])];
+    await openWeekPlan();
+
+    await fireEvent.press(screen.getByTestId("wp-task-edit-t-bare"));
+    await fireEvent.press(await screen.findByTestId("wp-form-delete"));
+
+    expect(screen.queryByTestId("confirm-ok")).toBeNull();
+    await waitFor(() =>
+      expect(callsTo(mockDelete, ITEM).map(pathOf)).toEqual([
+        { project_id: "p1", item_id: "t-bare" },
+      ]),
+    );
+    await waitFor(() =>
+      expect(screen.queryByTestId("wp-task-t-bare")).toBeNull(),
+    );
+  });
+
+  it("asks before deleting a task that has something logged", async () => {
+    await openWeekPlan();
+
+    await fireEvent.press(screen.getByTestId(`wp-task-edit-${DOORS.id}`));
+    await fireEvent.press(await screen.findByTestId("wp-form-delete"));
+    expect(await screen.findByTestId("confirm-ok")).toBeTruthy();
+    // 1 + 1 + 1 doors were logged: the question says how much goes with the task.
+    expect(screen.getByTestId("confirm-dialog")).toHaveTextContent(
+      containing(vi("form.confirmDeleteQty", { qty: "3 cửa" })),
+    );
+    expect(mockDelete).not.toHaveBeenCalled();
+
+    await fireEvent.press(screen.getByTestId("confirm-cancel"));
+    expect(mockDelete).not.toHaveBeenCalled();
+    expect(screen.getByTestId(`wp-task-${DOORS.id}`)).toBeTruthy();
+
+    await fireEvent.press(screen.getByTestId("wp-form-delete"));
+    await fireEvent.press(await screen.findByTestId("confirm-ok"));
+    await waitFor(() => expect(callsTo(mockDelete, ITEM)).toHaveLength(1));
+    await waitFor(() =>
+      expect(screen.queryByTestId(`wp-task-${DOORS.id}`)).toBeNull(),
+    );
   });
 });
 
 describe("weekly plan · read only (pay visible, project:manage_labor denied)", () => {
   beforeEach(() => {
     mockPersona = persona("manager", { deny: ["project:manage_labor"] });
+    mockItems = mockItems.map((row) =>
+      row.id === PIPES.id
+        ? { ...row, status: "not_achieved", reason_code: "labor" }
+        : row,
+    );
   });
 
   it("shows the plan without anything that writes", async () => {
@@ -774,44 +1415,163 @@ describe("weekly plan · read only (pay visible, project:manage_labor denied)", 
 
     // The right is denied on the project row, which answers after the session's own list.
     expect(await screen.findByTestId("wp-read-only")).toHaveTextContent(
-      i18n.t("labor.weekPlan.readOnly"),
+      vi("readOnly"),
     );
-    expect(screen.queryByTestId("wp-view")).toBeNull();
-    expect(screen.queryByTestId("wp-view-plan")).toBeNull();
-    expect(screen.getByTestId("wp-done-total")).toHaveTextContent("1/5");
+    expect(screen.getByTestId("wp-task-total")).toHaveTextContent("4");
+    expect(
+      screen.getByTestId(`wp-progress-label-${DOORS.id}`),
+    ).toHaveTextContent("3/5 cửa");
+    expect(screen.getByTestId(`wp-delay-${DOORS.id}`)).toBeTruthy();
+    expect(screen.getByTestId(`wp-star-${PAINT.id}`)).toBeTruthy();
 
-    // Today is drawn in read mode: no entry line, no result buttons, no added job.
-    expect(screen.getByTestId(`wp-row-${WINDOWS.id}`)).toBeTruthy();
-    expect(screen.queryByTestId(`wp-edit-day-${TODAY}`)).toBeNull();
-    expect(screen.queryByTestId(`wp-status-${WINDOWS.id}`)).toBeNull();
-    expect(screen.queryByTestId(`wp-actual-${WINDOWS.id}`)).toBeNull();
-    expect(screen.queryByTestId(`wp-unplanned-input-${TODAY}`)).toBeNull();
-    expect(screen.queryByTestId(`wp-row-assign-${WINDOWS.id}`)).toBeNull();
+    // The rating is a mark with its reason, not buttons; the quantities are text.
+    expect(screen.getByTestId(`wp-status-${PIPES.id}`)).toHaveTextContent(
+      vi("status.not_achieved"),
+    );
+    expect(
+      screen.getByTestId(`wp-rating-reason-${PIPES.id}`),
+    ).toHaveTextContent(containing(vi("reason.labor")));
+    expect(
+      screen.getByTestId(`wp-qty-read-${DOORS.id}-${MON}`),
+    ).toHaveTextContent("1");
+    for (const id of [DOORS.id, PAINT.id, PIPES.id, TILES.id]) {
+      expect(screen.queryByTestId(`wp-rate-${id}`)).toBeNull();
+      expect(screen.queryByTestId(`wp-task-edit-${id}`)).toBeNull();
+      expect(screen.queryByTestId(`wp-add-day-${id}`)).toBeNull();
+    }
+    expect(screen.queryByTestId(`wp-qty-${DOORS.id}-${MON}`)).toBeNull();
+    expect(screen.queryByTestId(`wp-remove-day-${DOORS.id}-${MON}`)).toBeNull();
+    expect(screen.queryByTestId("wp-new-task")).toBeNull();
+    expect(screen.queryByTestId("wp-sunday")).toBeNull();
+    expect(screen.queryByTestId("wp-save-state")).toBeNull();
 
-    // The unfinished jobs are listed, not carried.
-    expect(screen.getByTestId("wp-unfinished")).toBeTruthy();
-    expect(screen.queryByTestId("wp-carry-next")).toBeNull();
-    expect(screen.queryByTestId("wp-plan-next-week")).toBeNull();
+    // The owner's row is read too: no tick, no field, no delete.
+    expect(screen.getByTestId(`wp-owner-task-${STOCK.id}`)).toBeTruthy();
+    expect(screen.queryByTestId(`wp-owner-check-${STOCK.id}`)).toBeNull();
+    expect(screen.queryByTestId(`wp-owner-delete-${STOCK.id}`)).toBeNull();
+    expect(screen.queryByTestId("wp-owner-input")).toBeNull();
   });
 
-  it("opens a job's details without fields, workers to tick or delete", async () => {
+  it("opens a day's reason to read it, and writes nothing", async () => {
     await openWeekPlan();
     await screen.findByTestId("wp-read-only");
 
-    await fireEvent.press(screen.getByTestId(`wp-row-more-${WINDOWS.id}`));
-    expect(await screen.findByTestId("wp-sheet-title")).toHaveTextContent(
-      containing(WINDOWS.planned),
-    );
-    expect(screen.queryByTestId("wp-sheet-planned")).toBeNull();
-    expect(screen.queryByTestId("wp-sheet-status")).toBeNull();
-    expect(screen.queryByTestId("wp-sheet-delete")).toBeNull();
+    // Only a day with something to read can be opened.
+    expect(screen.queryByTestId(`wp-why-${DOORS.id}-${MON}`)).toBeNull();
+    await fireEvent.press(screen.getByTestId(`wp-why-${DOORS.id}-${WED}`));
     expect(
-      screen.queryByTestId(`wp-sheet-worker-${WORKER_MINH.id}`),
+      await screen.findByTestId(`wp-day-detail-${DOORS.id}`),
+    ).toHaveTextContent(containing(vi("reason.materials")));
+    expect(
+      screen.queryByTestId(`wp-day-reason-${DOORS.id}-materials`),
     ).toBeNull();
+    expect(screen.queryByTestId(`wp-day-note-${DOORS.id}`)).toBeNull();
 
     expect(mockPatch).not.toHaveBeenCalled();
+    expect(mockPut).not.toHaveBeenCalled();
     expect(mockPost).not.toHaveBeenCalled();
     expect(mockDelete).not.toHaveBeenCalled();
+  });
+});
+
+describe("weekly plan · a plain member (no labor or pay access, linked to no worker)", () => {
+  beforeEach(() => {
+    mockPersona = persona("manager", {
+      deny: ["project:manage_labor", "project:view_pay"],
+    });
+    // What the backend answers a member: no worker, no attendance.
+    mockWorkers = [];
+    mockEntries = [];
+    mockParams = {};
+  });
+
+  async function openAsMember() {
+    const rendered = await renderWithProviders(
+      <ToastProvider>
+        <LaborTab />
+      </ToastProvider>,
+    );
+    await screen.findByTestId("wp-summary");
+    await waitFor(() => expect(rendered.queryClient.isFetching()).toBe(0));
+    return rendered;
+  }
+
+  it("opens on the weekly plan, to read only, instead of the reserved card", async () => {
+    await openAsMember();
+
+    expect(screen.queryByTestId("restricted-area")).toBeNull();
+    expect(screen.getByTestId("labor-title")).toBeTruthy();
+    expect(screen.getByTestId("wp-read-only")).toHaveTextContent(
+      vi("readOnly"),
+    );
+    expect(callsTo(mockGet, LIST)).toHaveLength(1);
+    expect(
+      screen.getByTestId(`wp-progress-label-${DOORS.id}`),
+    ).toHaveTextContent("3/5 cửa");
+    expect(
+      screen.getByTestId(`wp-qty-read-${DOORS.id}-${MON}`),
+    ).toHaveTextContent("1");
+
+    // Nothing that writes: no field, no rating, no add, no delete, no "Việc của tôi" editing.
+    for (const id of [DOORS.id, PAINT.id, PIPES.id, TILES.id]) {
+      expect(screen.queryByTestId(`wp-rate-${id}`)).toBeNull();
+      expect(screen.queryByTestId(`wp-task-edit-${id}`)).toBeNull();
+      expect(screen.queryByTestId(`wp-add-day-${id}`)).toBeNull();
+    }
+    expect(screen.queryByTestId(`wp-qty-${DOORS.id}-${MON}`)).toBeNull();
+    expect(screen.queryByTestId(`wp-remove-day-${DOORS.id}-${MON}`)).toBeNull();
+    expect(screen.queryByTestId("wp-new-task")).toBeNull();
+    expect(screen.queryByTestId("wp-sunday")).toBeNull();
+    expect(screen.getByTestId(`wp-owner-task-${STOCK.id}`)).toBeTruthy();
+    expect(screen.queryByTestId(`wp-owner-check-${STOCK.id}`)).toBeNull();
+    expect(screen.queryByTestId(`wp-owner-delete-${STOCK.id}`)).toBeNull();
+    expect(screen.queryByTestId("wp-owner-input")).toBeNull();
+
+    expect(mockPatch).not.toHaveBeenCalled();
+    expect(mockPut).not.toHaveBeenCalled();
+    expect(mockPost).not.toHaveBeenCalled();
+    expect(mockDelete).not.toHaveBeenCalled();
+  });
+
+  it("names no worker and asks for no attendance, pay or roster of the site", async () => {
+    // Even if a roster were answered, the member's plan does not read names from it.
+    mockWorkers = WORKERS.map((worker) => ({ ...worker, user_id: null }));
+    await openAsMember();
+
+    expect(
+      screen.getByTestId(`wp-crew-${DOORS.id}`).props.accessibilityLabel,
+    ).toBe(vi("task.crewCountAria", { count: 1 }));
+    expect(screen.queryByText(containing(WORKER_MINH.name))).toBeNull();
+    expect(screen.queryByTestId(`wp-day-attendance-${TODAY}`)).toBeNull();
+    const asked = mockGet.mock.calls.map(([path]) => String(path));
+    for (const reserved of [
+      "labor-entries",
+      "labor-summary",
+      "labor-payments",
+      "invoices",
+      "labor-activities",
+      "labor-day-descriptions",
+    ])
+      expect(asked.filter((path) => path.includes(reserved))).toEqual([]);
+  });
+
+  it("keeps every other labor segment reserved to managers", async () => {
+    await openAsMember();
+
+    expect(screen.queryByTestId("labor-tab-overview")).toBeNull();
+    for (const locked of ["calendar", "workers", "payments"]) {
+      await fireEvent.press(screen.getByTestId(`labor-tab-${locked}`));
+      expect(await screen.findByTestId("restricted-area")).toHaveTextContent(
+        containing(i18n.t("labor.restricted.title")),
+      );
+      expect(screen.queryByTestId("week-plan")).toBeNull();
+    }
+    expect(screen.queryByTestId("labor-export")).toBeNull();
+    expect(screen.queryByTestId("workers-add")).toBeNull();
+
+    await fireEvent.press(screen.getByTestId("labor-tab-weekPlan"));
+    expect(await screen.findByTestId("week-plan")).toBeTruthy();
+    expect(screen.queryByTestId("restricted-area")).toBeNull();
   });
 });
 
@@ -821,12 +1581,31 @@ describe("weekly plan · an answer that cannot be read", () => {
     await renderWithProviders(<LaborTab />);
 
     expect(await screen.findByTestId("wp-load-failed")).toHaveTextContent(
-      containing(i18n.t("labor.weekPlan.errors.loadFailed")),
+      containing(vi("errors.loadFailed")),
     );
-    expect(screen.queryByTestId("wp-strip")).toBeNull();
+    expect(screen.queryByTestId("wp-summary")).toBeNull();
 
     mockListBroken = false;
     await fireEvent.press(screen.getByText(i18n.t("common.retry")));
-    expect(await screen.findByTestId("wp-strip")).toBeTruthy();
+    expect(await screen.findByTestId("wp-summary")).toBeTruthy();
+  });
+
+  it("does not draw an answer in the shape of before v2 (one job per day) as tasks", async () => {
+    mockGet.mockImplementation(async (path: string, options?: Call) =>
+      path === LIST
+        ? ok({
+            items: [
+              { id: "old-1", date: TODAY, planned: "Lắp cửa", status: "done" },
+            ],
+          })
+        : answerGet(() => mockPersona, {
+            entries: mockEntries,
+            workers: WORKERS,
+          })(path, options as never),
+    );
+    await renderWithProviders(<LaborTab />);
+
+    expect(await screen.findByTestId("wp-load-failed")).toBeTruthy();
+    expect(screen.queryByTestId("wp-summary")).toBeNull();
   });
 });

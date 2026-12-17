@@ -2,6 +2,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 
 import { BUTTON_MIN_HEIGHT } from "@/components/ui/button";
+import {
+  EDGE_FADE_WIDTH,
+  edgeFadeStyle,
+} from "@/components/ui/edge-fade-scroll-view";
+import { useTokens } from "@/theme/tokens";
 
 /**
  * Wave 9: each chip's frame is at least the platform's touch minimum (44 pt iOS, 48 dp Android
@@ -74,6 +79,8 @@ export function ChipRow<T extends string>({
 
 /** The track's padding around the segments, and a segment's side padding, in points. */
 const TRACK_PAD = 3;
+/** `bg-ink-block-tile` (tailwind.config.js): the track on an ink block, for its edge fades. */
+const INK_TRACK_COLOR = "#2c2a26";
 const SEGMENT_PAD_X = 4;
 
 /**
@@ -86,6 +93,11 @@ const SEGMENT_PAD_X = 4;
  * does not fit (font 150 %, Larger Text, a long French word), the segments wrap onto a second
  * line inside the track instead of scrolling sideways, so no tab is cut at the edge or hidden
  * past it (Android round 4: "Thanh toán" cut at 411 dp, only three tabs at 360 dp).
+ *
+ * `overflow="scroll"` (the labor tab's five segments, iOS test of the weekly plan): a row that
+ * does not fit stays on ONE line and scrolls sideways instead of wrapping onto a second line.
+ * The edge where segments are cut fades into the track, so the row reads as "more this way"
+ * and never as a clipped label; the chosen segment is always scrolled into view.
  */
 export function Segmented<T extends string>({
   options,
@@ -94,6 +106,7 @@ export function Segmented<T extends string>({
   testID,
   size = "md",
   tone = "paper",
+  overflow = "wrap",
   accessibilityLabel,
 }: {
   options: { value: T; label: string }[];
@@ -107,9 +120,12 @@ export function Segmented<T extends string>({
    * light thumb with ink text (15.9:1), the other label in the block's muted tone (6.6:1).
    */
   tone?: "paper" | "ink";
+  /** What a row too wide for its track does: a second line (default), or one scrolling line. */
+  overflow?: "wrap" | "scroll";
   /** Names the group for a screen reader. */
   accessibilityLabel?: string;
 }) {
+  const tokens = useTokens();
   const ink = tone === "ink";
   const track = size === "md" ? "rounded-xl" : "rounded-[9px]";
   const thumb = size === "md" ? "rounded-[10px]" : "rounded-[7px]";
@@ -117,6 +133,9 @@ export function Segmented<T extends string>({
   const layouts = useRef(new Map<string, { x: number; width: number }>());
   const offset = useRef(0);
   const [trackWidth, setTrackWidth] = useState(0);
+  const [contentWidth, setContentWidth] = useState(0);
+  // Which edges cut the row (scroll mode): state only changes when an edge does.
+  const [cut, setCut] = useState({ left: false, right: false });
   const [labelWidths, setLabelWidths] = useState<Record<string, number>>({});
   // Each segment's equal share of the track; 0 until the track is laid out.
   const share =
@@ -128,6 +147,7 @@ export function Segmented<T extends string>({
   );
   // Wave 9: every label measured, and their whole widths side by side are wider than the track.
   const wrap =
+    overflow === "wrap" &&
     trackWidth > 0 &&
     options.every((option) => labelWidths[option.value] !== undefined) &&
     options.reduce(
@@ -147,6 +167,18 @@ export function Segmented<T extends string>({
       scroll.current?.scrollTo({ x: right - trackWidth, animated: true });
   }, [value, trackWidth, wrap]);
   useEffect(() => reveal(), [reveal]);
+
+  const markCut = useCallback(() => {
+    if (overflow !== "scroll") return;
+    const left = offset.current > 1;
+    const right = contentWidth - offset.current - trackWidth > 1;
+    setCut((current) =>
+      current.left === left && current.right === right
+        ? current
+        : { left, right },
+    );
+  }, [overflow, contentWidth, trackWidth]);
+  useEffect(() => markCut(), [markCut]);
 
   return (
     <View
@@ -168,7 +200,9 @@ export function Segmented<T extends string>({
         scrollEventThrottle={16}
         onScroll={(event) => {
           offset.current = event.nativeEvent.contentOffset.x;
+          markCut();
         }}
+        onContentSizeChange={(width) => setContentWidth(width)}
         contentContainerStyle={
           wrap
             ? {
@@ -230,6 +264,22 @@ export function Segmented<T extends string>({
           );
         })}
       </ScrollView>
+      {overflow === "scroll"
+        ? (["left", "right"] as const).map((side) =>
+            cut[side] ? (
+              <View
+                key={side}
+                testID={testID ? `${testID}-fade-${side}` : undefined}
+                pointerEvents="none"
+                className="absolute bottom-0 top-0"
+                style={[
+                  { width: EDGE_FADE_WIDTH, [side]: 0 },
+                  edgeFadeStyle(side, ink ? INK_TRACK_COLOR : tokens.paper2),
+                ]}
+              />
+            ) : null,
+          )
+        : null}
     </View>
   );
 }

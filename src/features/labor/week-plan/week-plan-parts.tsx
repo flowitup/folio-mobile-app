@@ -1,6 +1,7 @@
 /**
- * Small shared pieces of the weekly plan: result and reason marks, the result switch, the
- * reason chips, worker avatars, the day's ticks, and the text field that saves while typing.
+ * Small shared pieces of the weekly plan: the rating mark, the group chip, the star, the
+ * progress bar, the "late" label, the reason chips, worker avatars, and the fields that save
+ * while typing.
  *
  * Nothing here has a fixed height: at a larger text size a label wraps and its box grows.
  */
@@ -10,13 +11,23 @@ import type { ReactNode, Ref } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, Text, TextInput, View } from "react-native";
 import type { TextInputProps } from "react-native";
+import Svg, { Circle, Path } from "react-native-svg";
 
 import { Avatar } from "@/components/ui/avatar";
 import { BUTTON_MIN_HEIGHT } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import type { IconName } from "@/components/ui/icon";
-import { statusKey } from "@/lib/labor/week-plan";
-import type { StatusKey } from "@/lib/labor/week-plan";
+import { formatQuantity } from "@/lib/format/money";
+import {
+  delayInfo,
+  dowKey,
+  groupColor,
+  isDefaultGroup,
+  isOverPlan,
+  parseQty,
+  progressRatio,
+  totalActual,
+} from "@/lib/labor/week-plan";
 import { useTokens } from "@/theme/tokens";
 import type { Tokens } from "@/theme/tokens";
 
@@ -49,7 +60,7 @@ function stampInk(tone: StampTone, tokens: Tokens): string {
   return tone === "muted" ? tokens.muted : tokens.ink;
 }
 
-/** A tinted pill with an optional icon: a result, a reason, "Hôm nay", "Tuần này". */
+/** A tinted pill with an optional icon: a rating, "Hôm nay", "Tuần này", "Đã lưu". */
 export function Stamp({
   label,
   tone,
@@ -79,22 +90,41 @@ export function Stamp({
   );
 }
 
-// ---- Result ----
+// ---- Rating ----
 
-export const STATUS_ICON: Record<StatusKey, IconName> = {
-  done: "check",
-  partial: "contrast",
-  skipped: "x",
-  todo: "circle-dashed",
+export const STATUS_ICON: Record<WeekPlanStatus, IconName> = {
+  achieved: "check",
+  acceptable: "contrast",
+  not_achieved: "x",
+  skipped: "ban",
+  unrated: "circle-dashed",
 };
 
-const STATUS_TONE: Record<StatusKey, StampTone> = {
-  done: "positive",
-  partial: "warning",
-  skipped: "negative",
-  todo: "muted",
+export const STATUS_TONE: Record<WeekPlanStatus, StampTone> = {
+  achieved: "positive",
+  acceptable: "warning",
+  not_achieved: "negative",
+  skipped: "muted",
+  unrated: "muted",
 };
 
+/** The classes and the ink of a tone, for a control that marks its state like a stamp. */
+export function toneLook(
+  tone: StampTone,
+  tokens: Tokens,
+): { box: string; text: string; ink: string } {
+  return { ...STAMP_TONE[tone], ink: stampInk(tone, tokens) };
+}
+
+/** The solid colour of a rating, for the edge of a pressed button and a count's mark. */
+export function statusFill(status: WeekPlanStatus, tokens: Tokens): string {
+  if (status === "achieved") return tokens.positive;
+  if (status === "acceptable") return tokens.warning;
+  if (status === "not_achieved") return tokens.negative;
+  return status === "skipped" ? tokens.muted : tokens.line2;
+}
+
+/** The rating of a task as a mark: icon and words, never colour alone. */
 export function StatusStamp({
   status,
   testID,
@@ -103,99 +133,241 @@ export function StatusStamp({
   testID?: string;
 }) {
   const { t } = useTranslation();
-  const key = statusKey(status);
   return (
     <Stamp
       testID={testID}
-      tone={STATUS_TONE[key]}
-      icon={STATUS_ICON[key]}
-      label={t(`labor.weekPlan.status.${key}`)}
+      tone={STATUS_TONE[status]}
+      icon={STATUS_ICON[status]}
+      label={t(`labor.weekPlan.status.${status}`)}
     />
   );
 }
 
-/** The round mark at the start of a job's line. A day still to come shows "not yet". */
-export function StatusGlyph({
-  status,
-  future,
+// ---- Groups ----
+
+/** The name of a group: translated for the default ones, as typed for the others. */
+export function useGroupLabel(): (group: string) => string {
+  const { t } = useTranslation();
+  return (group) =>
+    isDefaultGroup(group) ? t(`labor.weekPlan.group.${group}`) : group;
+}
+
+/** A group as a chip: a dot of the group's colour and its name (never the colour alone). */
+export function GroupChip({
+  group,
+  testID,
 }: {
-  status: WeekPlanStatus;
-  future: boolean;
+  group: string | null;
+  testID?: string;
 }) {
-  const tokens = useTokens();
-  const key: StatusKey = future ? "todo" : statusKey(status);
-  const tone = STATUS_TONE[key];
+  const label = useGroupLabel();
+  if (!group) return null;
   return (
     <View
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-      className={`h-6 w-6 items-center justify-center rounded-full ${STAMP_TONE[tone].box}`}
+      testID={testID}
+      className="shrink flex-row items-center gap-1.5 self-start rounded-full border border-line-2 bg-paper-2 px-2.5 py-1"
     >
-      <Icon name={STATUS_ICON[key]} size={14} color={stampInk(tone, tokens)} />
+      <View
+        style={{
+          width: 8,
+          height: 8,
+          borderRadius: 4,
+          backgroundColor: groupColor(group),
+        }}
+      />
+      <Text className="shrink font-sans-medium text-[12px] leading-[16px] text-ink">
+        {label(group)}
+      </Text>
     </View>
   );
 }
 
-/** The fill of a status, for a line's left edge and the progress bar. */
-export function statusFill(key: StatusKey, tokens: Tokens): string {
-  if (key === "done") return tokens.positive;
-  if (key === "partial") return tokens.warning;
-  return key === "skipped" ? tokens.negative : tokens.line2;
+// ---- Quantities: progress, star, late ----
+
+/** "3/5 cửa", "6 m²", "3/5". */
+export function qtyLabel(
+  total: number | null,
+  planned: number | null,
+  unit: string | null,
+): string {
+  const figure =
+    planned === null
+      ? formatQuantity(total ?? 0)
+      : `${formatQuantity(total ?? 0)}/${formatQuantity(planned)}`;
+  return unit ? `${figure} ${unit}` : figure;
 }
 
-const RESULTS = ["done", "partial", "skipped"] as const;
-
-/** Done / partial / not done. Pressing the chosen one again clears the result. */
-export function StatusSeg({
-  status,
-  onChange,
+/**
+ * The star of a task that did more than planned: a small friendly face in a rounded star with
+ * a dark outline, the web's drawing. Its colours are the drawing's own, the same in light and
+ * dark mode.
+ */
+export function StarIcon({
+  size = 22,
   testID,
 }: {
-  status: WeekPlanStatus;
-  onChange: (status: WeekPlanStatus) => void;
+  size?: number;
   testID?: string;
 }) {
-  const { t } = useTranslation();
+  return (
+    // A drawing without a name: wherever it stands, the words beside it say "over plan".
+    <View testID={testID}>
+      <Svg width={size} height={size} viewBox="0 0 32 32">
+        <Path
+          d="M16 3.2c.9 0 1.7.5 2.1 1.4l2.7 5.9 6.4.8c2 .2 2.8 2.7 1.3 4.1l-4.7 4.4 1.2 6.4c.4 2-1.7 3.5-3.5 2.5L16 25.6l-5.5 3.1c-1.8 1-3.9-.5-3.5-2.5l1.2-6.4-4.7-4.4c-1.5-1.4-.7-3.9 1.3-4.1l6.4-.8 2.7-5.9c.4-.9 1.2-1.4 2.1-1.4z"
+          fill="#ffd34d"
+          stroke="#1a1a1a"
+          strokeWidth={1.8}
+          strokeLinejoin="round"
+        />
+        <Circle cx={12.6} cy={15.2} r={1.35} fill="#1a1a1a" />
+        <Circle cx={19.4} cy={15.2} r={1.35} fill="#1a1a1a" />
+        <Path
+          d="M12.4 18.9c1 1.5 2.2 2.2 3.6 2.2s2.6-.7 3.6-2.2"
+          fill="none"
+          stroke="#1a1a1a"
+          strokeWidth={1.5}
+          strokeLinecap="round"
+        />
+        <Circle cx={10.4} cy={18} r={1.1} fill="#ff9d8a" opacity={0.9} />
+        <Circle cx={21.6} cy={18} r={1.1} fill="#ff9d8a" opacity={0.9} />
+      </Svg>
+    </View>
+  );
+}
+
+/** A thin bar filled to `ratio` (0–1). It has no name of its own: the row it stands in says the figure. */
+export function Bar({
+  ratio,
+  fill,
+  testID,
+}: {
+  ratio: number;
+  fill?: string;
+  testID?: string;
+}) {
   const tokens = useTokens();
   return (
     <View
       testID={testID}
-      accessibilityLabel={t("labor.weekPlan.status.group")}
-      className="flex-row overflow-hidden rounded-[12px] border border-line-strong bg-card"
+      className="overflow-hidden rounded-full bg-paper-2"
+      style={{ height: 8, borderWidth: 1, borderColor: tokens.line2 }}
     >
-      {RESULTS.map((result, index) => {
-        const pressed = status === result;
-        const tone = STATUS_TONE[result];
-        return (
-          <Pressable
-            key={result}
-            testID={testID ? `${testID}-${result}` : undefined}
-            accessibilityRole="button"
-            accessibilityState={{ selected: pressed }}
-            onPress={() => onChange(pressed ? "planned" : result)}
-            className={`flex-1 flex-row items-center justify-center gap-1.5 px-1.5 py-2 active:opacity-70 ${index > 0 ? "border-l border-line-strong" : ""} ${pressed ? STAMP_TONE[tone].box : ""}`}
-            style={{
-              minHeight: BUTTON_MIN_HEIGHT.sm,
-              // The chosen result is marked by its tint, a bar and the weight, not by colour alone.
-              borderBottomWidth: 3,
-              borderBottomColor: pressed
-                ? statusFill(result, tokens)
-                : "transparent",
-            }}
-          >
-            <Icon
-              name={STATUS_ICON[result]}
-              size={14}
-              color={pressed ? stampInk(tone, tokens) : tokens.ink}
-            />
-            <Text
-              className={`shrink text-center text-[13px] leading-[18px] ${pressed ? `font-sans-semibold ${STAMP_TONE[tone].text}` : "font-sans-medium text-ink"}`}
-            >
-              {t(`labor.weekPlan.status.${result}`)}
-            </Text>
-          </Pressable>
-        );
-      })}
+      <View
+        style={{
+          width: `${Math.round(Math.min(1, Math.max(0, ratio)) * 100)}%`,
+          height: "100%",
+          backgroundColor: fill ?? tokens.ink,
+        }}
+      />
+    </View>
+  );
+}
+
+type ProgressFields = Pick<
+  WeekPlanItem,
+  "id" | "entries" | "qty_planned" | "unit"
+>;
+
+/**
+ * Total done against the plan ("3/5 cửa") with its bar; the star when more was done than
+ * planned. A task without a planned quantity shows what was done, without a bar.
+ */
+export function TaskProgress({ item }: { item: ProgressFields }) {
+  const { t } = useTranslation();
+  const total = totalActual(item);
+  const ratio = progressRatio(item);
+  const over = isOverPlan(item);
+  if (ratio === null)
+    return total === null ? (
+      <Cap>{t("labor.weekPlan.task.noPlannedQty")}</Cap>
+    ) : (
+      <Text
+        testID={`wp-progress-${item.id}`}
+        className="font-mono text-[14px] leading-[20px] text-ink"
+      >
+        {t("labor.weekPlan.task.totalOnly", {
+          total: qtyLabel(total, null, item.unit),
+        })}
+      </Text>
+    );
+  const label = qtyLabel(total, item.qty_planned, item.unit);
+  return (
+    <View
+      testID={`wp-progress-${item.id}`}
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel={
+        over
+          ? `${t("labor.weekPlan.task.progressAria", { label })}, ${t("labor.weekPlan.task.overPlan")}`
+          : t("labor.weekPlan.task.progressAria", { label })
+      }
+      accessibilityValue={{
+        min: 0,
+        max: item.qty_planned ?? 0,
+        now: total ?? 0,
+        text: label,
+      }}
+      className="flex-row flex-wrap items-center gap-x-2.5 gap-y-1"
+    >
+      <View style={{ flexGrow: 1, flexBasis: 96, maxWidth: 180 }}>
+        <Bar ratio={ratio} testID={`wp-bar-${item.id}`} />
+      </View>
+      <Text
+        testID={`wp-progress-label-${item.id}`}
+        className="font-mono text-[15px] leading-[21px] text-ink"
+      >
+        {label}
+      </Text>
+      {over ? <StarIcon testID={`wp-star-${item.id}`} /> : null}
+    </View>
+  );
+}
+
+/** The sentence of a late task: "Trễ so với dự tính: thứ 4 mới 3/5 cửa, thiếu vật tư". Null when it is not late. */
+export function useDelayLabel(): (
+  item: WeekPlanItem,
+  today: string,
+) => string | null {
+  const { t } = useTranslation();
+  return (item, today) => {
+    const info = delayInfo(item, today);
+    if (!info) return null;
+    const values = {
+      day: t(`labor.weekPlan.dow.inline.${dowKey(info.day)}`),
+      qty: qtyLabel(info.total, info.planned, info.unit),
+    };
+    return info.reason
+      ? t("labor.weekPlan.delay.labelReason", {
+          ...values,
+          reason: t(`labor.weekPlan.reasonInline.${info.reason}`),
+        })
+      : t("labor.weekPlan.delay.label", values);
+  };
+}
+
+export function DelayLabel({
+  item,
+  today,
+}: {
+  item: WeekPlanItem;
+  today: string;
+}) {
+  const tokens = useTokens();
+  const label = useDelayLabel()(item, today);
+  if (!label) return null;
+  return (
+    <View
+      testID={`wp-delay-${item.id}`}
+      className="flex-row items-start gap-2 rounded-[10px] bg-warning-tint px-3 py-2"
+      style={{ borderWidth: 1, borderColor: tokens.warning }}
+    >
+      <View className="pt-[2px]">
+        <Icon name="alert-triangle" size={15} color={tokens.ink} />
+      </View>
+      <Text className="min-w-0 flex-1 font-sans-medium text-[13.5px] leading-[19px] text-ink">
+        {label}
+      </Text>
     </View>
   );
 }
@@ -210,22 +382,6 @@ export const REASON_ICON: Record<WeekPlanReason, IconName> = {
   client: "hourglass",
   other: "help-circle",
 };
-
-export function ReasonStamp({
-  item,
-}: {
-  item: Pick<WeekPlanItem, "status" | "reason_code">;
-}) {
-  const { t } = useTranslation();
-  if (!item.reason_code) return null;
-  return (
-    <Stamp
-      tone={item.status === "skipped" ? "negative" : "warning"}
-      icon={REASON_ICON[item.reason_code]}
-      label={t(`labor.weekPlan.reason.${item.reason_code}`)}
-    />
-  );
-}
 
 /** One reason at most. Pressing the chosen one again clears it. */
 export function ReasonChips({
@@ -307,10 +463,10 @@ export function WorkerAvatars({
   const more = ids.length - shown.length;
   const label =
     known.length === ids.length
-      ? t("labor.weekPlan.row.crewAria", {
+      ? t("labor.weekPlan.task.crewAria", {
           names: known.map((worker) => worker.name).join(", "),
         })
-      : t("labor.weekPlan.row.crewCountAria", { count: ids.length });
+      : t("labor.weekPlan.task.crewCountAria", { count: ids.length });
   return (
     <View
       testID={testID}
@@ -333,38 +489,6 @@ export function WorkerAvatars({
           +{more}
         </Text>
       ) : null}
-    </View>
-  );
-}
-
-// ---- A day's jobs as little squares ----
-
-/** One square per job, coloured by result. Decorative: the summary beside it says the same. */
-export function DayTicks({ statuses }: { statuses: WeekPlanStatus[] }) {
-  const tokens = useTokens();
-  if (statuses.length === 0) return null;
-  return (
-    <View
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-      className="flex-row flex-wrap items-center gap-[3px]"
-    >
-      {statuses.map((status, index) => {
-        const key = statusKey(status);
-        return (
-          <View
-            key={index}
-            style={{
-              width: 9,
-              height: 9,
-              borderRadius: 2,
-              ...(key === "todo"
-                ? { borderWidth: 1, borderColor: tokens.lineStrong }
-                : { backgroundColor: statusFill(key, tokens) }),
-            }}
-          />
-        );
-      })}
     </View>
   );
 }
@@ -392,6 +516,52 @@ export function PlanField({ className, multiline, ref, ...rest }: FieldProps) {
       autoCorrect={false}
       className={`min-h-[48px] rounded-[12px] border border-line-strong bg-card px-[14px] font-sans text-[16px] text-ink ${multiline ? "py-[12px]" : ""} ${className ?? ""}`}
       {...rest}
+    />
+  );
+}
+
+type QtyFieldProps = Omit<
+  FieldProps,
+  "value" | "onChangeText" | "onBlur" | "keyboardType"
+> & {
+  /** The saved quantity. */
+  value: number | null;
+  /** Each keystroke that leaves a quantity worth saving (null = emptied). */
+  onEdit: (value: number | null) => void;
+  /** The field was left: save now. */
+  onCommit?: () => void;
+};
+
+/**
+ * A quantity typed by hand ("3", "2,5"). While it has focus it shows what is being typed;
+ * something that is not a quantity is marked and never sent.
+ */
+export function QtyField({
+  value,
+  onEdit,
+  onCommit,
+  className,
+  ...rest
+}: QtyFieldProps) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const invalid = draft !== null && parseQty(draft) === undefined;
+  return (
+    <PlanField
+      {...rest}
+      keyboardType="decimal-pad"
+      selectTextOnFocus
+      className={`text-right font-mono ${invalid ? "border-negative" : ""} ${className ?? ""}`}
+      aria-invalid={invalid || undefined}
+      value={draft ?? (value === null ? "" : formatQuantity(value))}
+      onChangeText={(next) => {
+        setDraft(next);
+        const parsed = parseQty(next);
+        if (parsed !== undefined) onEdit(parsed);
+      }}
+      onBlur={() => {
+        setDraft(null);
+        onCommit?.();
+      }}
     />
   );
 }
@@ -446,7 +616,7 @@ export function DraftField({
 
 // ---- Layout ----
 
-/** A section's small caption: "Dự kiến", "Thực tế", "Tiến độ tuần 51". */
+/** A section's small caption: "Đánh giá", "Tổng kết tuần 51". */
 export function Cap({
   children,
   className,
@@ -477,14 +647,14 @@ export function OutlineAction({
 }: {
   label: string;
   icon?: IconName;
-  /** The icon after the label ("Lập kế hoạch tuần 52 →"). */
+  /** The icon after the label. */
   iconAfter?: boolean;
   onPress: () => void;
   disabled?: boolean;
   /** As wide as its label (a card header) instead of the whole row. */
   compact?: boolean;
   accessibilityLabel?: string;
-  /** Set on a toggle ("Ghi thực tế" ⇄ "Xong"). */
+  /** Set on a toggle. */
   selected?: boolean;
   testID?: string;
 }) {

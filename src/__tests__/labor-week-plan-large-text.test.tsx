@@ -1,26 +1,29 @@
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import { render, screen } from "@testing-library/react-native";
+import type { ReactNode } from "react";
 import { StyleSheet } from "react-native";
+import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import "@/i18n";
 import { BUTTON_MIN_HEIGHT } from "@/components/ui/button";
 import { WeekPlanProvider } from "@/features/labor/week-plan/week-plan-context";
 import type { WeekPlanContextValue } from "@/features/labor/week-plan/week-plan-context";
-import { TaskRow } from "@/features/labor/week-plan/week-plan-day-card";
-import { WeekStrip } from "@/features/labor/week-plan/week-plan-strip";
+import { OwnerRow } from "@/features/labor/week-plan/week-plan-owner-row";
+import { WeekSummary } from "@/features/labor/week-plan/week-plan-summary";
+import { TaskCard } from "@/features/labor/week-plan/week-plan-task-card";
 import type { WeekPlanItem } from "@/features/labor/week-plan/week-plan-types";
-import { groupByDay, weekDays } from "@/lib/labor/week-plan";
+import { weekDays } from "@/lib/labor/week-plan";
 
 /**
  * The weekly plan at large text (Android "Font size" 150 %, iOS larger text): nothing has a
- * fixed height that would cut its label, and the six day tiles, too narrow in one row for
- * "T5 17" at that size, go on two rows.
+ * fixed height that would cut its label, the day cells of a task and the day tiles of the
+ * summary go from three to two on a row, and every control stays a touch target.
  */
 let mockFontScale = 1;
 jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
   __esModule: true,
   default: () => ({
-    width: 360,
-    height: 780,
+    width: 390,
+    height: 844,
     scale: 3,
     fontScale: mockFontScale,
   }),
@@ -30,53 +33,87 @@ jest.mock("expo-secure-store", () => ({
   setItemAsync: jest.fn(async () => undefined),
 }));
 
+const MON = "2026-12-14";
 const TODAY = "2026-12-17";
-const JOB: WeekPlanItem = {
-  id: "i1",
-  project_id: "p1",
-  date: TODAY,
-  position: 0,
-  planned: "Lắp cửa sổ và cửa ra vào tầng 2, kiểm tra độ kín nước",
-  actual: null,
-  status: "skipped",
+const DAYS = weekDays(MON);
+
+const entry = (date: string, qty_actual: number | null) => ({
+  id: `e-${date}`,
+  date,
+  qty_actual,
   reason_code: null,
   reason_note: null,
+  note: null,
+});
+
+const JOB: WeekPlanItem = {
+  id: "t1",
+  project_id: "p1",
+  title: "Lắp cửa sổ và cửa ra vào tầng 2, kiểm tra độ kín nước",
+  kind: "site",
+  group: "doors",
+  start_date: MON,
+  planned_days: 2,
+  qty_planned: 5,
+  unit: "cửa",
   worker_ids: [],
-  unplanned: false,
-  carried_from: null,
+  status: "not_achieved",
+  reason_code: "materials",
+  reason_note: null,
+  position: 0,
+  entries: [
+    entry(MON, 1),
+    entry("2026-12-15", 1),
+    entry("2026-12-16", 1),
+    entry(TODAY, null),
+  ],
   updated_at: "2026-12-17T08:00:00+00:00",
 };
+const ERRAND: WeekPlanItem = {
+  ...JOB,
+  id: "o1",
+  kind: "owner",
+  title: "Đi stock đồ ở kho xa, mang theo hoá đơn và phiếu xuất kho",
+  status: "unrated",
+  reason_code: null,
+  entries: [entry(TODAY, null)],
+};
 
-function context(days: string[]): WeekPlanContextValue {
+function context(canEdit = true): WeekPlanContextValue {
   return {
     today: TODAY,
-    canEdit: true,
-    weekStart: days[0],
+    canEdit,
+    weekStart: MON,
     weekNumber: 51,
-    days,
-    byDay: groupByDay([JOB], days),
-    carriedFromWeek: () => null,
-    movedToWeek: () => null,
+    days: DAYS,
+    siteTasks: [JOB],
+    ownerTasks: [ERRAND],
     attendance: {},
     workersById: new Map(),
     editItem: jest.fn(),
-    commitItem: jest.fn(),
-    addItem: jest.fn(async () => null),
-    openSheet: jest.fn(),
+    logEntry: jest.fn(),
+    commit: jest.fn(),
+    openForm: jest.fn(),
+    addDay: jest.fn(),
+    removeDay: jest.fn(),
+    deleteItem: jest.fn(),
   };
 }
+
+/** The owner's day picker opens a sheet, which reads the safe area. */
+const INSETS = {
+  frame: { x: 0, y: 0, width: 390, height: 844 },
+  insets: { top: 47, left: 0, right: 0, bottom: 34 },
+};
+const inApp = (children: ReactNode, canEdit = true) => (
+  <SafeAreaProvider initialMetrics={INSETS}>
+    <WeekPlanProvider value={context(canEdit)}>{children}</WeekPlanProvider>
+  </SafeAreaProvider>
+);
 
 const flat = (testID: string) =>
   (StyleSheet.flatten(screen.getByTestId(testID).props.style as never) ??
     {}) as Record<string, unknown>;
-
-/** The tiles' row was measured: 330 dp wide inside the card. */
-async function measureTiles(day: string) {
-  const row = screen.getByTestId(`wp-tile-${day}`).parent;
-  await fireEvent(row!, "layout", {
-    nativeEvent: { layout: { width: 330, height: 60, x: 0, y: 0 } },
-  });
-}
 
 afterEach(() => {
   mockFontScale = 1;
@@ -84,64 +121,120 @@ afterEach(() => {
 
 describe("weekly plan at large text", () => {
   it.each([
-    // [text size, Sunday shown, tiles per row]
-    [1, false, 6],
-    [1, true, 7],
-    [1.5, false, 3],
-    [1.5, true, 4],
-    [2, false, 3],
+    // [text size, cells and tiles per row]
+    [1, 3],
+    [1.2, 3],
+    [1.5, 2],
+    [2, 2],
   ])(
-    "at %s× with Sunday %s puts %s day tiles on a row",
-    async (fontScale, sunday, perRow) => {
-      mockFontScale = fontScale;
-      const days = weekDays("2026-12-14", sunday);
+    "at %s× puts %s day cells and day tiles on a row",
+    async (scale, perRow) => {
+      mockFontScale = scale;
       await render(
-        <WeekPlanProvider value={context(days)}>
-          <WeekStrip onGoToDay={jest.fn()} />
-        </WeekPlanProvider>,
+        inApp(
+          <>
+            <WeekSummary />
+            <TaskCard item={JOB} />
+          </>,
+        ),
       );
-      await measureTiles(days[0]);
 
-      const gap = 6;
-      const width = flat(`wp-tile-${days[0]}`).width as number;
-      // `perRow` tiles and their gaps fit the row, one more would not.
-      expect(width * perRow + gap * (perRow - 1)).toBeLessThanOrEqual(330);
-      expect(width * (perRow + 1) + gap * perRow).toBeGreaterThan(330);
-      for (const day of days) {
-        const style = flat(`wp-tile-${day}`);
-        expect(style.width).toBe(width);
-        // Tall enough to tap, free to grow with the text.
-        expect(style.minHeight).toBe(BUTTON_MIN_HEIGHT.sm);
-        expect(style.height).toBeUndefined();
+      const share = `${100 / perRow}%`;
+      for (const day of JOB.entries.map((row) => row.date)) {
+        const slot = flat(`wp-cell-slot-${JOB.id}-${day}`);
+        expect(slot.width).toBe(share);
+        expect(slot.height).toBeUndefined();
+        expect(flat(`wp-cell-${JOB.id}-${day}`).height).toBeUndefined();
+      }
+      for (const day of DAYS) {
+        expect(flat(`wp-day-slot-${day}`).width).toBe(share);
+        expect(flat(`wp-day-${day}`).height).toBeUndefined();
       }
     },
   );
 
-  it("lets a job's line and its result buttons grow with the text", async () => {
+  it("lets a task's title, its rating buttons and its reasons grow with the text", async () => {
     mockFontScale = 1.5;
     await render(
-      <WeekPlanProvider value={context(weekDays("2026-12-14"))}>
-        <TaskRow item={JOB} editing />
-      </WeekPlanProvider>,
+      inApp(
+        <>
+          <TaskCard item={JOB} />
+        </>,
+      ),
     );
 
-    // The planned text wraps on as many lines as it needs.
+    // The title wraps on as many lines as it needs.
     expect(
-      screen.getByTestId("wp-row-planned-i1").props.numberOfLines,
+      screen.getByTestId(`wp-task-title-${JOB.id}`).props.numberOfLines,
     ).toBeUndefined();
-    for (const result of ["done", "partial", "skipped"]) {
-      const style = flat(`wp-status-i1-${result}`);
+    // Four ratings, two per row, each at least a touch target and free to grow.
+    for (const rating of [
+      "achieved",
+      "acceptable",
+      "not_achieved",
+      "skipped",
+    ]) {
+      const style = flat(`wp-rate-${JOB.id}-${rating}`);
+      expect(style.minHeight).toBeGreaterThanOrEqual(BUTTON_MIN_HEIGHT.sm);
+      expect(style.height).toBeUndefined();
+      expect(style.flexBasis).toBe("45%");
+      expect(style.flexGrow).toBe(1);
+    }
+    // The chosen rating is marked by more than its colour: a thicker edge.
+    expect(flat(`wp-rate-${JOB.id}-not_achieved`).borderWidth).toBe(2);
+    expect(flat(`wp-rate-${JOB.id}-achieved`).borderWidth).toBe(1);
+    // The reasons are chips that wrap, each a touch target.
+    for (const reason of ["materials", "weather", "other"]) {
+      const style = flat(`wp-rate-why-${JOB.id}-${reason}`);
       expect(style.minHeight).toBeGreaterThanOrEqual(BUTTON_MIN_HEIGHT.sm);
       expect(style.height).toBeUndefined();
     }
-    // The reasons are chips that wrap, each a touch target.
-    for (const reason of ["materials", "weather", "other"]) {
-      const style = flat(`wp-reason-i1-${reason}`);
-      expect(style.height).toBeUndefined();
-    }
-    expect(flat("wp-row-more-i1")).toMatchObject({
+    expect(flat(`wp-task-edit-${JOB.id}`)).toMatchObject({
       minWidth: BUTTON_MIN_HEIGHT.sm,
       minHeight: BUTTON_MIN_HEIGHT.sm,
     });
+    expect(flat(`wp-add-day-${JOB.id}`).minHeight).toBe(BUTTON_MIN_HEIGHT.sm);
+    expect(flat(`wp-why-${JOB.id}-${TODAY}`).minHeight).toBe(
+      BUTTON_MIN_HEIGHT.sm,
+    );
+  });
+
+  it("keeps the owner's row tappable and its title on as many lines as it needs", async () => {
+    mockFontScale = 1.5;
+    await render(
+      inApp(
+        <>
+          <OwnerRow onAdd={jest.fn(async () => null)} />
+        </>,
+      ),
+    );
+
+    expect(
+      screen.getByTestId(`wp-owner-title-${ERRAND.id}`).props.numberOfLines,
+    ).toBeUndefined();
+    const check = flat(`wp-owner-check-${ERRAND.id}`);
+    expect(check.minHeight).toBe(BUTTON_MIN_HEIGHT.sm);
+    expect(check.height).toBeUndefined();
+    expect(flat(`wp-owner-delete-${ERRAND.id}`)).toMatchObject({
+      minWidth: BUTTON_MIN_HEIGHT.sm,
+      minHeight: BUTTON_MIN_HEIGHT.sm,
+    });
+  });
+
+  it("shows a reader the rating as a mark, with no button to press", async () => {
+    await render(
+      inApp(
+        <>
+          <TaskCard item={JOB} />
+          <OwnerRow onAdd={jest.fn(async () => null)} />
+        </>,
+        false,
+      ),
+    );
+
+    expect(screen.getByTestId(`wp-status-${JOB.id}`)).toBeTruthy();
+    expect(screen.queryByTestId(`wp-rate-${JOB.id}`)).toBeNull();
+    expect(screen.queryByTestId(`wp-owner-check-${ERRAND.id}`)).toBeNull();
+    expect(screen.queryByTestId("wp-owner-input")).toBeNull();
   });
 });
