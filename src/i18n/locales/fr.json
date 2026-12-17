@@ -885,6 +885,10 @@
         "addDayAria": "Ajouter un jour à la tâche : {{task}}",
         "removeDay": "Retirer ce jour",
         "removeDayAria": "Retirer {{day}} de la tâche : {{task}}",
+        "removeDayConfirmTitle": "Retirer {{day}} ?",
+        "removeDayConfirmQty": "Tâche « {{task}} » : la quantité saisie ce jour-là ({{qty}}) sera perdue.",
+        "removeDayConfirmNote": "Tâche « {{task}} » : le motif et la note saisis ce jour-là seront perdus.",
+        "removeDayConfirm": "Retirer le jour",
         "startedOn": "Commencée le {{date}}",
         "continuesTo": "Se poursuit jusqu'au {{date}}",
         "crewAria": "Ouvriers : {{names}}",
@@ -944,6 +948,7 @@
         "cancel": "Annuler",
         "delete": "Supprimer la tâche",
         "confirmDelete": "Supprimer cette tâche ?",
+        "confirmDeleteQty": "{{qty}} saisi. Cette quantité sera perdue.",
         "errors": {
           "title": "Saisissez le nom de la tâche.",
           "qty": "La quantité doit être un nombre supérieur ou égal à 0.",

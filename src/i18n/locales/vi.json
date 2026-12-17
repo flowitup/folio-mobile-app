@@ -885,6 +885,10 @@
         "addDayAria": "Thêm ngày cho việc: {{task}}",
         "removeDay": "Bỏ ngày này",
         "removeDayAria": "Bỏ {{day}} khỏi việc: {{task}}",
+        "removeDayConfirmTitle": "Bỏ {{day}}?",
+        "removeDayConfirmQty": "Việc «{{task}}»: số lượng đã ghi ngày này ({{qty}}) sẽ mất.",
+        "removeDayConfirmNote": "Việc «{{task}}»: lý do và ghi chú đã ghi ngày này sẽ mất.",
+        "removeDayConfirm": "Bỏ ngày",
         "startedOn": "Bắt đầu từ {{date}}",
         "continuesTo": "Còn tiếp đến {{date}}",
         "crewAria": "Thợ: {{names}}",
@@ -944,6 +948,7 @@
         "cancel": "Hủy",
         "delete": "Xóa việc",
         "confirmDelete": "Xóa việc này?",
+        "confirmDeleteQty": "Đã ghi {{qty}}. Số lượng này sẽ mất.",
         "errors": {
           "title": "Nhập tên việc.",
           "qty": "Khối lượng phải là một số từ 0 trở lên.",

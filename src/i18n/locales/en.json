@@ -885,6 +885,10 @@
         "addDayAria": "Add a day to the task: {{task}}",
         "removeDay": "Remove this day",
         "removeDayAria": "Remove {{day}} from the task: {{task}}",
+        "removeDayConfirmTitle": "Remove {{day}}?",
+        "removeDayConfirmQty": "Task “{{task}}”: the quantity recorded that day ({{qty}}) will be lost.",
+        "removeDayConfirmNote": "Task “{{task}}”: the reason and note recorded that day will be lost.",
+        "removeDayConfirm": "Remove day",
         "startedOn": "Started on {{date}}",
         "continuesTo": "Continues until {{date}}",
         "crewAria": "Workers: {{names}}",
@@ -944,6 +948,7 @@
         "cancel": "Cancel",
         "delete": "Delete task",
         "confirmDelete": "Delete this task?",
+        "confirmDeleteQty": "{{qty}} recorded. This quantity will be lost.",
         "errors": {
           "title": "Enter the task name.",
           "qty": "The quantity must be a number, 0 or more.",

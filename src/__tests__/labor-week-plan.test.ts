@@ -5,6 +5,7 @@
 
 import {
   addDaysToDayKey,
+  dayHasRecord,
   dayRel,
   dayUnitTotals,
   deleteNeedsConfirm,
@@ -476,6 +477,18 @@ describe("the phone's own helpers", () => {
     expect(formatWeekRange("2026-12-28", "2027-01-02")).toBe(
       "28/12/2026 – 02/01/2027",
     );
+  });
+
+  it("asks before taking off a day that has a quantity, a reason or a note", () => {
+    const [empty] = entries([MON]);
+    expect(dayHasRecord(empty)).toBe(false);
+    expect(dayHasRecord({ ...empty, reason_note: "  ", note: "" })).toBe(false);
+    // 0 was typed: it is a record ("nothing done that day"), not an empty day.
+    expect(dayHasRecord({ ...empty, qty_actual: 0 })).toBe(true);
+    expect(dayHasRecord({ ...empty, qty_actual: 2.5 })).toBe(true);
+    expect(dayHasRecord({ ...empty, reason_code: "weather" })).toBe(true);
+    expect(dayHasRecord({ ...empty, reason_note: "mưa" })).toBe(true);
+    expect(dayHasRecord({ ...empty, note: "thiếu xi măng" })).toBe(true);
   });
 
   it("asks before deleting a task that has something logged", () => {

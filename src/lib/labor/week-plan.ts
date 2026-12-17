@@ -467,6 +467,24 @@ export function toggleWorker(
   return [...next].sort((a, b) => rank(a) - rank(b));
 }
 
+/**
+ * Something was written on that day (a quantity, even 0, a reason or a note): taking the day
+ * off the task loses it, so it is not done on one tap.
+ */
+export function dayHasRecord(
+  entry: Pick<
+    WeekPlanEntry,
+    "qty_actual" | "reason_code" | "reason_note" | "note"
+  >,
+): boolean {
+  return (
+    entry.qty_actual !== null ||
+    Boolean(entry.reason_code) ||
+    Boolean(entry.reason_note?.trim()) ||
+    Boolean(entry.note?.trim())
+  );
+}
+
 /** A task with something logged on it (a rating, a quantity, more than one day) is not deleted on one tap. */
 export function deleteNeedsConfirm(
   item: Pick<WeekPlanItem, "status" | "entries">,

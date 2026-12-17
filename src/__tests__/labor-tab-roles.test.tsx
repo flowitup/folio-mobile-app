@@ -319,16 +319,27 @@ describe("labor tab · member without labor or pay access, linked to no worker",
     });
   });
 
-  it("says the area is reserved instead of drawing an empty site, and offers no export", async () => {
+  it("opens on the weekly plan and says every other segment is reserved, with no export", async () => {
     mockWorkers = [];
     await renderWithProviders(<LaborTab />);
 
+    // The weekly plan is the one thing a member reads here (project:read).
+    expect(await screen.findByTestId("week-plan")).toBeTruthy();
+    expect(screen.getByTestId("labor-title")).toBeTruthy();
+    expect(screen.queryByTestId("restricted-area")).toBeNull();
+    expect(screen.queryByTestId("labor-tab-overview")).toBeNull();
+
+    // Chấm công is reserved instead of drawn as an empty site.
+    await fireEvent.press(screen.getByTestId("labor-tab-calendar"));
     expect(await screen.findByTestId("restricted-area")).toHaveTextContent(
       containing(i18n.t("labor.restricted.title")),
     );
-    expect(screen.queryByTestId("labor-title")).toBeNull();
+    expect(screen.queryByTestId("week-plan")).toBeNull();
     expect(screen.queryByTestId("labor-export")).toBeNull();
-    expect(screen.queryByTestId("labor-tab-calendar")).toBeNull();
+    expect(screen.queryByTestId("attendance-calendar-block")).toBeNull();
+    expect(
+      callsTo(mockGet, "/api/v1/projects/{project_id}/labor-entries"),
+    ).toHaveLength(0);
   });
 });
 
