@@ -30,7 +30,11 @@ function withAlpha(color: string, alpha: number): string {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
-function fadeStyle(side: "left" | "right", color: string): ViewStyle {
+/** The gradient of one edge fade: transparent on the inside, `color` at the edge. */
+export function edgeFadeStyle(
+  side: "left" | "right",
+  color: string,
+): ViewStyle {
   const gradient = `linear-gradient(${side === "right" ? "90deg" : "270deg"}, ${withAlpha(color, 0)} 0%, ${color} 100%)`;
   // RN 0.86 draws CSS gradients through `experimental_backgroundImage`; the browser build takes
   // the CSS property itself.
@@ -93,7 +97,7 @@ export function EdgeFadeScrollView({
             className="absolute bottom-0 top-0"
             style={[
               { width: EDGE_FADE_WIDTH, [side]: 0 },
-              fadeStyle(side, fadeColor),
+              edgeFadeStyle(side, fadeColor),
             ]}
           />
         ) : null,

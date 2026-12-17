@@ -1,54 +1,100 @@
 /**
- * Weekly labor plan rules: ISO weeks on calendar-day keys, the week's figures, grouping by
- * day, unfinished jobs and their carry-over links. The same cases as the web's
- * src/lib/labor/__tests__/week-plan.test.ts, plus the helpers only the app has.
+ * Weekly labor plan rules (v2): ISO weeks on calendar-day keys, a task's
+ * total over its days, the star, the "late" label, and the week's figures.
  */
 
 import {
   addDaysToDayKey,
-  carriedTargets,
-  countItems,
   dayRel,
+  dayUnitTotals,
   deleteNeedsConfirm,
+  delayInfo,
   dowKey,
+  entryOn,
   fetchWindow,
   formatWeekRange,
-  groupByDay,
+  groupColor,
+  groupOptions,
+  isDefaultGroup,
+  isOverPlan,
   isoWeekNumber,
   isoWeekday,
-  isUnfinished,
-  itemsOfDays,
+  nextDayToAdd,
+  parseQty,
   presentByDay,
-  reasonTally,
-  statusKey,
+  progressRatio,
+  siteTasksOnDay,
   sundayOf,
+  taskDays,
+  tasksOfWeek,
   toggleWorker,
-  unfinishedItems,
+  totalActual,
   weekDays,
   weekRel,
   weekStartOf,
+  weekSummary,
 } from "@/lib/labor/week-plan";
-import type { WeekPlanItem } from "@/features/labor/week-plan/week-plan-types";
+import type {
+  WeekPlanEntry,
+  WeekPlanItem,
+} from "@/features/labor/week-plan/week-plan-types";
+
+const MON = "2026-12-14";
+const TUE = "2026-12-15";
+const WED = "2026-12-16";
+const THU = "2026-12-17";
+const FRI = "2026-12-18";
+const SAT = "2026-12-19";
+const WEEK = [MON, TUE, WED, THU, FRI, SAT];
 
 let seq = 0;
-function item(overrides: Partial<WeekPlanItem> = {}): WeekPlanItem {
-  seq += 1;
+
+/** Days of a task as `[date, quantity?, reason?]`. */
+function entries(
+  ...days: [string, (number | null)?, WeekPlanEntry["reason_code"]?][]
+): WeekPlanEntry[] {
+  return days.map(([date, qty_actual = null, reason_code = null]) => ({
+    id: `e-${++seq}`,
+    date,
+    qty_actual,
+    reason_code,
+    reason_note: null,
+    note: null,
+  }));
+}
+
+function task(overrides: Partial<WeekPlanItem> = {}): WeekPlanItem {
+  const days = overrides.entries ?? entries([MON]);
   return {
-    id: `i${seq}`,
+    id: `t-${++seq}`,
     project_id: "p1",
-    date: "2026-12-14",
-    position: seq,
-    planned: `job ${seq}`,
-    actual: null,
-    status: "planned",
+    title: "Lắp cửa",
+    kind: "site",
+    group: null,
+    start_date: days[0].date,
+    planned_days: null,
+    qty_planned: null,
+    unit: null,
+    worker_ids: [],
+    status: "unrated",
     reason_code: null,
     reason_note: null,
-    worker_ids: [],
-    unplanned: false,
-    carried_from: null,
-    updated_at: "2026-12-14T08:00:00+00:00",
+    position: 0,
+    updated_at: "2026-12-14T08:00:00Z",
     ...overrides,
+    entries: days,
   };
+}
+
+/** The spec's example: 5 doors foreseen in 2 days; a third day was added and only 3 are done. */
+function lateDoors(overrides: Partial<WeekPlanItem> = {}): WeekPlanItem {
+  return task({
+    planned_days: 2,
+    qty_planned: 5,
+    unit: "cửa",
+    entries: entries([MON, 2], [TUE, 1, "materials"], [WED]),
+    ...overrides,
+  });
 }
 
 describe("weeks on calendar-day keys", () => {
@@ -123,119 +169,262 @@ describe("weeks on calendar-day keys", () => {
     expect(weekRel(weekDays("2026-12-14", true), "2026-12-20")).toBe("current");
   });
 
-  it("reads the week before, the week and the week after in one call of at most 31 days", () => {
+  it("reads the week shown, Monday to Sunday, in one call", () => {
     expect(fetchWindow("2026-12-14")).toEqual({
-      from: "2026-12-07",
-      to: "2026-12-27",
+      from: "2026-12-14",
+      to: "2026-12-20",
     });
   });
 });
 
-describe("the week's figures", () => {
-  it("counts each status, 'planned' as still to log", () => {
-    const counts = countItems([
-      item({ status: "done" }),
-      item({ status: "done" }),
-      item({ status: "partial" }),
-      item({ status: "skipped" }),
-      item({ status: "planned" }),
-      item({ status: "planned" }),
-      item({ status: "planned" }),
-    ]);
-    expect(counts).toEqual({
-      done: 2,
-      partial: 1,
-      skipped: 1,
-      todo: 3,
-      total: 7,
-    });
-    expect(countItems([])).toEqual({
-      done: 0,
-      partial: 0,
-      skipped: 0,
-      todo: 0,
-      total: 0,
-    });
+describe("quantities: the total is the sum of the days", () => {
+  it("adds the days and ignores days without a quantity", () => {
+    const item = task({ entries: entries([MON, 2], [TUE], [WED, 1.5]) });
+    expect(totalActual(item)).toBe(3.5);
+    expect(taskDays(item)).toEqual([MON, TUE, WED]);
+    expect(entryOn(item, WED)?.qty_actual).toBe(1.5);
+    expect(entryOn(item, THU)).toBeUndefined();
   });
 
-  it("tallies the reasons of unfinished jobs only, most frequent first", () => {
-    const tally = reasonTally([
-      item({ status: "skipped", reason_code: "weather" }),
-      item({ status: "partial", reason_code: "materials" }),
-      item({ status: "skipped", reason_code: "materials" }),
-      // A reason kept on a job later marked done does not count.
-      item({ status: "done", reason_code: "client" }),
-      item({ status: "partial", reason_code: null }),
-    ]);
-    expect(tally).toEqual([
-      { reason: "materials", count: 2 },
-      { reason: "weather", count: 1 },
-    ]);
+  it("is null, not zero, when nothing was logged", () => {
+    expect(totalActual(task())).toBeNull();
+    expect(totalActual(task({ entries: entries([MON, 0]) }))).toBe(0);
   });
-});
 
-describe("grouping by day", () => {
-  it("groups the items of the shown days in each day's order", () => {
-    const days = weekDays("2026-12-14");
-    const a = item({ date: "2026-12-15", position: 2 });
-    const b = item({ date: "2026-12-15", position: 0 });
-    const c = item({ date: "2026-12-14", position: 0 });
-    const sunday = item({ date: "2026-12-20" });
-    const nextWeek = item({ date: "2026-12-21" });
+  it("does not carry float dust", () => {
+    expect(
+      totalActual(task({ entries: entries([MON, 0.1], [TUE, 0.2]) })),
+    ).toBe(0.3);
+  });
 
-    const byDay = groupByDay([a, b, c, sunday, nextWeek], days);
-    expect(Object.keys(byDay)).toEqual(days);
-    expect(byDay["2026-12-14"]).toEqual([c]);
-    expect(byDay["2026-12-15"]).toEqual([b, a]);
-    expect(byDay["2026-12-16"]).toEqual([]);
+  it("gives the star only when more than planned was done", () => {
+    expect(
+      isOverPlan(
+        task({ qty_planned: 5, entries: entries([MON, 3], [TUE, 3]) }),
+      ),
+    ).toBe(true);
+    expect(
+      isOverPlan(task({ qty_planned: 5, entries: entries([MON, 5]) })),
+    ).toBe(false);
+    expect(isOverPlan(task({ qty_planned: 5 }))).toBe(false);
+    // No planned quantity: nothing to exceed.
+    expect(isOverPlan(task({ entries: entries([MON, 9]) }))).toBe(false);
+  });
 
-    expect(itemsOfDays([a, b, c, sunday, nextWeek], days)).toEqual([c, b, a]);
-    expect(itemsOfDays([a, sunday], weekDays("2026-12-14", true))).toEqual([
-      a,
-      sunday,
-    ]);
+  it("fills the progress bar from 0 to 1 and no further", () => {
+    expect(
+      progressRatio(task({ qty_planned: 5, entries: entries([MON, 3]) })),
+    ).toBe(0.6);
+    expect(
+      progressRatio(task({ qty_planned: 5, entries: entries([MON, 6]) })),
+    ).toBe(1);
+    expect(progressRatio(task({ qty_planned: 5 }))).toBe(0);
+    expect(progressRatio(task({ entries: entries([MON, 3]) }))).toBeNull();
+    expect(
+      progressRatio(task({ qty_planned: 0, entries: entries([MON, 1]) })),
+    ).toBe(1);
+  });
+
+  it("reads a typed quantity with a comma or a point", () => {
+    expect(parseQty("3")).toBe(3);
+    expect(parseQty(" 2,5 ")).toBe(2.5);
+    expect(parseQty("0.125")).toBe(0.125);
+    expect(parseQty("")).toBeNull();
+    expect(parseQty("   ")).toBeNull();
+    expect(parseQty("abc")).toBeUndefined();
+    expect(parseQty("-2")).toBeUndefined();
+    expect(parseQty("1.2.3")).toBeUndefined();
   });
 });
 
-describe("unfinished jobs and carry-over", () => {
-  it("calls a job unfinished when it is partial or skipped", () => {
-    expect(isUnfinished("partial")).toBe(true);
-    expect(isUnfinished("skipped")).toBe(true);
-    expect(isUnfinished("done")).toBe(false);
-    expect(isUnfinished("planned")).toBe(false);
+describe("late against what was foreseen", () => {
+  it("is late when it runs on more days than foreseen and the quantity is not reached", () => {
+    expect(delayInfo(lateDoors(), WED)).toEqual({
+      day: WED,
+      total: 3,
+      planned: 5,
+      unit: "cửa",
+      reason: "materials",
+      reasonNote: null,
+    });
   });
 
-  it("lists a week's unfinished jobs, without the ones already carried over", () => {
-    const days = weekDays("2026-12-14");
-    const wiring = item({
-      date: "2026-12-15",
-      status: "partial",
-      reason_code: "drawings",
+  it("speaks of the latest day reached, and of the latest reason up to it", () => {
+    const item = lateDoors({
+      entries: entries(
+        [MON, 2, "weather"],
+        [TUE, 1, "materials"],
+        [WED],
+        [THU, null, "labor"],
+      ),
     });
-    const slab = item({
-      date: "2026-12-16",
-      status: "skipped",
-      reason_code: "weather",
+    // Tuesday evening: Wednesday and Thursday are still to come.
+    expect(delayInfo(item, TUE)).toMatchObject({
+      day: TUE,
+      reason: "materials",
     });
-    const vmc = item({
-      date: "2026-12-17",
-      status: "skipped",
-      reason_code: "materials",
-    });
-    const done = item({ date: "2026-12-14", status: "done" });
-    const todo = item({ date: "2026-12-18" });
-    // The slab was already carried to next Monday.
-    const slabAgain = item({ date: "2026-12-21", carried_from: slab.id });
-    const all = [wiring, slab, vmc, done, todo, slabAgain];
+    expect(delayInfo(item, FRI)).toMatchObject({ day: THU, reason: "labor" });
+    // Seen before the task even starts: the last day of the task.
+    expect(delayInfo(item, "2026-12-01")).toMatchObject({ day: THU });
+  });
 
-    expect(unfinishedItems(all, days).map((i) => i.id)).toEqual([
-      wiring.id,
-      vmc.id,
+  it("has no reason to show when none was given", () => {
+    expect(
+      delayInfo(lateDoors({ entries: entries([MON, 2], [TUE, 1], [WED]) }), WED)
+        ?.reason,
+    ).toBeNull();
+  });
+
+  it("is not late within the foreseen days, once the quantity is reached, or without both figures", () => {
+    expect(
+      delayInfo(lateDoors({ entries: entries([MON, 2], [TUE, 1]) }), WED),
+    ).toBeNull();
+    expect(
+      delayInfo(
+        lateDoors({ entries: entries([MON, 2], [TUE, 1], [WED, 2]) }),
+        WED,
+      ),
+    ).toBeNull();
+    expect(delayInfo(lateDoors({ planned_days: null }), WED)).toBeNull();
+    expect(delayInfo(lateDoors({ qty_planned: null }), WED)).toBeNull();
+  });
+
+  it("does not call a task that was not done, or an owner task, late", () => {
+    expect(delayInfo(lateDoors({ status: "skipped" }), WED)).toBeNull();
+    expect(delayInfo(lateDoors({ kind: "owner" }), WED)).toBeNull();
+    // The rating does not hide the fact otherwise.
+    expect(delayInfo(lateDoors({ status: "acceptable" }), WED)).not.toBeNull();
+  });
+});
+
+describe("the week", () => {
+  it("shows a task in every week one of its days falls in, by start date", () => {
+    const spanning = task({
+      title: "Ốp lát",
+      entries: entries([SAT], ["2026-12-21"]),
+    });
+    const early = task({ title: "Sơn", entries: entries([TUE]) });
+    const mine = task({ kind: "owner", title: "Đi stock" });
+    const other = task({ entries: entries(["2026-12-28"]) });
+    const items = [spanning, early, mine, other];
+    expect(tasksOfWeek(items, WEEK, "site").map((i) => i.title)).toEqual([
+      "Sơn",
+      "Ốp lát",
     ]);
-    expect(carriedTargets(all).get(slab.id)).toBe(slabAgain);
-    expect(carriedTargets(all).has(vmc.id)).toBe(false);
-    // Nothing is unfinished in a week that has not started.
-    expect(unfinishedItems(all, weekDays("2026-12-21"))).toEqual([]);
+    expect(
+      tasksOfWeek(items, weekDays("2026-12-21"), "site").map((i) => i.title),
+    ).toEqual(["Ốp lát"]);
+    expect(tasksOfWeek(items, WEEK, "owner").map((i) => i.title)).toEqual([
+      "Đi stock",
+    ]);
+  });
+
+  it("finds the other site tasks already on a day", () => {
+    const a = task({ title: "A", entries: entries([MON], [TUE]) });
+    const b = task({ title: "B", entries: entries([WED]) });
+    const mine = task({ kind: "owner", entries: entries([WED]) });
+    expect(siteTasksOnDay([a, b, mine], WED, a.id).map((i) => i.title)).toEqual(
+      ["B"],
+    );
+    expect(siteTasksOnDay([a, b, mine], WED, b.id)).toEqual([]);
+    expect(siteTasksOnDay([a, b, mine], THU, a.id)).toEqual([]);
+  });
+
+  it("offers the day after the last one, skipping Sunday unless the week works on Sundays", () => {
+    expect(nextDayToAdd(task({ entries: entries([MON], [TUE]) }))).toBe(WED);
+    expect(nextDayToAdd(task({ entries: entries([SAT]) }))).toBe("2026-12-21");
+    expect(nextDayToAdd(task({ entries: entries([SAT]) }), true)).toBe(
+      "2026-12-20",
+    );
+  });
+
+  it("totals a day unit by unit and never adds different units", () => {
+    const items = [
+      task({ unit: "cửa", entries: entries([WED, 3]) }),
+      task({ unit: "Cửa ", entries: entries([WED, 1]) }),
+      task({ unit: "m²", entries: entries([WED, 12.5]) }),
+      task({ unit: "m²", entries: entries([WED]) }),
+      task({ unit: null, entries: entries([WED, 2]) }),
+      task({ unit: "cửa", entries: entries([THU, 9]) }),
+    ];
+    expect(dayUnitTotals(items, WED)).toEqual([
+      { unit: "cửa", planned: 0, actual: 4 },
+      { unit: "m²", planned: 0, actual: 12.5 },
+      { unit: "", planned: 0, actual: 2 },
+    ]);
+    expect(dayUnitTotals(items, FRI)).toEqual([]);
+  });
+
+  it("sums the week: planned and done per unit, ratings, late tasks, stars, owner tasks", () => {
+    const items = [
+      lateDoors({ status: "not_achieved" }),
+      task({
+        unit: "cửa",
+        qty_planned: 2,
+        status: "achieved",
+        entries: entries([THU, 3]),
+      }),
+      task({
+        unit: "m²",
+        qty_planned: 40,
+        status: "acceptable",
+        entries: entries([MON, 10], [TUE, 12.5]),
+      }),
+      task({ title: "Dọn dẹp", status: "skipped" }),
+      task({ title: "Chưa chấm" }),
+      task({ kind: "owner", status: "achieved" }),
+      task({ kind: "owner" }),
+      task({
+        unit: "cửa",
+        qty_planned: 100,
+        entries: entries(["2026-12-28", 1]),
+      }),
+    ];
+    expect(weekSummary(items, WEEK, WED)).toEqual({
+      tasks: 5,
+      units: [
+        { unit: "cửa", planned: 7, actual: 6 },
+        { unit: "m²", planned: 40, actual: 22.5 },
+      ],
+      ratings: {
+        unrated: 1,
+        achieved: 1,
+        acceptable: 1,
+        not_achieved: 1,
+        skipped: 1,
+      },
+      delayed: 1,
+      stars: 1,
+      owner: { total: 2, done: 1 },
+    });
+  });
+});
+
+describe("groups", () => {
+  it("knows the default groups and gives each a fixed colour", () => {
+    expect(isDefaultGroup("doors")).toBe(true);
+    expect(isDefaultGroup("Mái tôn")).toBe(false);
+    expect(isDefaultGroup(null)).toBe(false);
+    expect(groupColor("doors")).not.toBe(groupColor("paint"));
+  });
+
+  it("gives a custom group a colour that depends only on its name", () => {
+    expect(groupColor("Mái tôn")).toBe(groupColor(" mái tôn "));
+    expect(groupColor("Mái tôn")).toMatch(/^#[0-9a-f]{6}$/);
+  });
+
+  it("offers the defaults first, then the project's own groups once each", () => {
+    expect(
+      groupOptions(["Mái tôn", "doors", null, "Bếp"], ["mái tôn", " "]),
+    ).toEqual([
+      "doors",
+      "plumbing_electric",
+      "paint",
+      "finishing",
+      "other",
+      "Bếp",
+      "Mái tôn",
+    ]);
   });
 });
 
@@ -263,48 +452,38 @@ describe("attendance, read only", () => {
   });
 });
 
-describe("helpers of the app", () => {
-  it("steps a day key by calendar days, across months, years and leap days", () => {
-    expect(addDaysToDayKey("2026-12-14", 7)).toBe("2026-12-21");
-    expect(addDaysToDayKey("2026-12-28", 6)).toBe("2027-01-03");
-    expect(addDaysToDayKey("2026-03-01", -1)).toBe("2026-02-28");
-    expect(addDaysToDayKey("2028-02-28", 1)).toBe("2028-02-29");
-    expect(addDaysToDayKey("2026-12-14", 0)).toBe("2026-12-14");
+describe("the phone's own helpers", () => {
+  it("adds days across a month and a year", () => {
+    expect(addDaysToDayKey("2026-12-31", 1)).toBe("2027-01-01");
+    expect(addDaysToDayKey("2027-03-01", -1)).toBe("2027-02-28");
+    expect(addDaysToDayKey(MON, 7)).toBe("2026-12-21");
   });
 
-  it("names a day's weekday message key", () => {
-    expect(weekDays("2026-12-14", true).map(dowKey)).toEqual([
+  it("names the weekday of a day for the messages", () => {
+    expect(WEEK.map(dowKey)).toEqual([
       "mon",
       "tue",
       "wed",
       "thu",
       "fri",
       "sat",
-      "sun",
     ]);
+    expect(dowKey("2026-12-20")).toBe("sun");
   });
 
-  it("names the figure a status counts in", () => {
-    expect(statusKey("planned")).toBe("todo");
-    expect(statusKey("done")).toBe("done");
-    expect(statusKey("partial")).toBe("partial");
-    expect(statusKey("skipped")).toBe("skipped");
-  });
-
-  it("asks before deleting a job only once something was logged on it", () => {
-    expect(deleteNeedsConfirm(item())).toBe(false);
-    expect(deleteNeedsConfirm(item({ actual: "" }))).toBe(false);
-    expect(deleteNeedsConfirm(item({ actual: "half the wall" }))).toBe(true);
-    expect(deleteNeedsConfirm(item({ status: "done" }))).toBe(true);
-    expect(deleteNeedsConfirm(item({ status: "skipped" }))).toBe(true);
-  });
-
-  it("writes a week's range with one year, or two when the week crosses years", () => {
-    expect(formatWeekRange("2026-12-14", "2026-12-19")).toBe(
-      "14/12 – 19/12/2026",
-    );
+  it("writes the week's range, with both years when it spans two", () => {
+    expect(formatWeekRange(MON, SAT)).toBe("14/12 – 19/12/2026");
     expect(formatWeekRange("2026-12-28", "2027-01-02")).toBe(
       "28/12/2026 – 02/01/2027",
+    );
+  });
+
+  it("asks before deleting a task that has something logged", () => {
+    expect(deleteNeedsConfirm(task())).toBe(false);
+    expect(deleteNeedsConfirm(task({ status: "achieved" }))).toBe(true);
+    expect(deleteNeedsConfirm(task({ entries: entries([MON, 0]) }))).toBe(true);
+    expect(deleteNeedsConfirm(task({ entries: entries([MON], [TUE]) }))).toBe(
+      true,
     );
   });
 });

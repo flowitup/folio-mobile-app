@@ -5,11 +5,12 @@
 // outside the package's "exports" map: the version is pinned exactly, the types come from
 // `lucide-icons.d.ts`, Jest maps them to the package's CommonJS build (package.json).
 import ArrowLeft from "lucide-react-native/dist/esm/icons/arrow-left.mjs";
-import ArrowRight from "lucide-react-native/dist/esm/icons/arrow-right.mjs";
 import BadgeEuro from "lucide-react-native/dist/esm/icons/badge-euro.mjs";
+import Ban from "lucide-react-native/dist/esm/icons/ban.mjs";
 import Bell from "lucide-react-native/dist/esm/icons/bell.mjs";
 import Calculator from "lucide-react-native/dist/esm/icons/calculator.mjs";
 import Calendar from "lucide-react-native/dist/esm/icons/calendar.mjs";
+import CalendarPlus from "lucide-react-native/dist/esm/icons/calendar-plus.mjs";
 import Camera from "lucide-react-native/dist/esm/icons/camera.mjs";
 import Check from "lucide-react-native/dist/esm/icons/check.mjs";
 import ChevronDown from "lucide-react-native/dist/esm/icons/chevron-down.mjs";
@@ -25,8 +26,6 @@ import CloudOff from "lucide-react-native/dist/esm/icons/cloud-off.mjs";
 import CloudRain from "lucide-react-native/dist/esm/icons/cloud-rain.mjs";
 import CloudSnow from "lucide-react-native/dist/esm/icons/cloud-snow.mjs";
 import Contrast from "lucide-react-native/dist/esm/icons/contrast.mjs";
-import Copy from "lucide-react-native/dist/esm/icons/copy.mjs";
-import CornerUpRight from "lucide-react-native/dist/esm/icons/corner-up-right.mjs";
 import CreditCard from "lucide-react-native/dist/esm/icons/credit-card.mjs";
 import Download from "lucide-react-native/dist/esm/icons/download.mjs";
 import Ellipsis from "lucide-react-native/dist/esm/icons/ellipsis.mjs";
@@ -92,18 +91,19 @@ export const ICONS = {
   "alert-circle": CircleAlert,
   "alert-triangle": TriangleAlert,
   "arrow-left": ArrowLeft, // back: help sheet, screen headers, chat, invoice, sign-in (Q-5)
-  "arrow-right": ArrowRight, // weekly plan: planned → actual, "plan next week"
   "badge-euro": BadgeEuro, // menu "Hoàn tiền" (Q-4)
+  ban: Ban, // weekly plan rating "Không làm", as the web
   bell: Bell,
   box: Package, // weekly plan reason "Thiếu vật tư", as the web ("package" is the library)
   calendar: Calendar, // worker tab "Chấm công" (Q-1)
+  "calendar-plus": CalendarPlus, // weekly plan "Thêm ngày", as the web
   camera: Camera,
   check: Check,
   "check-square": SquareCheckBig, // today's picture; the Kế hoạch tabs use "square-kanban"
   "chevron-down": ChevronDown,
   "chevron-left": ChevronLeft, // previous month or day (Q-5)
   "chevron-right": ChevronRight,
-  "circle-dashed": CircleDashed, // weekly plan: a job with nothing logged yet
+  "circle-dashed": CircleDashed, // weekly plan: a task not rated yet
   clipboard: Calculator, // menu "Dự toán", as the web
   cloud: Cloud,
   "cloud-drizzle": CloudDrizzle,
@@ -111,9 +111,7 @@ export const ICONS = {
   "cloud-off": CloudOff,
   "cloud-rain": CloudRain,
   "cloud-snow": CloudSnow,
-  contrast: Contrast, // weekly plan result "Dở dang", as the web
-  copy: Copy, // weekly plan: repeat a job on the next day
-  "corner-up-right": CornerUpRight, // weekly plan: a job carried to another week
+  contrast: Contrast, // weekly plan rating "Tạm được", as the web
   "credit-card": CreditCard,
   download: Download,
   "edit-3": Pencil, // the "Sửa" action, as the web (Q-3)

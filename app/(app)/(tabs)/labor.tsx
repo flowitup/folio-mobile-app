@@ -498,8 +498,10 @@ function LaborTabContent() {
               />
             )}
           </View>
+          {/* Five segments do not fit 390 pt: one line that scrolls (faded edge), never two. */}
           <Segmented<Segment>
             testID="labor-tab"
+            overflow="scroll"
             value={segment}
             onChange={setSegment}
             options={segments.map((value) => ({

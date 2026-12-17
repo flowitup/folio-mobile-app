@@ -1,7 +1,8 @@
 /**
- * "Kế hoạch tuần": the weekly labor plan of a project, day by day, planned against actual.
- * Two views on the phone: tracking (log each day) and planning (type the jobs of each day).
- * The web's A4 sheet is not drawn here.
+ * "Kế hoạch tuần": the weekly labor plan of a project. A task is created once and runs over
+ * several days; each day takes the quantity done that day; the task is rated by hand, once.
+ * One view on the phone: the week's summary, the owner's own tasks, then one card per task of
+ * the crew. The web's A4 sheet is not drawn here.
  *
  * A manager (project:manage_labor) writes; everyone else only reads. Attendance is shown (how
  * many workers were on site) but never written from here.
@@ -10,10 +11,9 @@
 import type { BottomSheetModal } from "@gorhom/bottom-sheet";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, Switch, Text, View } from "react-native";
 
-import { BUTTON_MIN_HEIGHT } from "@/components/ui/button";
-import { Segmented } from "@/components/ui/chip";
+import { Button, BUTTON_MIN_HEIGHT } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Icon } from "@/components/ui/icon";
 import { ErrorState } from "@/components/ui/primitives";
@@ -25,15 +25,16 @@ import type { Worker } from "@/features/labor/labor-types";
 import { businessToday, formatDayMonth } from "@/lib/format/date";
 import {
   addDaysToDayKey,
-  carriedTargets,
   deleteNeedsConfirm,
   dowKey,
   formatWeekRange,
-  groupByDay,
+  groupOptions,
   isoWeekNumber,
+  nextDayToAdd,
   presentByDay,
+  siteTasksOnDay,
   sundayOf,
-  unfinishedItems,
+  tasksOfWeek,
   weekDays,
   weekRel,
   weekStartOf,
@@ -44,25 +45,25 @@ import { useTokens } from "@/theme/tokens";
 
 import { useSundayPrefs } from "./sunday-prefs";
 import { useWeekPlan } from "./use-week-plan";
-import { ReasonsCard, UnfinishedCard } from "./week-plan-carry";
+import { AddDayDialog } from "./week-plan-add-day-dialog";
+import type { AddDayQuestion } from "./week-plan-add-day-dialog";
 import { WeekPlanProvider } from "./week-plan-context";
 import type {
   Attendance,
   PlanWorker,
   WeekPlanContextValue,
 } from "./week-plan-context";
-import { DayCard, usePlannedLabel } from "./week-plan-day-card";
-import { ItemSheet } from "./week-plan-item-sheet";
+import { OwnerRow } from "./week-plan-owner-row";
 import { Stamp } from "./week-plan-parts";
-import { PlanView } from "./week-plan-plan-view";
-import { WeekStrip } from "./week-plan-strip";
-import type { WeekPlanItem } from "./week-plan-types";
+import { WeekSummary } from "./week-plan-summary";
+import { TaskCard } from "./week-plan-task-card";
+import { TaskSheet } from "./week-plan-task-sheet";
+import type { TaskFormTarget } from "./week-plan-task-sheet";
+import type {
+  CreateWeekPlanItemPayload,
+  WeekPlanItem,
+} from "./week-plan-types";
 
-export type WeekPlanView = "track" | "plan";
-const VIEWS: WeekPlanView[] = ["track", "plan"];
-
-/** Room kept above a day card when a tile of the week strip scrolls to it. */
-const DAY_SCROLL_MARGIN = 8;
 /** Statuses of a failed save whose own message says more than "not saved". */
 const SPOKEN_STATUSES = new Set([403, 404, 429]);
 
@@ -72,7 +73,7 @@ interface WeekPlanTabProps {
   canEdit: boolean;
   /** Sees the whole site's labor (manage_labor or view_pay): all workers and attendance. */
   fullView: boolean;
-  /** The labor tab's workers, inactive ones included (a job may still name them). */
+  /** The labor tab's workers, inactive ones included (a task may still name them). */
   workers: Worker[];
   colorOf: (workerId: string) => string;
   roleOf: (workerId: string) => string | null;
@@ -91,27 +92,16 @@ export function WeekPlanTab({
 }: WeekPlanTabProps) {
   const { t, i18n } = useTranslation();
   const tokens = useTokens();
-  const plannedLabel = usePlannedLabel();
 
   // The business's day (Paris), as the overview and the expenses tab: a phone on Vietnam
-  // time does not log Friday's jobs on Thursday evening.
+  // time does not log Friday's work on Thursday evening.
   const today = businessToday();
   const thisWeek = weekStartOf(today);
   const [weekStart, setWeekStart] = useState(thisWeek);
-  const [view, setView] = useState<WeekPlanView>("track");
-  // Without the right to write there is no planning view.
-  const shownView: WeekPlanView = canEdit ? view : "track";
-  // Days the user opened or closed by hand; the others follow the default (isOpen).
-  const [openDays, setOpenDays] = useState<Record<string, boolean>>({});
-  // Today starts in quick-entry mode: logging it is what the tab is opened for.
-  const [editingDays, setEditingDays] = useState<Record<string, boolean>>({
-    [today]: true,
-  });
-  const [sheetId, setSheetId] = useState<string | null>(null);
-  const [carryExcluded, setCarryExcluded] = useState<Set<string>>(
-    () => new Set(),
+  const [form, setForm] = useState<TaskFormTarget | null>(null);
+  const [addDayQuestion, setAddDayQuestion] = useState<AddDayQuestion | null>(
+    null,
   );
-  const [carrying, setCarrying] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<WeekPlanItem | null>(null);
   const [sundayPrefs, setSundayPref] = useSundayPrefs(projectId);
   const sheet = useRef<BottomSheetModal>(null);
@@ -119,7 +109,6 @@ export function WeekPlanTab({
   // it, so the page gets that much room to scroll the field being typed in above it. 0 on
   // iOS, where the scroller makes the room itself.
   const keyboard = useKeyboardOverlap();
-  const dayTops = useRef(new Map<string, number>());
 
   const onSaveError = useCallback(
     (error: unknown) => {
@@ -133,39 +122,47 @@ export function WeekPlanTab({
     [t, i18n.language],
   );
   const data = useWeekPlan({ projectId, weekStart, onSaveError });
-  const { items, editItem, commitItem, addItem, removeItem } = data;
+  const {
+    items,
+    editItem,
+    logEntry,
+    commit,
+    addItem,
+    saveItem,
+    removeItem,
+    addDay,
+    removeDay,
+    shiftItem,
+  } = data;
 
-  // ---- The week shown and the weeks around it ----
+  // ---- The week shown ----
 
-  const hasSunday = useCallback(
-    (week: string) =>
-      sundayPrefs[week] ?? items.some((item) => item.date === sundayOf(week)),
-    [sundayPrefs, items],
-  );
-  const sunday = hasSunday(weekStart);
+  // Sunday shows when it was switched on, or when a task already has a day on it.
+  const sunday =
+    sundayPrefs[weekStart] ??
+    items.some((item) =>
+      item.entries.some((entry) => entry.date === sundayOf(weekStart)),
+    );
   const days = useMemo(() => weekDays(weekStart, sunday), [weekStart, sunday]);
   const weekNumber = isoWeekNumber(weekStart);
   const previousWeek = addDaysToDayKey(weekStart, -7);
   const nextWeek = addDaysToDayKey(weekStart, 7);
-  const nextDays = weekDays(nextWeek, hasSunday(nextWeek));
-
-  const byDay = useMemo(() => groupByDay(items, days), [items, days]);
-  const itemsById = useMemo(
-    () => new Map(items.map((item) => [item.id, item])),
-    [items],
+  const siteTasks = useMemo(
+    () => tasksOfWeek(items, days, "site"),
+    [items, days],
   );
-  const carried = useMemo(() => carriedTargets(items), [items]);
-  const unfinished = useMemo(() => unfinishedItems(items, days), [items, days]);
-  const previousUnfinished = unfinishedItems(
-    items,
-    weekDays(previousWeek, hasSunday(previousWeek)),
+  const ownerTasks = useMemo(
+    () => tasksOfWeek(items, days, "owner"),
+    [items, days],
   );
-  const movedCount = days.reduce(
-    (sum, day) =>
-      sum + byDay[day].filter((item) => carried.has(item.id)).length,
-    0,
+  const groups = useMemo(
+    () =>
+      groupOptions(
+        data.groups,
+        items.map((item) => item.group),
+      ),
+    [data.groups, items],
   );
-  const nextPlanned = groupByDay(items, nextDays);
 
   // ---- Attendance and names (read only) ----
 
@@ -202,17 +199,128 @@ export function WeekPlanTab({
     () => new Map(planWorkers.map((worker) => [worker.id, worker])),
     [planWorkers],
   );
-  /** The workers a job can be given to: the active ones, in the roster's order. */
+  /** The workers a task can be given to: the active ones, in the roster's order. */
   const roster = useMemo(
     () => planWorkers.filter((worker) => worker.active),
     [planWorkers],
   );
 
-  const openSheet = useCallback((id: string) => {
-    setSheetId(id);
-    // Presented a tick later, so the sheet is drawn with that job before it slides in.
+  const dayLabel = useCallback(
+    (day: string) =>
+      `${t(`labor.weekPlan.dow.long.${dowKey(day)}`)} ${formatDayMonth(day)}`,
+    [t],
+  );
+
+  // ---- The task form ----
+
+  const openTarget = useCallback((target: TaskFormTarget) => {
+    setForm(target);
+    // Presented a tick later, so the sheet is drawn with that task before it slides in.
     setTimeout(() => sheet.current?.present(), 0);
   }, []);
+  const openForm = useCallback(
+    (id: string) => {
+      const item = items.find((candidate) => candidate.id === id);
+      if (item) openTarget({ mode: "edit", item });
+    },
+    [items, openTarget],
+  );
+  const closeForm = useCallback(() => sheet.current?.dismiss(), []);
+  const submitForm = async (
+    target: TaskFormTarget,
+    payload: CreateWeekPlanItemPayload,
+  ): Promise<boolean> => {
+    if (target.mode === "create") {
+      const created = await addItem(payload);
+      if (created)
+        showToast(
+          t("labor.weekPlan.toast.added", { task: created.title }),
+          "success",
+        );
+      return created !== null;
+    }
+    // The kind of a task does not change once it exists.
+    const { kind: _kind, ...changes } = payload;
+    const saved = await saveItem(target.item.id, changes);
+    if (saved)
+      showToast(
+        t("labor.weekPlan.toast.saved", { task: saved.title }),
+        "success",
+      );
+    return saved !== null;
+  };
+
+  // ---- Days of a task ----
+
+  const addDayNow = useCallback(
+    async (item: WeekPlanItem, day: string) => {
+      if (await addDay(item.id, day))
+        showToast(
+          t("labor.weekPlan.toast.dayAdded", {
+            day: dayLabel(day),
+            task: item.title,
+          }),
+          "success",
+        );
+    },
+    [addDay, t, dayLabel],
+  );
+  const askAddDay = useCallback(
+    (item: WeekPlanItem) => {
+      const day = nextDayToAdd(item, sunday);
+      const others = siteTasksOnDay(items, day, item.id);
+      // The day is free: nothing to ask. Otherwise ask once, for all the tasks on it.
+      if (others.length === 0) void addDayNow(item, day);
+      else setAddDayQuestion({ item, day, others });
+    },
+    [items, sunday, addDayNow],
+  );
+  const answerAddDay = async (
+    question: AddDayQuestion,
+    choice: "keep" | "push",
+  ) => {
+    setAddDayQuestion(null);
+    if (choice === "push") {
+      let pushed = 0;
+      for (const other of question.others) {
+        if (!(await shiftItem(other.id, question.day))) return;
+        pushed += 1;
+      }
+      showToast(t("labor.weekPlan.toast.pushed", { count: pushed }));
+    }
+    await addDayNow(question.item, question.day);
+  };
+  const removeDayNow = useCallback(
+    async (item: WeekPlanItem, day: string) => {
+      if (await removeDay(item.id, day))
+        showToast(t("labor.weekPlan.toast.dayRemoved", { day: dayLabel(day) }));
+    },
+    [removeDay, t, dayLabel],
+  );
+
+  // ---- Delete ----
+
+  const deleteNow = useCallback(
+    async (item: WeekPlanItem) => {
+      // The form open on that task closes with it.
+      if (form?.mode === "edit" && form.item.id === item.id)
+        sheet.current?.dismiss();
+      if (await removeItem(item.id))
+        showToast(
+          t("labor.weekPlan.toast.deleted", { task: item.title }),
+          "success",
+        );
+    },
+    [removeItem, t, form],
+  );
+  // A task with something logged on it is not deleted on one tap.
+  const askDelete = useCallback(
+    (item: WeekPlanItem) => {
+      if (deleteNeedsConfirm(item)) setPendingDelete(item);
+      else void deleteNow(item);
+    },
+    [deleteNow],
+  );
 
   const context = useMemo<WeekPlanContextValue>(
     () => ({
@@ -221,23 +329,17 @@ export function WeekPlanTab({
       weekStart,
       weekNumber,
       days,
-      byDay,
-      carriedFromWeek: (item) => {
-        const source = item.carried_from
-          ? itemsById.get(item.carried_from)
-          : undefined;
-        return source ? isoWeekNumber(source.date) : null;
-      },
-      movedToWeek: (item) => {
-        const target = carried.get(item.id);
-        return target ? isoWeekNumber(target.date) : null;
-      },
+      siteTasks,
+      ownerTasks,
       attendance,
       workersById,
       editItem,
-      commitItem,
-      addItem,
-      openSheet,
+      logEntry,
+      commit,
+      openForm,
+      addDay: askAddDay,
+      removeDay: (item, day) => void removeDayNow(item, day),
+      deleteItem: askDelete,
     }),
     [
       today,
@@ -245,143 +347,31 @@ export function WeekPlanTab({
       weekStart,
       weekNumber,
       days,
-      byDay,
-      itemsById,
-      carried,
+      siteTasks,
+      ownerTasks,
       attendance,
       workersById,
       editItem,
-      commitItem,
-      addItem,
-      openSheet,
+      logEntry,
+      commit,
+      openForm,
+      askAddDay,
+      removeDayNow,
+      askDelete,
     ],
   );
 
-  const dayLabel = (day: string) =>
-    `${t(`labor.weekPlan.dow.long.${dowKey(day)}`)} ${formatDayMonth(day)}`;
-  const scrollToTop = () => setTimeout(() => onScrollTo?.(0), 0);
-
-  // ---- Week and view ----
+  // ---- Week ----
 
   const goToWeek = (week: string) => {
-    // What was typed in the week being left is saved before its lines go away.
+    // What was typed in the week being left is saved before its cards go away.
     void data.flush();
     sheet.current?.dismiss();
-    setSheetId(null);
-    dayTops.current.clear();
+    setForm(null);
+    setAddDayQuestion(null);
     setWeekStart(week);
-  };
-
-  // ---- Days: open / close, quick entry ----
-
-  const isOpen = (day: string) => {
-    if (day in openDays) return openDays[day];
-    // This week shows today open and the rest closed; another week shows all its days.
-    return weekStart !== thisWeek || day === today;
-  };
-  const toggleAll = (open: boolean, skip: string | null) => {
-    setOpenDays((previous) => ({
-      ...previous,
-      ...Object.fromEntries(
-        days.filter((day) => day !== skip).map((day) => [day, open]),
-      ),
-    }));
-  };
-  const goToDay = (day: string) => {
-    setOpenDays((previous) => ({ ...previous, [day]: true }));
-    // Once the card has opened: its top does not move, the cards above it stay as they are.
-    setTimeout(() => {
-      const top = dayTops.current.get(day);
-      if (top !== undefined) onScrollTo?.(Math.max(0, top - DAY_SCROLL_MARGIN));
-    }, 50);
-  };
-  const toggleEdit = (day: string) => {
-    const editing = !editingDays[day];
-    setEditingDays((previous) => ({ ...previous, [day]: editing }));
-    setOpenDays((previous) => ({ ...previous, [day]: true }));
-    if (!editing)
-      void data
-        .flush()
-        .then(() =>
-          showToast(
-            t("labor.weekPlan.day.saved", { day: dayLabel(day) }),
-            "success",
-          ),
-        );
-  };
-
-  // ---- Carry unfinished jobs over (only the ticked ones, only when asked) ----
-
-  const toggleCarry = (id: string, selected: boolean) => {
-    setCarryExcluded((previous) => {
-      const next = new Set(previous);
-      if (selected) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  };
-  const carry = async (sources: WeekPlanItem[], targetWeek: string) => {
-    const picked = sources.filter((item) => !carryExcluded.has(item.id));
-    if (picked.length === 0 || carrying) return;
-    setCarrying(true);
-    const count = await data.carryItems(picked, targetWeek);
-    setCarrying(false);
-    if (count === 0) return;
-    const day = dayLabel(targetWeek);
-    showToast(
-      targetWeek === weekStart
-        ? t("labor.weekPlan.toast.carriedHere", { count, day })
-        : t("labor.weekPlan.toast.carriedNext", {
-            count,
-            day,
-            week: isoWeekNumber(targetWeek),
-          }),
-      "success",
-    );
-  };
-
-  // ---- Planning ----
-
-  const duplicate = async (item: WeekPlanItem) => {
-    const next = days[days.indexOf(item.date) + 1];
-    if (!next) {
-      showToast(t("labor.weekPlan.toast.lastDay"));
-      return;
-    }
-    const created = await addItem({
-      date: next,
-      planned: item.planned,
-      unplanned: item.unplanned,
-      worker_ids: item.worker_ids,
-    });
-    if (created)
-      showToast(
-        t("labor.weekPlan.toast.repeated", { day: dayLabel(next) }),
-        "success",
-      );
-  };
-  const deleteNow = async (item: WeekPlanItem) => {
-    if (sheetId === item.id) {
-      sheet.current?.dismiss();
-      setSheetId(null);
-    }
-    if (await removeItem(item.id))
-      showToast(
-        t("labor.weekPlan.toast.deleted", { task: plannedLabel(item) }),
-        "success",
-      );
-  };
-  // A job with something logged on it is not deleted on one tap.
-  const askDelete = (item: WeekPlanItem) => {
-    if (deleteNeedsConfirm(item)) setPendingDelete(item);
-    else void deleteNow(item);
-  };
-  const savePlan = async () => {
-    await data.flush();
-    showToast(
-      t("labor.weekPlan.toast.planSaved", { week: weekNumber }),
-      "success",
-    );
+    // Another week starts from its top: its summary, not the middle of the week just left.
+    onScrollTo?.(0);
   };
   const changeSunday = (on: boolean) => {
     setSundayPref(weekStart, on);
@@ -392,52 +382,7 @@ export function WeekPlanTab({
     );
   };
 
-  const sheetItem = sheetId ? (itemsById.get(sheetId) ?? null) : null;
-  const rel = weekRel(days, today);
-  // Today comes first, to log it fast; the other days follow in order.
-  const todayFirst = days.includes(today);
-  const anyOpen = days.some(
-    (day) => !(todayFirst && day === today) && isOpen(day),
-  );
-  const card = (day: string) => (
-    <DayCard
-      key={day}
-      day={day}
-      open={isOpen(day)}
-      editing={Boolean(editingDays[day])}
-      onToggle={() =>
-        setOpenDays((previous) => ({ ...previous, [day]: !isOpen(day) }))
-      }
-      onToggleEdit={() => toggleEdit(day)}
-      onTop={(y) => dayTops.current.set(day, y)}
-    />
-  );
-  const listTitle = (label: string, withToggle: boolean) => (
-    <View className="-mb-1.5 flex-row flex-wrap items-center justify-between gap-x-3 gap-y-1">
-      <Text
-        accessibilityRole="header"
-        className="shrink font-sans-semibold text-[15px] leading-[21px] text-ink"
-      >
-        {label}
-      </Text>
-      {withToggle ? (
-        <Pressable
-          testID="wp-toggle-all"
-          accessibilityRole="button"
-          onPress={() => toggleAll(!anyOpen, todayFirst ? today : null)}
-          hitSlop={10}
-          className="justify-center active:opacity-70"
-          style={{ minHeight: BUTTON_MIN_HEIGHT.sm }}
-        >
-          <Text className="font-sans-medium text-[13.5px] leading-[19px] text-ink">
-            {anyOpen
-              ? t("labor.weekPlan.list.collapseAll")
-              : t("labor.weekPlan.list.expandAll")}
-          </Text>
-        </Pressable>
-      ) : null}
-    </View>
-  );
+  const future = weekRel(days, today) === "future";
 
   return (
     <WeekPlanProvider value={context}>
@@ -491,23 +436,7 @@ export function WeekPlanTab({
           )}
         </View>
 
-        {canEdit ? (
-          <Segmented<WeekPlanView>
-            testID="wp-view"
-            size="sm"
-            accessibilityLabel={t("labor.weekPlan.viewMode.aria")}
-            value={shownView}
-            onChange={(next) => {
-              // Leaving a view saves what was typed in it.
-              void data.flush();
-              setView(next);
-            }}
-            options={VIEWS.map((value) => ({
-              value,
-              label: t(`labor.weekPlan.viewMode.${value}`),
-            }))}
-          />
-        ) : (
+        {canEdit ? null : (
           <Stamp
             testID="wp-read-only"
             tone="muted"
@@ -531,10 +460,83 @@ export function WeekPlanTab({
               onRetry={data.reload}
             />
           </View>
-        ) : shownView === "track" ? (
+        ) : (
           <>
-            <WeekStrip onGoToDay={goToDay} />
-            {rel === "future" ? (
+            <WeekSummary />
+            <OwnerRow onAdd={addItem} />
+
+            <View className="gap-2">
+              <View className="flex-row flex-wrap items-center gap-x-2.5 gap-y-1">
+                <Text
+                  accessibilityRole="header"
+                  className="shrink font-sans-semibold text-[16px] leading-[22px] text-ink"
+                >
+                  {t("labor.weekPlan.task.sectionTitle")}
+                </Text>
+                {canEdit ? (
+                  // Every change is saved as it is made: this mark says so, there is no
+                  // "save the plan" button to press.
+                  <View accessibilityLiveRegion="polite" testID="wp-save-state">
+                    {data.saving ? (
+                      <Stamp
+                        tone="warning"
+                        label={t("labor.weekPlan.saving.saving")}
+                      />
+                    ) : (
+                      <Stamp
+                        tone="positive"
+                        icon="check"
+                        label={t("labor.weekPlan.saving.saved")}
+                      />
+                    )}
+                  </View>
+                ) : null}
+              </View>
+              {canEdit ? (
+                <View className="flex-row flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                  <Pressable
+                    testID="wp-sunday"
+                    accessibilityRole="switch"
+                    accessibilityState={{ checked: sunday }}
+                    accessibilityLabel={t("labor.weekPlan.sunday")}
+                    onPress={() => changeSunday(!sunday)}
+                    className="min-w-0 shrink flex-row items-center gap-3 active:opacity-70"
+                    style={{ minHeight: BUTTON_MIN_HEIGHT.sm }}
+                  >
+                    {/* The row is the control; the switch only shows the state (as BankSwitchRow). */}
+                    <View pointerEvents="none">
+                      <Switch
+                        value={sunday}
+                        trackColor={{
+                          false: tokens.line2,
+                          true: tokens.positive,
+                        }}
+                        thumbColor={tokens.card}
+                        accessibilityElementsHidden
+                        importantForAccessibility="no-hide-descendants"
+                      />
+                    </View>
+                    <Text className="shrink font-sans-medium text-[14px] leading-[20px] text-ink">
+                      {t("labor.weekPlan.sunday")}
+                    </Text>
+                  </Pressable>
+                  <Button
+                    testID="wp-new-task"
+                    label={t("labor.weekPlan.task.add")}
+                    size="sm"
+                    onPress={() =>
+                      openTarget({
+                        mode: "create",
+                        kind: "site",
+                        day: days.includes(today) ? today : days[0],
+                      })
+                    }
+                  />
+                </View>
+              ) : null}
+            </View>
+
+            {future && siteTasks.length > 0 ? (
               <View
                 testID="wp-future-banner"
                 className="flex-row items-start gap-2 rounded-[12px] bg-paper-2 p-3"
@@ -543,88 +545,56 @@ export function WeekPlanTab({
                   <Icon name="info" size={16} color={tokens.muted} />
                 </View>
                 <Text className="min-w-0 flex-1 font-sans text-[13.5px] leading-[19px] text-ink">
-                  {t("labor.weekPlan.list.futureBanner", { week: weekNumber })}
+                  {t("labor.weekPlan.task.futureBanner", { week: weekNumber })}
                 </Text>
               </View>
             ) : null}
-            {todayFirst ? (
-              <>
-                {listTitle(t("labor.weekPlan.list.today"), false)}
-                {card(today)}
-                {listTitle(t("labor.weekPlan.list.others"), true)}
-                {days.filter((day) => day !== today).map(card)}
-              </>
+
+            {siteTasks.length > 0 ? (
+              siteTasks.map((item) => <TaskCard key={item.id} item={item} />)
             ) : (
-              <>
-                {listTitle(t("labor.weekPlan.list.all"), true)}
-                {days.map(card)}
-              </>
+              <View
+                testID="wp-empty"
+                className="items-center gap-1 rounded-[16px] border border-dashed border-line-strong p-5"
+              >
+                <Text className="text-center font-sans-medium text-[14.5px] leading-[20px] text-ink">
+                  {t("labor.weekPlan.task.empty")}
+                </Text>
+                {canEdit ? (
+                  <Text className="text-center font-sans text-[13px] leading-[18px] text-muted">
+                    {t("labor.weekPlan.task.emptyHint")}
+                  </Text>
+                ) : null}
+              </View>
             )}
-            <UnfinishedCard
-              future={rel === "future"}
-              unfinished={unfinished}
-              movedCount={movedCount}
-              carryExcluded={carryExcluded}
-              onCarryToggle={toggleCarry}
-              onCarry={() => void carry(unfinished, nextWeek)}
-              carrying={carrying}
-              nextWeek={{
-                weekNumber: isoWeekNumber(nextWeek),
-                days: nextDays,
-                planned: nextDays.reduce(
-                  (sum, day) => sum + nextPlanned[day].length,
-                  0,
-                ),
-              }}
-              onPlanNextWeek={() => {
-                goToWeek(nextWeek);
-                setView("plan");
-                scrollToTop();
-              }}
-              onEditPlan={() => {
-                setView("plan");
-                scrollToTop();
-              }}
-            />
-            {rel === "future" ? null : <ReasonsCard />}
           </>
-        ) : (
-          <PlanView
-            saving={data.saving}
-            onSave={() => void savePlan()}
-            sunday={sunday}
-            onSundayChange={changeSunday}
-            previousUnfinished={previousUnfinished}
-            previousWeekNumber={isoWeekNumber(previousWeek)}
-            carryExcluded={carryExcluded}
-            onCarryToggle={toggleCarry}
-            onCarry={() => void carry(previousUnfinished, weekStart)}
-            carrying={carrying}
-            onDuplicate={(item) => void duplicate(item)}
-            onDelete={askDelete}
-          />
         )}
         {keyboard > 0 ? (
           <View testID="wp-keyboard-room" style={{ height: keyboard }} />
         ) : null}
       </View>
 
-      <ItemSheet
+      <TaskSheet
         ref={sheet}
-        item={sheetItem}
+        target={form}
+        days={days}
         roster={roster}
-        onClose={() => sheet.current?.dismiss()}
-        onDismiss={() => {
-          // Closed with a field still open: what was typed is sent now, not at its pause.
-          void data.flush();
-          setSheetId(null);
-        }}
+        workersById={workersById}
+        groups={groups}
+        onClose={closeForm}
+        onDismiss={() => setForm(null)}
+        onSubmit={submitForm}
         onDelete={askDelete}
+      />
+      <AddDayDialog
+        question={addDayQuestion}
+        onAnswer={(question, choice) => void answerAddDay(question, choice)}
+        onCancel={() => setAddDayQuestion(null)}
       />
       <ConfirmDialog
         visible={pendingDelete !== null}
-        title={t("labor.weekPlan.sheet.confirmDelete")}
-        message={pendingDelete ? plannedLabel(pendingDelete) : undefined}
+        title={t("labor.weekPlan.form.confirmDelete")}
+        message={pendingDelete?.title}
         confirmLabel={t("common.delete")}
         cancelLabel={t("common.cancel")}
         destructive

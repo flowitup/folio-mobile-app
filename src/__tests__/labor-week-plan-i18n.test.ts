@@ -2,7 +2,11 @@ import i18n from "../i18n";
 import en from "../i18n/locales/en.json";
 import fr from "../i18n/locales/fr.json";
 import vi from "../i18n/locales/vi.json";
-import { WEEK_PLAN_REASONS } from "@/features/labor/week-plan/week-plan-types";
+import {
+  WEEK_PLAN_RATINGS,
+  WEEK_PLAN_REASONS,
+} from "@/features/labor/week-plan/week-plan-types";
+import { WEEK_PLAN_DEFAULT_GROUPS } from "@/lib/labor/week-plan";
 
 jest.mock("expo-secure-store", () => ({
   getItemAsync: jest.fn(async () => null),
@@ -60,20 +64,20 @@ describe("weekly plan · messages", () => {
       const values = {
         count: 2,
         total: 2,
+        done: 1,
         week: 51,
         day: "D",
         date: "17/12",
-        from: "14/12",
-        to: "19/12",
-        fromDay: "A",
-        toDay: "B",
         task: "T",
         names: "N",
-        index: 1,
-        done: 1,
-        partial: 0,
-        skipped: 0,
-        todo: 1,
+        titles: "A, B",
+        planned: 2,
+        actual: 1,
+        unit: "m²",
+        qty: "3/5",
+        reason: "R",
+        rating: "X",
+        label: "3/5",
       };
       const keys = new Set(
         strings(locale.labor.weekPlan).map(([key]) =>
@@ -87,60 +91,73 @@ describe("weekly plan · messages", () => {
     },
   );
 
-  it.each(LOCALES)("%s words every result and every reason", (_lng, locale) => {
+  it.each(LOCALES)("%s words every rating and every reason", (_lng, locale) => {
     const plan = locale.labor.weekPlan;
-    expect(Object.keys(plan.status)).toEqual(
-      expect.arrayContaining(["done", "partial", "skipped", "todo"]),
-    );
-    for (const reason of WEEK_PLAN_REASONS)
+    for (const status of ["unrated", ...WEEK_PLAN_RATINGS] as const)
+      expect(plan.status[status].trim()).not.toBe("");
+    for (const reason of WEEK_PLAN_REASONS) {
       expect(plan.reason[reason].trim()).not.toBe("");
-    expect(Object.keys(plan.dow.long)).toEqual([
-      "mon",
-      "tue",
-      "wed",
-      "thu",
-      "fri",
-      "sat",
-      "sun",
-    ]);
-    expect(Object.keys(plan.dow.short)).toEqual(Object.keys(plan.dow.long));
+      // The reason as it reads inside the "late" sentence.
+      expect(plan.reasonInline[reason].trim()).not.toBe("");
+    }
+    for (const group of WEEK_PLAN_DEFAULT_GROUPS)
+      expect(plan.group[group].trim()).not.toBe("");
+    const week = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+    expect(Object.keys(plan.dow.long)).toEqual(week);
+    expect(Object.keys(plan.dow.short)).toEqual(week);
+    expect(Object.keys(plan.dow.inline)).toEqual(week);
   });
 
-  it("agrees the plurals in English and French, and says 'no job' for zero", () => {
+  it.each(LOCALES)("%s has nothing left of the web's print", (_lng, locale) => {
+    const plan = locale.labor.weekPlan as Record<string, unknown>;
+    for (const key of ["print", "printView", "printSheet", "viewMode"])
+      expect(plan[key]).toBeUndefined();
+  });
+
+  it("has the same keys in the three languages", () => {
+    const keys = (locale: unknown) =>
+      strings(locale)
+        .map(([key]) => key)
+        .sort();
+    expect(keys(fr.labor.weekPlan)).toEqual(keys(vi.labor.weekPlan));
+    expect(keys(en.labor.weekPlan)).toEqual(keys(vi.labor.weekPlan));
+  });
+
+  it("writes the four ratings and the late sentence as the owner asked, in Vietnamese", () => {
+    const t = i18n.getFixedT("vi");
+    expect(
+      WEEK_PLAN_RATINGS.map((rating) => t(`labor.weekPlan.status.${rating}`)),
+    ).toEqual(["Đạt yêu cầu", "Tạm được", "Chưa đạt", "Không làm"]);
+    expect(t("labor.weekPlan.owner.title")).toBe("Việc của tôi");
+    expect(t("labor.weekPlan.task.addDay")).toBe("Thêm ngày");
+    expect(
+      t("labor.weekPlan.delay.labelReason", {
+        day: t("labor.weekPlan.dow.inline.wed"),
+        qty: "3/5 cửa",
+        reason: t("labor.weekPlan.reasonInline.materials"),
+      }),
+    ).toBe("Trễ so với dự tính: thứ 4 mới 3/5 cửa, thiếu vật tư");
+  });
+
+  it("agrees the plurals in English and French", () => {
     const en = i18n.getFixedT("en");
     const fr = i18n.getFixedT("fr");
     const vi = i18n.getFixedT("vi");
 
-    expect(en("labor.weekPlan.rail.carry", { count: 1, week: 52 })).toBe(
-      "Carry 1 job to week 52",
+    expect(en("labor.weekPlan.summary.delayed", { count: 1 })).toBe(
+      "1 task behind plan",
     );
-    expect(en("labor.weekPlan.rail.carry", { count: 3, week: 52 })).toBe(
-      "Carry 3 jobs to week 52",
+    expect(en("labor.weekPlan.summary.delayed", { count: 3 })).toBe(
+      "3 tasks behind plan",
     );
-    expect(fr("labor.weekPlan.rail.carry", { count: 1, week: 52 })).toBe(
-      "Reporter 1 tâche à la semaine 52",
+    expect(fr("labor.weekPlan.task.days", { count: 1 })).toBe("1 jour");
+    expect(fr("labor.weekPlan.task.days", { count: 3 })).toBe("3 jours");
+    expect(vi("labor.weekPlan.task.days", { count: 3 })).toBe("3 ngày");
+    expect(en("labor.weekPlan.addDay.push", { count: 1 })).toBe(
+      "Push the other",
     );
-    expect(fr("labor.weekPlan.rail.carry", { count: 3, week: 52 })).toBe(
-      "Reporter 3 tâches à la semaine 52",
-    );
-    expect(vi("labor.weekPlan.rail.carry", { count: 3, week: 52 })).toBe(
-      "Chuyển 3 việc dở sang tuần 52",
-    );
-
-    expect(en("labor.weekPlan.rail.nextWeekPlanned", { count: 0 })).toBe(
-      "No jobs planned",
-    );
-    expect(en("labor.weekPlan.rail.nextWeekPlanned", { count: 1 })).toBe(
-      "1 job planned",
-    );
-    expect(fr("labor.weekPlan.rail.nextWeekPlanned", { count: 0 })).toBe(
-      "Aucune tâche prévue",
-    );
-    expect(fr("labor.weekPlan.rail.nextWeekPlanned", { count: 2 })).toBe(
-      "2 tâches prévues",
-    );
-    expect(vi("labor.weekPlan.rail.nextWeekPlanned", { count: 0 })).toBe(
-      "0 việc dự kiến",
+    expect(en("labor.weekPlan.addDay.push", { count: 2 })).toBe(
+      "Push the others",
     );
 
     expect(en("labor.weekPlan.attendance.present", { count: 1 })).toBe(
