@@ -1,15 +1,19 @@
 /**
  * "Kế hoạch tuần": the weekly labor plan of a project. A task is created once and runs over
  * several days; each day takes the quantity done that day; the task is rated by hand, once.
- * One view on the phone: the week's summary, the owner's own tasks, then one card per task of
- * the crew. The web's A4 sheet is not drawn here.
+ *
+ * The phone shows one day at a time: the week's summary as a row of chips, the days of the
+ * week as a strip, then the tasks of the day chosen as short cards (a swipe goes to the next
+ * day, "Cả tuần" lists every task). A card opens the task's sheet, where everything is typed;
+ * the owner's own tasks are a checklist behind the chip that floats at the bottom. The web's
+ * A4 sheet and its grid are not drawn here.
  *
  * A manager (project:manage_labor) writes; everyone else only reads. Attendance is shown (how
  * many workers were on site) but never written from here.
  */
 
 import type { BottomSheetModal } from "@gorhom/bottom-sheet";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, Switch, Text, View } from "react-native";
 
@@ -17,31 +21,42 @@ import { Button, BUTTON_MIN_HEIGHT } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Icon } from "@/components/ui/icon";
 import { ErrorState } from "@/components/ui/primitives";
-import { useKeyboardOverlap } from "@/components/ui/sheet";
+import { Sheet } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { showToast } from "@/components/ui/toast";
 import { useLaborEntries } from "@/features/labor/labor-api";
 import type { Worker } from "@/features/labor/labor-types";
 import { businessToday, formatDayMonth } from "@/lib/format/date";
 import {
+  NO_WEEK_FILTER,
   addDaysToDayKey,
+  applyWeekFilter,
   dayHasRecord,
+  dayRel,
+  dayUnitTotals,
+  defaultDay,
   deleteNeedsConfirm,
   dowKey,
   entryOn,
   formatWeekRange,
   groupOptions,
+  isWeekFilterActive,
   isoWeekNumber,
   nextDayToAdd,
   presentByDay,
   siteTasksOnDay,
+  stepDay,
   sundayOf,
   tasksOfWeek,
+  tasksOnDay,
+  toggleWeekFilter,
   totalActual,
+  unitKey,
   weekDays,
   weekRel,
   weekStartOf,
 } from "@/lib/labor/week-plan";
+import type { WeekFilter, WeekFilterClick } from "@/lib/labor/week-plan";
 import { ApiError } from "@/lib/query/api-error";
 import { apiErrorMessage } from "@/lib/query/api-error-message";
 import { useTokens } from "@/theme/tokens";
@@ -56,16 +71,23 @@ import type {
   PlanWorker,
   WeekPlanContextValue,
 } from "./week-plan-context";
-import { OwnerRow } from "./week-plan-owner-row";
-import { Stamp, qtyLabel } from "./week-plan-parts";
+import { DayStrip } from "./week-plan-day-strip";
+import { useWeekPlanDock } from "./week-plan-dock";
+import { OwnerList } from "./week-plan-owner";
+import { OutlineAction, Stamp, qtyLabel } from "./week-plan-parts";
 import { WeekSummary } from "./week-plan-summary";
+import { useDaySwipe } from "./week-plan-swipe";
 import { TaskCard } from "./week-plan-task-card";
+import { TaskDetail } from "./week-plan-task-detail";
 import { TaskSheet } from "./week-plan-task-sheet";
 import type { TaskFormTarget } from "./week-plan-task-sheet";
 import type {
   CreateWeekPlanItemPayload,
   WeekPlanItem,
 } from "./week-plan-types";
+
+/** A task's sheet and the owner's checklist: nearly the whole screen, as the task form. */
+const SHEET_SNAP_POINTS = ["92%"];
 
 /** Statuses of a failed save whose own message says more than "not saved". */
 const SPOKEN_STATUSES = new Set([403, 404, 429]);
@@ -80,7 +102,7 @@ interface WeekPlanTabProps {
   workers: Worker[];
   colorOf: (workerId: string) => string;
   roleOf: (workerId: string) => string | null;
-  /** Scrolls the page to `y`, counted from the top of this tab. */
+  /** Scrolls the page to `y`, counted from the top of this tab (another week starts from its top). */
   onScrollTo?: (y: number) => void;
 }
 
@@ -111,11 +133,24 @@ export function WeekPlanTab({
     day: string;
   } | null>(null);
   const [sundayPrefs, setSundayPref] = useSundayPrefs(projectId);
+  // What the list shows: the tasks of one day (the day tapped in the strip, today until
+  // then), every task of the week ("Cả tuần"), or the week's tasks that match what was
+  // tapped in the summary. All of it lives here only: nothing is saved or sent.
+  const [pickedDay, setPickedDay] = useState<string | null>(null);
+  const [allWeek, setAllWeek] = useState(false);
+  const [filter, setFilter] = useState<WeekFilter>(NO_WEEK_FILTER);
+  const toggleFilter = useCallback(
+    (click: WeekFilterClick) =>
+      setFilter((current) => toggleWeekFilter(current, click)),
+    [],
+  );
+  const clearFilter = useCallback(() => setFilter(NO_WEEK_FILTER), []);
+  // The task whose sheet is open, and whether the owner's checklist is.
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const [ownerOpen, setOwnerOpen] = useState(false);
   const sheet = useRef<BottomSheetModal>(null);
-  // Android (edge to edge): the keyboard covers the bottom of the page instead of resizing
-  // it, so the page gets that much room to scroll the field being typed in above it. 0 on
-  // iOS, where the scroller makes the room itself.
-  const keyboard = useKeyboardOverlap();
+  const detailSheet = useRef<BottomSheetModal>(null);
+  const ownerSheet = useRef<BottomSheetModal>(null);
 
   const onSaveError = useCallback(
     (error: unknown) => {
@@ -169,6 +204,30 @@ export function WeekPlanTab({
         items.map((item) => item.group),
       ),
     [data.groups, items],
+  );
+
+  // ---- The day shown ----
+
+  const filtering = isWeekFilterActive(filter);
+  // A choice in the summary counts over the week, so its list is the week's.
+  const wholeWeek = allWeek || filtering;
+  const selectedDay = useMemo(
+    () => defaultDay(days, today, pickedDay),
+    [days, today, pickedDay],
+  );
+  const focusDay = wholeWeek
+    ? days.includes(today)
+      ? today
+      : null
+    : selectedDay;
+  const selectDay = useCallback((day: string) => {
+    // A day tapped is that day's tasks, whatever was listed before.
+    setFilter(NO_WEEK_FILTER);
+    setAllWeek(false);
+    setPickedDay(day);
+  }, []);
+  const swipe = useDaySwipe(!wholeWeek, (delta) =>
+    selectDay(stepDay(days, selectedDay, delta)),
   );
 
   // ---- Attendance and names (read only) ----
@@ -233,6 +292,14 @@ export function WeekPlanTab({
     [items, openTarget],
   );
   const closeForm = useCallback(() => sheet.current?.dismiss(), []);
+  const openTask = useCallback((id: string) => {
+    setDetailId(id);
+    setTimeout(() => detailSheet.current?.present(), 0);
+  }, []);
+  const openOwner = useCallback(() => {
+    setOwnerOpen(true);
+    setTimeout(() => ownerSheet.current?.present(), 0);
+  }, []);
   const submitForm = async (
     target: TaskFormTarget,
     payload: CreateWeekPlanItemPayload,
@@ -323,16 +390,20 @@ export function WeekPlanTab({
 
   const deleteNow = useCallback(
     async (item: WeekPlanItem) => {
-      // The form open on that task closes with it.
+      // The form and the sheet open on that task close with it.
       if (form?.mode === "edit" && form.item.id === item.id)
         sheet.current?.dismiss();
+      if (detailId === item.id) {
+        detailSheet.current?.dismiss();
+        setDetailId(null);
+      }
       if (await removeItem(item.id))
         showToast(
           t("labor.weekPlan.toast.deleted", { task: item.title }),
           "success",
         );
     },
-    [removeItem, t, form],
+    [removeItem, t, form, detailId],
   );
   // A task with something logged on it is not deleted on one tap.
   const askDelete = useCallback(
@@ -353,10 +424,14 @@ export function WeekPlanTab({
       siteTasks,
       ownerTasks,
       attendance,
+      focusDay,
+      filter,
+      toggleFilter,
       workersById,
       editItem,
       logEntry,
       commit,
+      openTask,
       openForm,
       addDay: askAddDay,
       removeDay: askRemoveDay,
@@ -371,10 +446,14 @@ export function WeekPlanTab({
       siteTasks,
       ownerTasks,
       attendance,
+      focusDay,
+      filter,
+      toggleFilter,
       workersById,
       editItem,
       logEntry,
       commit,
+      openTask,
       openForm,
       askAddDay,
       askRemoveDay,
@@ -382,15 +461,74 @@ export function WeekPlanTab({
     ],
   );
 
+  // ---- The list ----
+
+  const matching = useMemo(
+    () => applyWeekFilter(siteTasks, filter, today),
+    [siteTasks, filter, today],
+  );
+  const listed = useMemo(
+    () => (wholeWeek ? matching : tasksOnDay(siteTasks, selectedDay)),
+    [wholeWeek, matching, siteTasks, selectedDay],
+  );
+  // The choices, in words, in the order of the summary.
+  const choices: string[] = [];
+  if (filter.rating) choices.push(t(`labor.weekPlan.status.${filter.rating}`));
+  if (filter.late) choices.push(t("labor.weekPlan.filter.late"));
+  if (filter.unit !== null) {
+    const unit =
+      siteTasks
+        .find((item) => unitKey(item.unit) === filter.unit)
+        ?.unit?.trim() || filter.unit;
+    choices.push(
+      t("labor.weekPlan.filter.unit", {
+        unit: unit || t("labor.weekPlan.summary.noUnit"),
+      }),
+    );
+  }
+  // What was done on the day shown, unit by unit, and who was on site.
+  const dayTotals = wholeWeek ? [] : dayUnitTotals(listed, selectedDay);
+  const dayPresent = wholeWeek ? undefined : attendance[selectedDay];
+
+  // ---- Việc của tôi ----
+
+  const ownerLeft = ownerTasks.filter(
+    (item) => item.status !== "achieved",
+  ).length;
+  // Someone who only reads, with nothing to read there, gets no chip.
+  const ownerChip =
+    data.status === "ready" && (canEdit || ownerTasks.length > 0);
+  useWeekPlanDock(ownerLeft, ownerTasks.length, ownerChip ? openOwner : null);
+
+  // The task of the open sheet, as it is now. Gone (deleted, or its days left the week): the
+  // sheet closes.
+  const detailItem =
+    detailId === null
+      ? null
+      : (siteTasks.find((item) => item.id === detailId) ?? null);
+  const detailGone =
+    detailId !== null && detailItem === null && data.status === "ready";
+  useEffect(() => {
+    if (detailGone) detailSheet.current?.dismiss();
+  }, [detailGone]);
+
   // ---- Week ----
 
   const goToWeek = (week: string) => {
     // What was typed in the week being left is saved before its cards go away.
     void data.flush();
     sheet.current?.dismiss();
+    detailSheet.current?.dismiss();
+    ownerSheet.current?.dismiss();
     setForm(null);
+    setDetailId(null);
+    setOwnerOpen(false);
     setAddDayQuestion(null);
     setPendingRemoveDay(null);
+    // A day or a choice made on one week says nothing about another week.
+    setFilter(NO_WEEK_FILTER);
+    setAllWeek(false);
+    setPickedDay(null);
     setWeekStart(week);
     // Another week starts from its top: its summary, not the middle of the week just left.
     onScrollTo?.(0);
@@ -439,8 +577,8 @@ export function WeekPlanTab({
 
   return (
     <WeekPlanProvider value={context}>
-      <View testID="week-plan" style={{ gap: 16 }}>
-        <View className="flex-row flex-wrap items-center gap-x-2 gap-y-2">
+      <View testID="week-plan" style={{ gap: 8 }}>
+        <View className="flex-row flex-wrap items-center gap-x-2 gap-y-1.5">
           <WeekArrow
             testID="wp-prev-week"
             icon="chevron-left"
@@ -450,7 +588,7 @@ export function WeekPlanTab({
           <View className="shrink px-1" accessibilityLiveRegion="polite">
             <Text
               testID="wp-week-number"
-              className="font-serif-medium text-[20px] leading-[25px] text-ink"
+              className="font-serif-medium text-[18px] leading-[23px] text-ink"
             >
               {t("labor.weekPlan.weekNumber", { week: weekNumber })}
             </Text>
@@ -487,23 +625,42 @@ export function WeekPlanTab({
               </Text>
             </Pressable>
           )}
+          <View className="ml-auto">
+            {canEdit ? (
+              // Every change is saved as it is made: this mark says so, there is no "save
+              // the plan" button to press.
+              <View accessibilityLiveRegion="polite" testID="wp-save-state">
+                {data.saving ? (
+                  <Stamp
+                    tone="warning"
+                    label={t("labor.weekPlan.saving.saving")}
+                  />
+                ) : (
+                  <Stamp
+                    tone="positive"
+                    icon="check"
+                    label={t("labor.weekPlan.saving.saved")}
+                  />
+                )}
+              </View>
+            ) : (
+              <Stamp
+                testID="wp-read-only"
+                tone="muted"
+                icon="lock"
+                label={t("labor.weekPlan.readOnly")}
+              />
+            )}
+          </View>
         </View>
 
-        {canEdit ? null : (
-          <Stamp
-            testID="wp-read-only"
-            tone="muted"
-            icon="lock"
-            label={t("labor.weekPlan.readOnly")}
-          />
-        )}
-
         {data.status === "loading" ? (
-          <View testID="wp-loading" style={{ gap: 12 }}>
-            <Skeleton width="100%" height={168} radius={16} />
-            <Skeleton width="100%" height={72} radius={16} />
-            <Skeleton width="100%" height={56} radius={16} />
-            <Skeleton width="100%" height={56} radius={16} />
+          <View testID="wp-loading" style={{ gap: 8 }}>
+            <Skeleton width="100%" height={44} radius={16} />
+            <Skeleton width="100%" height={56} radius={12} />
+            <Skeleton width="100%" height={72} radius={14} />
+            <Skeleton width="100%" height={72} radius={14} />
+            <Skeleton width="100%" height={72} radius={14} />
           </View>
         ) : data.status === "error" ? (
           <View testID="wp-load-failed">
@@ -516,117 +673,269 @@ export function WeekPlanTab({
         ) : (
           <>
             <WeekSummary />
-            <OwnerRow onAdd={addItem} />
+            <DayStrip
+              selected={wholeWeek ? null : selectedDay}
+              onSelect={selectDay}
+            />
 
-            <View className="gap-2">
-              <View className="flex-row flex-wrap items-center gap-x-2.5 gap-y-1">
+            {/* What is listed: a day (its tasks, what was done on it, who was on site) or the week. */}
+            <View className="flex-row flex-wrap items-center gap-x-2 gap-y-1">
+              <View
+                testID="wp-day-line"
+                accessibilityLiveRegion="polite"
+                className="min-w-0 flex-1"
+                style={{ minWidth: 132 }}
+              >
                 <Text
+                  testID="wp-list-title"
                   accessibilityRole="header"
-                  className="shrink font-sans-semibold text-[16px] leading-[22px] text-ink"
+                  className="font-sans-semibold text-[15.5px] leading-[21px] text-ink"
                 >
-                  {t("labor.weekPlan.task.sectionTitle")}
+                  {wholeWeek
+                    ? t("labor.weekPlan.list.allWeek")
+                    : dayRel(selectedDay, today) === "today"
+                      ? `${t("labor.weekPlan.days.today")} · ${dayLabel(selectedDay)}`
+                      : dayLabel(selectedDay)}
                 </Text>
-                {canEdit ? (
-                  // Every change is saved as it is made: this mark says so, there is no
-                  // "save the plan" button to press.
-                  <View accessibilityLiveRegion="polite" testID="wp-save-state">
-                    {data.saving ? (
-                      <Stamp
-                        tone="warning"
-                        label={t("labor.weekPlan.saving.saving")}
-                      />
-                    ) : (
-                      <Stamp
-                        tone="positive"
-                        icon="check"
-                        label={t("labor.weekPlan.saving.saved")}
-                      />
-                    )}
-                  </View>
-                ) : null}
-              </View>
-              {canEdit ? (
-                <View className="flex-row flex-wrap items-center justify-between gap-x-3 gap-y-2">
-                  <Pressable
-                    testID="wp-sunday"
-                    accessibilityRole="switch"
-                    accessibilityState={{ checked: sunday }}
-                    accessibilityLabel={t("labor.weekPlan.sunday")}
-                    onPress={() => changeSunday(!sunday)}
-                    className="min-w-0 shrink flex-row items-center gap-3 active:opacity-70"
-                    style={{ minHeight: BUTTON_MIN_HEIGHT.sm }}
+                <View className="flex-row flex-wrap items-center gap-x-2">
+                  <Text
+                    testID="wp-list-count"
+                    className="font-sans text-[12.5px] leading-[17px] text-muted"
                   >
-                    {/* The row is the control; the switch only shows the state (as BankSwitchRow). */}
-                    <View pointerEvents="none">
-                      <Switch
-                        value={sunday}
-                        trackColor={{
-                          false: tokens.line2,
-                          true: tokens.positive,
-                        }}
-                        thumbColor={tokens.card}
-                        accessibilityElementsHidden
-                        importantForAccessibility="no-hide-descendants"
-                      />
+                    {listed.length > 0
+                      ? t("labor.weekPlan.days.tasks", {
+                          count: listed.length,
+                        })
+                      : t("labor.weekPlan.days.noTasks")}
+                  </Text>
+                  {/* One figure per unit: 3 cửa and 12 m² are never added together. */}
+                  {dayTotals.length > 0 ? (
+                    <View
+                      testID={`wp-day-totals-${selectedDay}`}
+                      className="flex-row flex-wrap gap-x-2"
+                    >
+                      {dayTotals.map((row) => (
+                        <Text
+                          key={row.unit}
+                          className="font-mono text-[12.5px] leading-[17px] text-ink"
+                        >
+                          {qtyLabel(row.actual, null, row.unit || null)}
+                        </Text>
+                      ))}
                     </View>
-                    <Text className="shrink font-sans-medium text-[14px] leading-[20px] text-ink">
-                      {t("labor.weekPlan.sunday")}
+                  ) : !wholeWeek &&
+                    listed.length > 0 &&
+                    dayRel(selectedDay, today) !== "future" ? (
+                    <Text
+                      testID={`wp-day-noqty-${selectedDay}`}
+                      className="font-sans text-[12.5px] leading-[17px] text-muted"
+                    >
+                      {t("labor.weekPlan.days.noQty")}
                     </Text>
-                  </Pressable>
-                  <Button
-                    testID="wp-new-task"
-                    label={t("labor.weekPlan.task.add")}
-                    size="sm"
-                    onPress={() =>
-                      openTarget({
-                        mode: "create",
-                        kind: "site",
-                        day: days.includes(today) ? today : days[0],
-                      })
-                    }
-                  />
+                  ) : null}
+                  {dayPresent ? (
+                    <View
+                      testID={`wp-day-attendance-${selectedDay}`}
+                      className="flex-row items-center gap-1"
+                    >
+                      <Icon name="users" size={12} color={tokens.muted} />
+                      <Text className="font-sans text-[12.5px] leading-[17px] text-muted">
+                        {t("labor.weekPlan.attendance.present", {
+                          count: dayPresent.length,
+                        })}
+                      </Text>
+                    </View>
+                  ) : null}
                 </View>
+              </View>
+              <Pressable
+                testID="wp-all-week"
+                accessibilityRole="switch"
+                accessibilityState={{ checked: wholeWeek }}
+                accessibilityLabel={t("labor.weekPlan.list.allWeekAria")}
+                onPress={() => {
+                  // Off: back to the day, and what the summary narrowed goes with it.
+                  if (wholeWeek) {
+                    clearFilter();
+                    setAllWeek(false);
+                  } else setAllWeek(true);
+                }}
+                className="justify-center active:opacity-70"
+                style={{ minHeight: BUTTON_MIN_HEIGHT.sm }}
+              >
+                {/* On: filled in ink, with a check, never colour alone. */}
+                <View
+                  className={`flex-row items-center gap-1 rounded-full border px-3 py-1.5 ${wholeWeek ? "border-ink bg-ink" : "border-line-strong bg-card"}`}
+                >
+                  {wholeWeek ? (
+                    <Icon name="check" size={13} color={tokens.onInk} />
+                  ) : null}
+                  <Text
+                    className={`font-sans-medium text-[13px] leading-[18px] ${wholeWeek ? "text-on-ink" : "text-ink"}`}
+                  >
+                    {t("labor.weekPlan.list.allWeek")}
+                  </Text>
+                </View>
+              </Pressable>
+              {canEdit ? (
+                <Button
+                  testID="wp-new-task"
+                  label={t("labor.weekPlan.task.add")}
+                  size="sm"
+                  onPress={() =>
+                    openTarget({
+                      mode: "create",
+                      kind: "site",
+                      // A task added from a day starts on that day.
+                      day: wholeWeek ? defaultDay(days, today) : selectedDay,
+                    })
+                  }
+                />
               ) : null}
             </View>
 
             {future && siteTasks.length > 0 ? (
               <View
                 testID="wp-future-banner"
-                className="flex-row items-start gap-2 rounded-[12px] bg-paper-2 p-3"
+                className="flex-row items-start gap-2 rounded-[12px] bg-paper-2 px-3 py-2"
               >
                 <View className="pt-0.5">
                   <Icon name="info" size={16} color={tokens.muted} />
                 </View>
-                <Text className="min-w-0 flex-1 font-sans text-[13.5px] leading-[19px] text-ink">
+                <Text className="min-w-0 flex-1 font-sans text-[13px] leading-[18px] text-ink">
                   {t("labor.weekPlan.task.futureBanner", { week: weekNumber })}
                 </Text>
               </View>
             ) : null}
 
-            {siteTasks.length > 0 ? (
-              siteTasks.map((item) => <TaskCard key={item.id} item={item} />)
-            ) : (
+            {filtering && siteTasks.length > 0 ? (
+              // What the summary's choices leave: how many tasks, which choices, the way back.
               <View
-                testID="wp-empty"
-                className="items-center gap-1 rounded-[16px] border border-dashed border-line-strong p-5"
+                testID="wp-filter-bar"
+                accessibilityLiveRegion="polite"
+                accessibilityLabel={`${t("labor.weekPlan.filter.title")}: ${t("labor.weekPlan.filter.count", { count: listed.length })}`}
+                className="flex-row flex-wrap items-center gap-x-2.5 gap-y-1 rounded-[12px] border border-line-2 bg-paper-2 px-3 py-1"
               >
-                <Text className="text-center font-sans-medium text-[14.5px] leading-[20px] text-ink">
-                  {t("labor.weekPlan.task.empty")}
+                <Text
+                  testID="wp-filter-count"
+                  className="font-sans-semibold text-[15px] leading-[21px] text-ink"
+                >
+                  {t("labor.weekPlan.filter.count", { count: listed.length })}
                 </Text>
-                {canEdit ? (
-                  <Text className="text-center font-sans text-[13px] leading-[18px] text-muted">
-                    {t("labor.weekPlan.task.emptyHint")}
-                  </Text>
-                ) : null}
+                <View className="min-w-0 flex-1 flex-row flex-wrap gap-1.5">
+                  {choices.map((choice) => (
+                    <Stamp key={choice} tone="accent" label={choice} />
+                  ))}
+                </View>
+                <OutlineAction
+                  testID="wp-filter-clear"
+                  compact
+                  icon="x"
+                  label={t("labor.weekPlan.filter.clear")}
+                  onPress={clearFilter}
+                />
               </View>
-            )}
+            ) : null}
+
+            {/* A swipe to the left is the next day, to the right the day before. */}
+            <View testID="wp-list" style={{ gap: 8 }} {...swipe}>
+              {siteTasks.length === 0 ? (
+                <View
+                  testID="wp-empty"
+                  className="items-center gap-1 rounded-[16px] border border-dashed border-line-strong p-5"
+                >
+                  <Text className="text-center font-sans-medium text-[14.5px] leading-[20px] text-ink">
+                    {t("labor.weekPlan.task.empty")}
+                  </Text>
+                  {canEdit ? (
+                    <Text className="text-center font-sans text-[13px] leading-[18px] text-muted">
+                      {t("labor.weekPlan.task.emptyHint")}
+                    </Text>
+                  ) : null}
+                </View>
+              ) : listed.length === 0 ? (
+                <View
+                  testID={filtering ? "wp-filter-empty" : "wp-day-empty"}
+                  className="items-center gap-1 rounded-[16px] border border-dashed border-line-strong p-5"
+                >
+                  <Text className="text-center font-sans-medium text-[14.5px] leading-[20px] text-ink">
+                    {filtering
+                      ? t("labor.weekPlan.filter.empty")
+                      : t("labor.weekPlan.list.dayEmpty")}
+                  </Text>
+                  <Text className="text-center font-sans text-[13px] leading-[18px] text-muted">
+                    {filtering
+                      ? t("labor.weekPlan.filter.emptyHint")
+                      : t("labor.weekPlan.list.dayEmptyHint")}
+                  </Text>
+                </View>
+              ) : (
+                listed.map((item) => <TaskCard key={item.id} item={item} />)
+              )}
+            </View>
+
+            {canEdit ? (
+              <Pressable
+                testID="wp-sunday"
+                accessibilityRole="switch"
+                accessibilityState={{ checked: sunday }}
+                accessibilityLabel={t("labor.weekPlan.sunday")}
+                onPress={() => changeSunday(!sunday)}
+                className="flex-row items-center gap-3 self-start active:opacity-70"
+                style={{ minHeight: BUTTON_MIN_HEIGHT.sm }}
+              >
+                {/* The row is the control; the switch only shows the state (as BankSwitchRow). */}
+                <View pointerEvents="none">
+                  <Switch
+                    value={sunday}
+                    trackColor={{
+                      false: tokens.line2,
+                      true: tokens.positive,
+                    }}
+                    thumbColor={tokens.card}
+                    accessibilityElementsHidden
+                    importantForAccessibility="no-hide-descendants"
+                  />
+                </View>
+                <Text className="shrink font-sans-medium text-[14px] leading-[20px] text-ink">
+                  {t("labor.weekPlan.sunday")}
+                </Text>
+              </Pressable>
+            ) : null}
           </>
         )}
-        {keyboard > 0 ? (
-          <View testID="wp-keyboard-room" style={{ height: keyboard }} />
-        ) : null}
       </View>
 
+      {/* A sheet is drawn outside this tree: what its content reads is handed to it again. */}
+      <Sheet
+        ref={detailSheet}
+        snapPoints={SHEET_SNAP_POINTS}
+        avoidKeyboard
+        onDismiss={() => setDetailId(null)}
+      >
+        {detailItem ? (
+          <WeekPlanProvider value={context}>
+            <TaskDetail
+              // A sheet opened on another task starts from that task.
+              key={detailItem.id}
+              item={detailItem}
+              onClose={() => detailSheet.current?.dismiss()}
+            />
+          </WeekPlanProvider>
+        ) : null}
+      </Sheet>
+      <Sheet
+        ref={ownerSheet}
+        snapPoints={SHEET_SNAP_POINTS}
+        avoidKeyboard
+        onDismiss={() => setOwnerOpen(false)}
+      >
+        {ownerOpen ? (
+          <WeekPlanProvider value={context}>
+            <OwnerList onAdd={addItem} />
+          </WeekPlanProvider>
+        ) : null}
+      </Sheet>
       <TaskSheet
         ref={sheet}
         target={form}

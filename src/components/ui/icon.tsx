@@ -41,9 +41,11 @@ import Info from "lucide-react-native/dist/esm/icons/info.mjs";
 import Library from "lucide-react-native/dist/esm/icons/library.mjs";
 import Lock from "lucide-react-native/dist/esm/icons/lock.mjs";
 import MapPin from "lucide-react-native/dist/esm/icons/map-pin.mjs";
+import ListChecks from "lucide-react-native/dist/esm/icons/list-checks.mjs";
 import Menu from "lucide-react-native/dist/esm/icons/menu.mjs";
 import MessageCircle from "lucide-react-native/dist/esm/icons/message-circle.mjs";
 import Mic from "lucide-react-native/dist/esm/icons/mic.mjs";
+import Minus from "lucide-react-native/dist/esm/icons/minus.mjs";
 import Package from "lucide-react-native/dist/esm/icons/package.mjs";
 import Paperclip from "lucide-react-native/dist/esm/icons/paperclip.mjs";
 import Pause from "lucide-react-native/dist/esm/icons/pause.mjs";
@@ -126,8 +128,10 @@ export const ICONS = {
   info: Info, // the (i) "Số này tính thế nào" and its note box (S3-MOB-13), as the web
   lock: Lock,
   "map-pin": MapPin,
+  "list-checks": ListChecks, // weekly plan "Việc của tôi", the owner's checklist
   "message-circle": MessageCircle,
   mic: Mic,
+  minus: Minus, // weekly plan: the quantity stepper
   "more-horizontal": Ellipsis,
   "more-vertical": EllipsisVertical,
   package: Library, // menu "Thư viện sản phẩm", as the web

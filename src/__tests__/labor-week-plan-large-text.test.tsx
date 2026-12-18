@@ -7,16 +7,18 @@ import "@/i18n";
 import { BUTTON_MIN_HEIGHT } from "@/components/ui/button";
 import { WeekPlanProvider } from "@/features/labor/week-plan/week-plan-context";
 import type { WeekPlanContextValue } from "@/features/labor/week-plan/week-plan-context";
-import { OwnerRow } from "@/features/labor/week-plan/week-plan-owner-row";
-import { WeekSummary } from "@/features/labor/week-plan/week-plan-summary";
+import { DayStrip } from "@/features/labor/week-plan/week-plan-day-strip";
+import { OwnerList } from "@/features/labor/week-plan/week-plan-owner";
+import { STEPPER_BUTTON } from "@/features/labor/week-plan/week-plan-stepper";
 import { TaskCard } from "@/features/labor/week-plan/week-plan-task-card";
+import { TaskDetail } from "@/features/labor/week-plan/week-plan-task-detail";
 import type { WeekPlanItem } from "@/features/labor/week-plan/week-plan-types";
-import { weekDays } from "@/lib/labor/week-plan";
+import { NO_WEEK_FILTER, weekDays } from "@/lib/labor/week-plan";
 
 /**
  * The weekly plan at large text (Android "Font size" 150 %, iOS larger text): nothing has a
- * fixed height that would cut its label, the day cells of a task and the day tiles of the
- * summary go from three to two on a row, and every control stays a touch target.
+ * fixed height that would cut its label, a card's name wraps, the day strip keeps its tiles
+ * wide enough and scrolls sideways, and every control stays a touch target.
  */
 let mockFontScale = 1;
 jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
@@ -89,10 +91,14 @@ function context(canEdit = true): WeekPlanContextValue {
     siteTasks: [JOB],
     ownerTasks: [ERRAND],
     attendance: {},
+    focusDay: TODAY,
+    filter: NO_WEEK_FILTER,
+    toggleFilter: jest.fn(),
     workersById: new Map(),
     editItem: jest.fn(),
     logEntry: jest.fn(),
     commit: jest.fn(),
+    openTask: jest.fn(),
     openForm: jest.fn(),
     addDay: jest.fn(),
     removeDay: jest.fn(),
@@ -121,51 +127,49 @@ afterEach(() => {
 
 describe("weekly plan at large text", () => {
   it.each([
-    // [text size, cells and tiles per row]
-    [1, 3],
-    [1.2, 3],
-    [1.5, 2],
-    [2, 2],
+    // [text size, least width of a day tile]
+    [1, BUTTON_MIN_HEIGHT.sm],
+    [1.5, Math.round(BUTTON_MIN_HEIGHT.sm * 1.5)],
+    [2, BUTTON_MIN_HEIGHT.sm * 2],
   ])(
-    "at %s× puts %s day cells and day tiles on a row",
-    async (scale, perRow) => {
+    "at %s× keeps a day tile at least %s wide, on a strip that scrolls",
+    async (scale, minWidth) => {
       mockFontScale = scale;
-      await render(
-        inApp(
-          <>
-            <WeekSummary />
-            <TaskCard item={JOB} />
-          </>,
-        ),
-      );
+      await render(inApp(<DayStrip selected={TODAY} onSelect={jest.fn()} />));
 
-      const share = `${100 / perRow}%`;
-      for (const day of JOB.entries.map((row) => row.date)) {
-        const slot = flat(`wp-cell-slot-${JOB.id}-${day}`);
-        expect(slot.width).toBe(share);
-        expect(slot.height).toBeUndefined();
-        expect(flat(`wp-cell-${JOB.id}-${day}`).height).toBeUndefined();
-      }
+      expect(screen.getByTestId("wp-day-strip").props.horizontal).toBe(true);
       for (const day of DAYS) {
-        expect(flat(`wp-day-slot-${day}`).width).toBe(share);
-        expect(flat(`wp-day-${day}`).height).toBeUndefined();
+        const tile = flat(`wp-day-${day}`);
+        expect(tile.minWidth).toBe(minWidth);
+        expect(tile.minHeight).toBe(BUTTON_MIN_HEIGHT.sm);
+        // Free to grow with the text, and to share the width left over.
+        expect(tile.height).toBeUndefined();
+        expect(tile.width).toBeUndefined();
+        expect(tile.flexGrow).toBe(1);
       }
     },
   );
 
-  it("lets a task's title, its rating buttons and its reasons grow with the text", async () => {
+  it("lets a card's name wrap, with no fixed height anywhere on the card", async () => {
     mockFontScale = 1.5;
-    await render(
-      inApp(
-        <>
-          <TaskCard item={JOB} />
-        </>,
-      ),
-    );
+    await render(inApp(<TaskCard item={JOB} />));
 
-    // The title wraps on as many lines as it needs.
     expect(
       screen.getByTestId(`wp-task-title-${JOB.id}`).props.numberOfLines,
+    ).toBeUndefined();
+    expect(flat(`wp-task-${JOB.id}`).height).toBeUndefined();
+    expect(flat(`wp-delay-${JOB.id}`).height).toBeUndefined();
+    expect(
+      screen.getByTestId(`wp-logged-${JOB.id}`).props.numberOfLines,
+    ).toBeUndefined();
+  });
+
+  it("lets the sheet's rating buttons and reasons grow, and widens the stepper's figure", async () => {
+    mockFontScale = 1.5;
+    await render(inApp(<TaskDetail item={JOB} onClose={jest.fn()} />));
+
+    expect(
+      screen.getByTestId(`wp-detail-title-${JOB.id}`).props.numberOfLines,
     ).toBeUndefined();
     // Four ratings, two per row, each at least a touch target and free to grow.
     for (const rating of [
@@ -189,25 +193,30 @@ describe("weekly plan at large text", () => {
       expect(style.minHeight).toBeGreaterThanOrEqual(BUTTON_MIN_HEIGHT.sm);
       expect(style.height).toBeUndefined();
     }
-    expect(flat(`wp-task-edit-${JOB.id}`)).toMatchObject({
-      minWidth: BUTTON_MIN_HEIGHT.sm,
-      minHeight: BUTTON_MIN_HEIGHT.sm,
-    });
-    expect(flat(`wp-add-day-${JOB.id}`).minHeight).toBe(BUTTON_MIN_HEIGHT.sm);
-    expect(flat(`wp-why-${JOB.id}-${TODAY}`).minHeight).toBe(
-      BUTTON_MIN_HEIGHT.sm,
-    );
+    // A day's row: no fixed height, − and + stay big, the figure's box grows with the text.
+    expect(flat(`wp-cell-${JOB.id}-${TODAY}`).height).toBeUndefined();
+    for (const side of ["minus", "plus"])
+      expect(flat(`wp-${side}-${JOB.id}-${TODAY}`)).toMatchObject({
+        width: STEPPER_BUTTON,
+        height: STEPPER_BUTTON,
+      });
+    expect(STEPPER_BUTTON).toBeGreaterThanOrEqual(BUTTON_MIN_HEIGHT.sm);
+    expect(
+      screen.getByTestId(`wp-qty-${JOB.id}-${TODAY}`).props.keyboardType,
+    ).toBe("decimal-pad");
+    for (const testID of [
+      `wp-why-${JOB.id}-${TODAY}`,
+      `wp-remove-day-${JOB.id}-${TODAY}`,
+      `wp-add-day-${JOB.id}`,
+      `wp-task-edit-${JOB.id}`,
+      `wp-task-delete-${JOB.id}`,
+    ])
+      expect(flat(testID).minHeight).toBe(BUTTON_MIN_HEIGHT.sm);
   });
 
-  it("keeps the owner's row tappable and its title on as many lines as it needs", async () => {
+  it("keeps the owner's checklist tappable and its titles on as many lines as they need", async () => {
     mockFontScale = 1.5;
-    await render(
-      inApp(
-        <>
-          <OwnerRow onAdd={jest.fn(async () => null)} />
-        </>,
-      ),
-    );
+    await render(inApp(<OwnerList onAdd={jest.fn(async () => null)} />));
 
     expect(
       screen.getByTestId(`wp-owner-title-${ERRAND.id}`).props.numberOfLines,
@@ -226,14 +235,17 @@ describe("weekly plan at large text", () => {
       inApp(
         <>
           <TaskCard item={JOB} />
-          <OwnerRow onAdd={jest.fn(async () => null)} />
+          <TaskDetail item={JOB} onClose={jest.fn()} />
+          <OwnerList onAdd={jest.fn(async () => null)} />
         </>,
         false,
       ),
     );
 
     expect(screen.getByTestId(`wp-status-${JOB.id}`)).toBeTruthy();
+    expect(screen.getByTestId(`wp-detail-status-${JOB.id}`)).toBeTruthy();
     expect(screen.queryByTestId(`wp-rate-${JOB.id}`)).toBeNull();
+    expect(screen.queryByTestId(`wp-stepper-${JOB.id}-${TODAY}`)).toBeNull();
     expect(screen.queryByTestId(`wp-owner-check-${ERRAND.id}`)).toBeNull();
     expect(screen.queryByTestId("wp-owner-input")).toBeNull();
   });

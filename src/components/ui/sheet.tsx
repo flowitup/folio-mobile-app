@@ -60,6 +60,12 @@ type Props = PropsWithChildren<{
    * answer (or its failure) is still shown in it. `dismiss()` from code still closes it.
    */
   locked?: boolean;
+  /**
+   * iOS: the scroller makes room for the keyboard and brings the field being typed in above
+   * it. For a sheet with fields down its whole height (a task's days). Android already gets
+   * that room from `useKeyboardOverlap`.
+   */
+  avoidKeyboard?: boolean;
 }>;
 
 /**
@@ -101,6 +107,7 @@ export const Sheet = forwardRef<BottomSheetModal, Props>(function Sheet(
     snapPoints = DEFAULT_SNAP_POINTS,
     onDismiss,
     locked = false,
+    avoidKeyboard = false,
     children,
   },
   ref,
@@ -189,6 +196,7 @@ export const Sheet = forwardRef<BottomSheetModal, Props>(function Sheet(
         // Without this a tap while the keyboard is up is spent dismissing it, so the
         // submit button needs two presses.
         keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets={avoidKeyboard}
         contentContainerStyle={{ paddingBottom: insets.bottom + 16 + keyboard }}
       >
         {title ? (

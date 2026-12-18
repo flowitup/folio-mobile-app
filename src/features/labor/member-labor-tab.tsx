@@ -7,6 +7,10 @@ import { ProjectTopBar } from "@/components/shell/project-top-bar";
 import { Segmented } from "@/components/ui/chip";
 import { ScreenTitle } from "@/components/ui/typography";
 import { RestrictedNotice } from "@/features/labor/restricted-area";
+import {
+  WEEK_PLAN_DOCK_RESERVE,
+  WeekPlanDock,
+} from "@/features/labor/week-plan/week-plan-dock";
 import { WeekPlanTab } from "@/features/labor/week-plan/week-plan-tab";
 import { useSelectedProject } from "@/features/projects/selected-project";
 import { refreshKeys, usePullToRefresh } from "@/lib/query/use-pull-to-refresh";
@@ -50,7 +54,13 @@ export function MemberLaborTab() {
         testID="labor-member-scroll"
         className="flex-1"
         contentContainerClassName="px-4 pt-3.5"
-        contentContainerStyle={{ gap: 16, paddingBottom: bottomPadding }}
+        contentContainerStyle={{
+          gap: 16,
+          paddingBottom:
+            segment === "weekPlan"
+              ? Math.max(bottomPadding, WEEK_PLAN_DOCK_RESERVE)
+              : bottomPadding,
+        }}
       >
         <ScreenTitle testID="labor-title">{t("tabs.labor")}</ScreenTitle>
         <Segmented<MemberSegment>
@@ -89,6 +99,7 @@ export function MemberLaborTab() {
           <RestrictedNotice message={t("labor.restricted.labor")} />
         )}
       </ScrollView>
+      {segment === "weekPlan" ? <WeekPlanDock /> : null}
     </View>
   );
 }

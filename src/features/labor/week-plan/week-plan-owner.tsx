@@ -1,7 +1,7 @@
 /**
- * "Việc của tôi": the owner's own logistics tasks (fetch stock, prepare materials). A row
- * apart from the crew's work: each task is only done or not done, and never counts in the
- * site's quantities.
+ * "Việc của tôi": the owner's own logistics tasks (fetch stock, prepare materials), as a
+ * checklist in the sheet the floating chip opens. Apart from the crew's work: each task is
+ * only done or not done, and never counts in the site's quantities.
  */
 
 import { useState } from "react";
@@ -10,7 +10,6 @@ import { Pressable, Text, View } from "react-native";
 
 import { BUTTON_MIN_HEIGHT } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
-import { Card } from "@/components/ui/primitives";
 import { Select } from "@/components/ui/select";
 import { formatDayMonth } from "@/lib/format/date";
 import { dowKey } from "@/lib/labor/week-plan";
@@ -24,11 +23,11 @@ import type {
   WeekPlanItem,
 } from "./week-plan-types";
 
-interface OwnerRowProps {
+interface OwnerListProps {
   onAdd: (payload: CreateWeekPlanItemPayload) => Promise<WeekPlanItem | null>;
 }
 
-export function OwnerRow({ onAdd }: OwnerRowProps) {
+export function OwnerList({ onAdd }: OwnerListProps) {
   const { t } = useTranslation();
   const tokens = useTokens();
   const { today, canEdit, days, ownerTasks, editItem, deleteItem } =
@@ -45,9 +44,6 @@ export function OwnerRow({ onAdd }: OwnerRowProps) {
   const dayLabel = (d: string) =>
     `${t(`labor.weekPlan.dow.short.${dowKey(d)}`)} ${formatDayMonth(d)}`;
 
-  // Someone who only reads, with nothing to read here, does not get an empty box.
-  if (!canEdit && ownerTasks.length === 0) return null;
-
   async function add() {
     const text = title.trim();
     if (!text) return;
@@ -62,12 +58,12 @@ export function OwnerRow({ onAdd }: OwnerRowProps) {
   }
 
   return (
-    <Card radius={16} elevated className="gap-3" testID="wp-owner">
+    <View className="gap-3 px-4 pb-2" testID="wp-owner">
       <View className="flex-row flex-wrap items-start justify-between gap-x-3 gap-y-1.5">
         <View className="min-w-0 flex-1" style={{ minWidth: 160 }}>
           <Text
             accessibilityRole="header"
-            className="font-sans-semibold text-[16px] leading-[22px] text-ink"
+            className="font-sans-semibold text-[18px] leading-[24px] text-ink"
           >
             {t("labor.weekPlan.owner.title")}
           </Text>
@@ -216,6 +212,6 @@ export function OwnerRow({ onAdd }: OwnerRowProps) {
           </View>
         </View>
       ) : null}
-    </Card>
+    </View>
   );
 }

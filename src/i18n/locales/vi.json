@@ -799,7 +799,6 @@
         "delayedNone": "Không có việc trễ",
         "stars_one": "{{count}} việc vượt kế hoạch",
         "stars_other": "{{count}} việc vượt kế hoạch",
-        "owner": "Việc của tôi: {{done}}/{{total}} xong",
         "unitsTitle": "Kế hoạch và thực tế theo đơn vị",
         "planned": "kế hoạch",
         "actual": "Thực tế",
@@ -814,6 +813,17 @@
         "tasks_other": "{{count}} việc",
         "noTasks": "Không có việc",
         "noQty": "Chưa ghi khối lượng"
+      },
+      "filter": {
+        "title": "Đang lọc việc",
+        "hint": "Chạm vào một mục để lọc danh sách việc bên dưới.",
+        "clear": "Bỏ lọc",
+        "count_one": "{{count}} việc",
+        "count_other": "{{count}} việc",
+        "late": "Việc trễ",
+        "unit": "Đơn vị: {{unit}}",
+        "empty": "Không có việc nào khớp với lựa chọn này.",
+        "emptyHint": "Chạm «Bỏ lọc» để xem lại tất cả việc của tuần."
       },
       "status": {
         "group": "Đánh giá việc",
@@ -858,7 +868,6 @@
         "labelReason": "Trễ so với dự tính: {{day}} mới {{qty}}, {{reason}}"
       },
       "task": {
-        "sectionTitle": "Việc công trình",
         "add": "Thêm việc",
         "empty": "Tuần này chưa có việc công trình.",
         "emptyHint": "Bấm «Thêm việc» để lập một việc chạy một hay nhiều ngày.",
@@ -880,7 +889,6 @@
         "dayReasonAria": "Lý do chậm {{day}}: {{reason}}",
         "dayNote": "Ghi chú ngày",
         "dayNotePlaceholder": "Ghi chú của ngày (tùy chọn)",
-        "dayDetailTitle": "{{day}}: lý do chậm và ghi chú",
         "addDay": "Thêm ngày",
         "addDayAria": "Thêm ngày cho việc: {{task}}",
         "removeDay": "Bỏ ngày này",
@@ -893,7 +901,20 @@
         "continuesTo": "Còn tiếp đến {{date}}",
         "crewAria": "Thợ: {{names}}",
         "crewCountAria_one": "{{count}} thợ",
-        "crewCountAria_other": "{{count}} thợ"
+        "crewCountAria_other": "{{count}} thợ",
+        "qtyMinusAria": "Giảm số lượng {{day}}",
+        "qtyPlusAria": "Tăng số lượng {{day}}"
+      },
+      "card": {
+        "logged": "{{day}}: {{qty}}",
+        "notLogged": "{{day}}: chưa ghi",
+        "openHint": "Chạm để ghi số lượng từng ngày và đánh giá"
+      },
+      "list": {
+        "allWeek": "Cả tuần",
+        "allWeekAria": "Xem tất cả việc của tuần",
+        "dayEmpty": "Ngày này không có việc.",
+        "dayEmptyHint": "Chạm một ngày khác, hoặc «Cả tuần» để xem mọi việc."
       },
       "owner": {
         "title": "Việc của tôi",
@@ -906,7 +927,10 @@
         "addAria": "Thêm việc của tôi",
         "dayAria": "Ngày làm",
         "add": "Thêm",
-        "deleteAria": "Xóa việc: {{task}}"
+        "deleteAria": "Xóa việc: {{task}}",
+        "chipOpenAria_one": "Việc của tôi: còn {{count}} việc chưa xong",
+        "chipOpenAria_other": "Việc của tôi: còn {{count}} việc chưa xong",
+        "chipDoneAria": "Việc của tôi: đã xong hết"
       },
       "group": {
         "label": "Nhóm việc",

@@ -4,10 +4,14 @@
  */
 
 import {
+  NO_WEEK_FILTER,
+  SWIPE_DAY_MIN_DX,
   addDaysToDayKey,
+  applyWeekFilter,
   dayHasRecord,
   dayRel,
   dayUnitTotals,
+  defaultDay,
   deleteNeedsConfirm,
   delayInfo,
   dowKey,
@@ -18,6 +22,7 @@ import {
   groupOptions,
   isDefaultGroup,
   isOverPlan,
+  isWeekFilterActive,
   isoWeekNumber,
   isoWeekday,
   nextDayToAdd,
@@ -25,11 +30,17 @@ import {
   presentByDay,
   progressRatio,
   siteTasksOnDay,
+  stepDay,
+  stepQty,
+  swipeDayStep,
   sundayOf,
   taskDays,
   tasksOfWeek,
+  tasksOnDay,
+  toggleWeekFilter,
   toggleWorker,
   totalActual,
+  unitKey,
   weekDays,
   weekRel,
   weekStartOf,
@@ -396,7 +407,6 @@ describe("the week", () => {
       },
       delayed: 1,
       stars: 1,
-      owner: { total: 2, done: 1 },
     });
   });
 });
@@ -498,5 +508,204 @@ describe("the phone's own helpers", () => {
     expect(deleteNeedsConfirm(task({ entries: entries([MON], [TUE]) }))).toBe(
       true,
     );
+  });
+});
+
+describe("tapping the week's summary", () => {
+  // Late: 5 doors foreseen in 2 days, a third day and only 3 done.
+  const doors = task({
+    id: "doors",
+    planned_days: 2,
+    qty_planned: 5,
+    unit: "cửa",
+    entries: entries([MON, 2], [TUE, 1], [WED]),
+  });
+  const paint = task({
+    id: "paint",
+    status: "achieved",
+    qty_planned: 40,
+    unit: "m²",
+    entries: entries([MON, 22], [TUE, 23.5]),
+  });
+  const tiles = task({
+    id: "tiles",
+    status: "achieved",
+    qty_planned: 12,
+    unit: " M² ",
+    entries: entries([THU, 4]),
+  });
+  const vmc = task({ id: "vmc", entries: entries([THU]) });
+  const loose = task({ id: "loose", qty_planned: 3, entries: entries([FRI]) });
+  const all = [doors, paint, tiles, vmc, loose];
+  const ids = (list: WeekPlanItem[]) => list.map((item) => item.id);
+
+  it("shows every task while nothing is chosen", () => {
+    expect(isWeekFilterActive(NO_WEEK_FILTER)).toBe(false);
+    expect(applyWeekFilter(all, NO_WEEK_FILTER, WED)).toEqual(all);
+  });
+
+  it("chooses on a first tap and takes the choice off on a second", () => {
+    const achieved = toggleWeekFilter(NO_WEEK_FILTER, { rating: "achieved" });
+    expect(achieved).toEqual({ ...NO_WEEK_FILTER, rating: "achieved" });
+    expect(isWeekFilterActive(achieved)).toBe(true);
+    expect(toggleWeekFilter(achieved, { rating: "achieved" })).toEqual(
+      NO_WEEK_FILTER,
+    );
+    // Another rating replaces the first: one choice per group.
+    expect(toggleWeekFilter(achieved, { rating: "unrated" }).rating).toBe(
+      "unrated",
+    );
+
+    const late = toggleWeekFilter(NO_WEEK_FILTER, { late: true });
+    expect(late.late).toBe(true);
+    expect(toggleWeekFilter(late, { late: true })).toEqual(NO_WEEK_FILTER);
+
+    const unit = toggleWeekFilter(NO_WEEK_FILTER, { unit: " M² " });
+    expect(unit.unit).toBe("m²");
+    expect(toggleWeekFilter(unit, { unit: "m²" })).toEqual(NO_WEEK_FILTER);
+    expect(toggleWeekFilter(unit, { unit: "cửa" }).unit).toBe("cửa");
+    // The row of the quantities without a unit.
+    expect(toggleWeekFilter(NO_WEEK_FILTER, { unit: "" }).unit).toBe("");
+    expect(toggleWeekFilter(NO_WEEK_FILTER, { unit: null }).unit).toBe("");
+  });
+
+  it("keeps the tasks of one rating, in the order given", () => {
+    const achieved = applyWeekFilter(
+      all,
+      { ...NO_WEEK_FILTER, rating: "achieved" },
+      WED,
+    );
+    expect(ids(achieved)).toEqual(["paint", "tiles"]);
+    expect(achieved).toHaveLength(2);
+    expect(
+      ids(applyWeekFilter(all, { ...NO_WEEK_FILTER, rating: "unrated" }, WED)),
+    ).toEqual(["doors", "vmc", "loose"]);
+    const none = applyWeekFilter(
+      all,
+      { ...NO_WEEK_FILTER, rating: "skipped" },
+      WED,
+    );
+    expect(none).toEqual([]);
+  });
+
+  it("keeps only the late tasks", () => {
+    expect(
+      ids(applyWeekFilter(all, { ...NO_WEEK_FILTER, late: true }, WED)),
+    ).toEqual(["doors"]);
+  });
+
+  it("keeps the tasks of one unit, however it was typed; without a unit, those with a quantity", () => {
+    expect(unitKey(" M² ")).toBe("m²");
+    expect(
+      ids(applyWeekFilter(all, { ...NO_WEEK_FILTER, unit: "m²" }, WED)),
+    ).toEqual(["paint", "tiles"]);
+    expect(
+      ids(applyWeekFilter(all, { ...NO_WEEK_FILTER, unit: "cửa" }, WED)),
+    ).toEqual(["doors"]);
+    // "vmc" has no unit and no quantity: it is in no row of the summary.
+    expect(
+      ids(applyWeekFilter(all, { ...NO_WEEK_FILTER, unit: "" }, WED)),
+    ).toEqual(["loose"]);
+  });
+
+  it("adds the choices up", () => {
+    expect(
+      ids(
+        applyWeekFilter(
+          all,
+          { ...NO_WEEK_FILTER, rating: "unrated", late: true, unit: "cửa" },
+          WED,
+        ),
+      ),
+    ).toEqual(["doors"]);
+    expect(
+      applyWeekFilter(
+        all,
+        { ...NO_WEEK_FILTER, rating: "achieved", late: true },
+        WED,
+      ),
+    ).toEqual([]);
+  });
+
+  it("leaves the tasks and the choice as they were", () => {
+    const before = JSON.stringify(all);
+    const filter = { ...NO_WEEK_FILTER, rating: "achieved" as const };
+    applyWeekFilter(all, filter, WED);
+    toggleWeekFilter(filter, { late: true });
+    expect(JSON.stringify(all)).toBe(before);
+    expect(filter).toEqual({ ...NO_WEEK_FILTER, rating: "achieved" });
+    expect(NO_WEEK_FILTER).toEqual({
+      rating: null,
+      late: false,
+      unit: null,
+    });
+  });
+});
+
+describe("one day at a time: the phone's day strip", () => {
+  const WEEK6 = weekDays(MON);
+
+  it("shows the day picked, else today, else the first day of the week", () => {
+    expect(defaultDay(WEEK6, WED)).toBe(WED);
+    expect(defaultDay(WEEK6, "2026-12-25")).toBe(MON);
+    // Sunday is today, but the week does not show it.
+    expect(defaultDay(WEEK6, "2026-12-20")).toBe(MON);
+    expect(defaultDay(weekDays(MON, true), "2026-12-20")).toBe("2026-12-20");
+    // The day picked in the strip wins while the week shows it.
+    expect(defaultDay(WEEK6, WED, FRI)).toBe(FRI);
+    expect(defaultDay(WEEK6, WED, "2026-12-20")).toBe(WED);
+    expect(defaultDay(WEEK6, WED, null)).toBe(WED);
+  });
+
+  it("lists the tasks that have the day, in the order given", () => {
+    const a = task({ id: "a", entries: entries([MON, 1], [TUE]) });
+    const b = task({ id: "b", entries: entries([TUE, 2]) });
+    const c = task({ id: "c", entries: entries([THU]) });
+    const pick = (day: string) => tasksOnDay([a, b, c], day).map((i) => i.id);
+    expect(pick(MON)).toEqual(["a"]);
+    expect(pick(TUE)).toEqual(["a", "b"]);
+    expect(pick(WED)).toEqual([]);
+  });
+
+  it("steps to the day after or before, and stays at either end of the week", () => {
+    expect(stepDay(WEEK6, MON, 1)).toBe(TUE);
+    expect(stepDay(WEEK6, WED, -1)).toBe(TUE);
+    expect(stepDay(WEEK6, MON, -1)).toBe(MON);
+    expect(stepDay(WEEK6, SAT, 1)).toBe(SAT);
+    // With Sunday shown, Saturday has a next day.
+    expect(stepDay(weekDays(MON, true), SAT, 1)).toBe("2026-12-20");
+    // A day that is not shown moves nowhere.
+    expect(stepDay(WEEK6, "2026-12-20", 1)).toBe("2026-12-20");
+  });
+
+  it("reads a swipe: left is the next day, right the day before, a scroll is neither", () => {
+    expect(swipeDayStep(-SWIPE_DAY_MIN_DX, 0)).toBe(1);
+    expect(swipeDayStep(SWIPE_DAY_MIN_DX + 40, 10)).toBe(-1);
+    // Too short.
+    expect(swipeDayStep(-(SWIPE_DAY_MIN_DX - 1), 0)).toBe(0);
+    // Mostly up or down: the page was being scrolled.
+    expect(swipeDayStep(-80, 60)).toBe(0);
+    expect(swipeDayStep(0, 200)).toBe(0);
+  });
+});
+
+describe("the quantity stepper", () => {
+  it("moves by one whole step, and keeps the decimals that were typed", () => {
+    expect(stepQty(3, 1)).toBe(4);
+    expect(stepQty(3, -1)).toBe(2);
+    expect(stepQty(2.5, 1)).toBe(3.5);
+    // No float dust.
+    expect(stepQty(0.1 + 0.2, 1)).toBe(1.3);
+  });
+
+  it("never goes under 0", () => {
+    expect(stepQty(1, -1)).toBe(0);
+    expect(stepQty(0.5, -1)).toBe(0);
+    expect(stepQty(0, -1)).toBe(0);
+  });
+
+  it("counts an empty day from 0 on +, and leaves it empty on −", () => {
+    expect(stepQty(null, 1)).toBe(1);
+    expect(stepQty(null, -1)).toBeNull();
   });
 });

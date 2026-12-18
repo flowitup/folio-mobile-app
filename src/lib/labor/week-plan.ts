@@ -267,7 +267,8 @@ export interface UnitTotal {
   actual: number;
 }
 
-function unitKey(unit: string | null): string {
+/** How a unit is compared: "M²" and " m² " are one unit; "" stands for quantities without a unit. */
+export function unitKey(unit: string | null): string {
   return (unit ?? "").trim().toLocaleLowerCase();
 }
 
@@ -315,7 +316,6 @@ export interface WeekSummary {
   delayed: number;
   /** Tasks that did more than planned (the stars). */
   stars: number;
-  owner: { total: number; done: number };
 }
 
 /**
@@ -329,7 +329,6 @@ export function weekSummary(
   today: string,
 ): WeekSummary {
   const site = tasksOfWeek(items, days, "site");
-  const owner = tasksOfWeek(items, days, "owner");
   const units = new Map<string, UnitTotal>();
   const ratings: RatingCounts = {
     unrated: 0,
@@ -354,11 +353,124 @@ export function weekSummary(
     ratings,
     delayed,
     stars,
-    owner: {
-      total: owner.length,
-      done: owner.filter((item) => item.status === "achieved").length,
-    },
   };
+}
+
+// ---- Tapping the summary: which tasks the list shows ----
+
+/**
+ * What was tapped in the week's summary. One choice per group: a rating, the
+ * "late" chip, a unit; they add up (a task must pass all of them).
+ */
+export interface WeekFilter {
+  rating: WeekPlanStatus | null;
+  late: boolean;
+  /** A unit as unitKey() writes it; "" = the quantities without a unit. */
+  unit: string | null;
+}
+
+export const NO_WEEK_FILTER: WeekFilter = {
+  rating: null,
+  late: false,
+  unit: null,
+};
+
+export function isWeekFilterActive(filter: WeekFilter): boolean {
+  return filter.rating !== null || filter.late || filter.unit !== null;
+}
+
+/** A tap in the summary. Tapping what is already chosen takes it off; another one of the same group replaces it. */
+export type WeekFilterClick =
+  { rating: WeekPlanStatus } | { late: true } | { unit: string | null };
+
+export function toggleWeekFilter(
+  filter: WeekFilter,
+  click: WeekFilterClick,
+): WeekFilter {
+  if ("rating" in click)
+    return {
+      ...filter,
+      rating: filter.rating === click.rating ? null : click.rating,
+    };
+  if ("late" in click) return { ...filter, late: !filter.late };
+  const unit = unitKey(click.unit);
+  return { ...filter, unit: filter.unit === unit ? null : unit };
+}
+
+/**
+ * The task counts in the summary's row of that unit: same unit, and for the
+ * row without a unit, a quantity planned or logged (a task with neither is in
+ * no row).
+ */
+function usesUnit(item: WeekPlanItem, unit: string): boolean {
+  if (unitKey(item.unit) !== unit) return false;
+  return unit !== "" || item.qty_planned !== null || totalActual(item) !== null;
+}
+
+/** The crew's tasks that pass everything chosen in the summary, in the order given. Changes nothing in the data. */
+export function applyWeekFilter(
+  siteTasks: WeekPlanItem[],
+  filter: WeekFilter,
+  today: string,
+): WeekPlanItem[] {
+  return siteTasks.filter(
+    (item) =>
+      (filter.rating === null || item.status === filter.rating) &&
+      (!filter.late || delayInfo(item, today) !== null) &&
+      (filter.unit === null || usesUnit(item, filter.unit)),
+  );
+}
+
+// ---- One day at a time (the phone's day strip) ----
+
+/** The tasks with a day on `day`, in the order given. */
+export function tasksOnDay(items: WeekPlanItem[], day: string): WeekPlanItem[] {
+  return items.filter((item) =>
+    item.entries.some((entry) => entry.date === day),
+  );
+}
+
+/**
+ * The day whose tasks are listed: the one picked in the strip while it is a
+ * day of the week shown; otherwise today when the week has it, and the
+ * week's first day when it does not.
+ */
+export function defaultDay(
+  days: string[],
+  today: string,
+  picked: string | null = null,
+): string {
+  if (picked !== null && days.includes(picked)) return picked;
+  return days.includes(today) ? today : days[0];
+}
+
+/** The day `delta` steps from `day` among the days shown; the same day at either end of the week. */
+export function stepDay(days: string[], day: string, delta: 1 | -1): string {
+  const index = days.indexOf(day);
+  if (index < 0) return day;
+  return days[Math.min(days.length - 1, Math.max(0, index + delta))];
+}
+
+/** A finger must travel this far sideways, and clearly more than up or down, to change the day. */
+export const SWIPE_DAY_MIN_DX = 56;
+
+/**
+ * What a swipe over the list means: 1 = the next day (finger to the left),
+ * -1 = the day before, 0 = not a swipe (too short, or mostly a scroll).
+ */
+export function swipeDayStep(dx: number, dy: number): 1 | -1 | 0 {
+  if (Math.abs(dx) < SWIPE_DAY_MIN_DX || Math.abs(dx) < 2 * Math.abs(dy))
+    return 0;
+  return dx < 0 ? 1 : -1;
+}
+
+/**
+ * A press on − or + of a day's quantity: one whole step, never under 0. An
+ * empty day counts from 0 on +, and stays empty on − (nothing was logged).
+ */
+export function stepQty(value: number | null, delta: 1 | -1): number | null {
+  if (value === null) return delta > 0 ? 1 : null;
+  return round3(Math.min(999_999_999, Math.max(0, value + delta)));
 }
 
 // ---- Groups and units ----
