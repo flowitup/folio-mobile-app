@@ -799,7 +799,6 @@
         "delayedNone": "No task behind plan",
         "stars_one": "{{count}} task over plan",
         "stars_other": "{{count}} tasks over plan",
-        "owner": "My tasks: {{done}}/{{total}} done",
         "unitsTitle": "Planned and actual per unit",
         "planned": "planned",
         "actual": "Actual",
@@ -823,7 +822,6 @@
         "count_other": "{{count}} tasks",
         "late": "Late tasks",
         "unit": "Unit: {{unit}}",
-        "day": "Day: {{day}}",
         "empty": "No task matches this choice.",
         "emptyHint": "Tap “Clear filter” to see all the week's tasks again."
       },
@@ -870,7 +868,6 @@
         "labelReason": "Behind plan: only {{qty}} by {{day}}, {{reason}}"
       },
       "task": {
-        "sectionTitle": "Site tasks",
         "add": "Add a task",
         "empty": "No site task this week.",
         "emptyHint": "Use “Add a task” to plan a task over one or more days.",
@@ -879,8 +876,6 @@
         "editAria": "Edit task: {{task}}",
         "progressAria": "Progress: {{label}}",
         "noPlannedQty": "No quantity set",
-        "expandHint": "Tap to open the days and the rating",
-        "collapseHint": "Tap to close",
         "totalOnly": "Done: {{total}}",
         "overPlan": "Over plan",
         "days_one": "{{count}} day",
@@ -894,7 +889,6 @@
         "dayReasonAria": "Delay reason for {{day}}: {{reason}}",
         "dayNote": "Day note",
         "dayNotePlaceholder": "Note for the day (optional)",
-        "dayDetailTitle": "{{day}}: delay reason and note",
         "addDay": "Add a day",
         "addDayAria": "Add a day to the task: {{task}}",
         "removeDay": "Remove this day",
@@ -907,7 +901,20 @@
         "continuesTo": "Continues until {{date}}",
         "crewAria": "Workers: {{names}}",
         "crewCountAria_one": "{{count}} worker",
-        "crewCountAria_other": "{{count}} workers"
+        "crewCountAria_other": "{{count}} workers",
+        "qtyMinusAria": "Decrease the quantity for {{day}}",
+        "qtyPlusAria": "Increase the quantity for {{day}}"
+      },
+      "card": {
+        "logged": "{{day}}: {{qty}}",
+        "notLogged": "{{day}}: not logged",
+        "openHint": "Tap to log each day's quantity and rate the task"
+      },
+      "list": {
+        "allWeek": "Whole week",
+        "allWeekAria": "Show every task of the week",
+        "dayEmpty": "No task on this day.",
+        "dayEmptyHint": "Tap another day, or \"Whole week\" to see every task."
       },
       "owner": {
         "title": "My tasks",
@@ -920,7 +927,10 @@
         "addAria": "Add a task of mine",
         "dayAria": "Day",
         "add": "Add",
-        "deleteAria": "Delete task: {{task}}"
+        "deleteAria": "Delete task: {{task}}",
+        "chipOpenAria_one": "My tasks: {{count}} still to do",
+        "chipOpenAria_other": "My tasks: {{count}} still to do",
+        "chipDoneAria": "My tasks: all done"
       },
       "group": {
         "label": "Group",

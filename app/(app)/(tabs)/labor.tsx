@@ -85,6 +85,10 @@ import {
   useMonthClosureGuard,
 } from "@/features/labor/month-closure";
 import { PayMonth } from "@/features/labor/pay-month-sheet";
+import {
+  WEEK_PLAN_DOCK_RESERVE,
+  WeekPlanDock,
+} from "@/features/labor/week-plan/week-plan-dock";
 import { WeekPlanTab } from "@/features/labor/week-plan/week-plan-tab";
 import { WorkerProfileTab } from "@/features/labor/worker-profile-tab";
 import { MemberLaborTab } from "@/features/labor/member-labor-tab";
@@ -447,19 +451,16 @@ function LaborTabContent() {
           ref={scrollRef}
           testID="labor-scroll"
           className="flex-1"
-          // The weekly plan is typed in the page itself: a tap on a result or a reason while
-          // the keyboard is up acts at once, and on iOS the field being typed in stays above
-          // the keyboard. Only on that segment: the others scroll as they always did.
-          keyboardShouldPersistTaps={
-            segment === "weekPlan" ? "handled" : undefined
-          }
-          automaticallyAdjustKeyboardInsets={segment === "weekPlan"}
           contentContainerClassName="px-4 pt-3.5"
           // The chat button floats over this tab, and the last row — the export button —
           // is tall enough to reach under it, where it cannot be tapped.
           contentContainerStyle={{
             gap: 16,
-            paddingBottom: chatEnabled ? CHAT_FAB_RESERVE : 24,
+            // The weekly plan's "Việc của tôi" chip floats over the bottom of the list too.
+            paddingBottom: Math.max(
+              chatEnabled ? CHAT_FAB_RESERVE : 24,
+              segment === "weekPlan" ? WEEK_PLAN_DOCK_RESERVE : 0,
+            ),
           }}
         >
           {/* J2-004: the month arrows are touch-size, so the pill shares the title's row and the
@@ -734,6 +735,7 @@ function LaborTabContent() {
             </>
           ) : null}
         </ScrollView>
+        {segment === "weekPlan" ? <WeekPlanDock /> : null}
 
         <LogDaySheet
           ref={logDaySheet}

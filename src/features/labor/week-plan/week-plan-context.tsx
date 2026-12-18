@@ -46,14 +46,19 @@ export interface WeekPlanContextValue {
   ownerTasks: WeekPlanItem[];
   attendance: Attendance;
   /**
+   * The day the cards speak of ("Hôm nay: 1 cửa") and the task sheet marks: the day chosen
+   * in the strip, or today while the list shows the whole week (null when today is not a day
+   * of the week shown).
+   */
+  focusDay: string | null;
+  /**
    * What was tapped in the summary: it narrows the list of the crew's tasks on screen,
-   * nothing else (not the summary's figures, not the owner's row). Kept on the screen only,
-   * never sent.
+   * nothing else (not the summary's figures, not the owner's tasks). Kept on the screen
+   * only, never sent.
    */
   filter: WeekFilter;
   /** A tap in the summary: chooses, or takes off what was chosen. */
   toggleFilter: (click: WeekFilterClick) => void;
-  clearFilter: () => void;
   workersById: Map<string, PlanWorker>;
   /** Change or rate a task. */
   editItem: (
@@ -70,6 +75,8 @@ export interface WeekPlanContextValue {
   ) => void;
   /** Save now what was typed on a task, or on one of its days. */
   commit: (id: string, day?: string) => void;
+  /** Open a task's sheet: its days, its rating, change and delete. */
+  openTask: (id: string) => void;
   /** Open the task form on a task. */
   openForm: (id: string) => void;
   /** "Thêm ngày" on a task (asks first when the day already has another task). */

@@ -283,7 +283,7 @@ export function TaskProgress({ item }: { item: ProgressFields }) {
       <Cap>{t("labor.weekPlan.task.noPlannedQty")}</Cap>
     ) : (
       <Text
-        testID={`wp-progress-${item.id}`}
+        testID={`wp-detail-progress-${item.id}`}
         className="font-mono text-[14px] leading-[20px] text-ink"
       >
         {t("labor.weekPlan.task.totalOnly", {
@@ -294,7 +294,7 @@ export function TaskProgress({ item }: { item: ProgressFields }) {
   const label = qtyLabel(total, item.qty_planned, item.unit);
   return (
     <View
-      testID={`wp-progress-${item.id}`}
+      testID={`wp-detail-progress-${item.id}`}
       accessible
       accessibilityRole="progressbar"
       accessibilityLabel={
@@ -311,15 +311,15 @@ export function TaskProgress({ item }: { item: ProgressFields }) {
       className="flex-row flex-wrap items-center gap-x-2.5 gap-y-1"
     >
       <View style={{ flexGrow: 1, flexBasis: 96, maxWidth: 180 }}>
-        <Bar ratio={ratio} testID={`wp-bar-${item.id}`} />
+        <Bar ratio={ratio} testID={`wp-detail-bar-${item.id}`} />
       </View>
       <Text
-        testID={`wp-progress-label-${item.id}`}
+        testID={`wp-detail-progress-label-${item.id}`}
         className="font-mono text-[15px] leading-[21px] text-ink"
       >
         {label}
       </Text>
-      {over ? <StarIcon testID={`wp-star-${item.id}`} /> : null}
+      {over ? <StarIcon testID={`wp-detail-star-${item.id}`} /> : null}
     </View>
   );
 }
@@ -349,23 +349,34 @@ export function useDelayLabel(): (
 export function DelayLabel({
   item,
   today,
+  compact = false,
+  testID,
 }: {
   item: WeekPlanItem;
   today: string;
+  testID: string;
+  /** On a card of the list: tighter, so the card stays short. */
+  compact?: boolean;
 }) {
   const tokens = useTokens();
   const label = useDelayLabel()(item, today);
   if (!label) return null;
   return (
     <View
-      testID={`wp-delay-${item.id}`}
-      className="flex-row items-start gap-2 rounded-[10px] bg-warning-tint px-3 py-2"
+      testID={testID}
+      className={`flex-row items-start rounded-[10px] bg-warning-tint ${compact ? "gap-1.5 px-2.5 py-1" : "gap-2 px-3 py-2"}`}
       style={{ borderWidth: 1, borderColor: tokens.warning }}
     >
       <View className="pt-[2px]">
-        <Icon name="alert-triangle" size={15} color={tokens.ink} />
+        <Icon
+          name="alert-triangle"
+          size={compact ? 13 : 15}
+          color={tokens.ink}
+        />
       </View>
-      <Text className="min-w-0 flex-1 font-sans-medium text-[13.5px] leading-[19px] text-ink">
+      <Text
+        className={`min-w-0 flex-1 font-sans-medium text-ink ${compact ? "text-[12.5px] leading-[17px]" : "text-[13.5px] leading-[19px]"}`}
+      >
         {label}
       </Text>
     </View>
