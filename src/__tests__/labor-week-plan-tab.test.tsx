@@ -10,8 +10,19 @@ import i18n from "@/i18n";
 import LaborTab from "../../app/(app)/(tabs)/labor";
 import { ToastProvider } from "@/components/ui/toast";
 import type { LaborEntry, Worker } from "@/features/labor/labor-types";
-import { formatDayMonth } from "@/lib/format/date";
+import { formatDayMonth, formatMonth } from "@/lib/format/date";
 import { sundayPrefsKey } from "@/features/labor/week-plan/sunday-prefs";
+import { WEEK_PLAN_BAR_STICKY } from "@/features/labor/week-plan/week-plan-bar";
+import {
+  DOCK_COUNT_MAX_SCALE,
+  WEEK_PLAN_DOCK_RESERVE,
+} from "@/features/labor/week-plan/week-plan-dock";
+import {
+  SWIPE_CLAIM_DX,
+  SWIPE_FAIL_DY,
+} from "@/features/labor/week-plan/week-plan-swipe";
+import { CARD_TITLE_LINES } from "@/features/labor/week-plan/week-plan-task-card";
+import { DETAIL_BOTTOM_ROOM } from "@/features/labor/week-plan/week-plan-task-detail";
 import type {
   WeekPlanEntry,
   WeekPlanItem,
@@ -521,7 +532,11 @@ describe("weekly plan · the week at a glance (manager)", () => {
     expect(screen.getByTestId("wp-week-range")).toHaveTextContent(
       "14/12 – 19/12/2026",
     );
-    expect(screen.getByTestId("wp-this-week")).toBeTruthy();
+    // This week: said to a screen reader with the week, and there is no way "back" to offer.
+    expect(screen.queryByTestId("wp-back-to-this-week")).toBeNull();
+    expect(screen.getByTestId("wp-week").props.accessibilityLabel).toBe(
+      `${vi("weekNumber", { week: 51 })}, 14/12 – 19/12/2026, ${vi("thisWeek")}`,
+    );
     // No print on the phone, and no second view.
     expect(screen.queryByTestId("wp-view")).toBeNull();
     expect(screen.queryByText(/In hoặc lưu PDF|Xem để in/)).toBeNull();
@@ -607,7 +622,7 @@ describe("weekly plan · the week at a glance (manager)", () => {
       .mockImplementation(scrollTo);
     try {
       await openWeekPlan();
-      await fireEvent(screen.getByTestId("labor-week-plan"), "layout", {
+      await fireEvent(screen.getByTestId("labor-week-bar"), "layout", {
         nativeEvent: { layout: { x: 0, y: 212, width: 358, height: 2400 } },
       });
       scrollTo.mockClear();
@@ -629,8 +644,8 @@ describe("weekly plan · the week at a glance (manager)", () => {
       expect(scrollTo).toHaveBeenCalledWith({ y: 212, animated: true });
       // Back on today's tasks.
       expect(await screen.findByTestId(`wp-task-${PIPES.id}`)).toBeTruthy();
-      expect(screen.getByTestId("wp-list-title")).toHaveTextContent(
-        containing(vi("days.today")),
+      expect(screen.getByTestId("wp-list-today")).toHaveTextContent(
+        vi("days.today"),
       );
     } finally {
       spy.mockRestore();
@@ -641,7 +656,7 @@ describe("weekly plan · the week at a glance (manager)", () => {
     const first = await openWeekPlan();
     expect(screen.queryByTestId(`wp-day-${SUN}`)).toBeNull();
     // Every change is saved as it is made: the mark says so, there is no button for it.
-    expect(screen.getByTestId("wp-save-state")).toHaveTextContent(
+    expect(screen.getByTestId("wp-save-state").props.accessibilityLabel).toBe(
       vi("saving.saved"),
     );
     expect(screen.queryByTestId("wp-save-plan")).toBeNull();
@@ -1227,7 +1242,6 @@ describe("weekly plan · Việc của tôi (manager)", () => {
     // The checklist is behind the chip that floats at the bottom.
     expect(screen.queryByTestId("wp-owner")).toBeNull();
     const chip = screen.getByTestId("wp-owner-chip");
-    expect(chip).toHaveTextContent(containing(vi("owner.title")));
     expect(chip.props.accessibilityLabel).toBe(
       vi("owner.chipOpenAria", { count: 1 }),
     );
@@ -1617,6 +1631,15 @@ describe("weekly plan · a plain member (no labor or pay access, linked to no wo
     expect(screen.getByTestId("wp-read-only")).toHaveTextContent(
       vi("readOnly"),
     );
+    // The week bar is pinned for a member as for a manager.
+    const page = screen.getByTestId("labor-member-scroll");
+    expect(page.props.stickyHeaderIndices).toEqual(WEEK_PLAN_BAR_STICKY);
+    expect(
+      within(screen.getByTestId("labor-week-bar")).getByTestId("wp-day-strip"),
+    ).toBeTruthy();
+    expect(
+      within(screen.getByTestId("labor-week-plan")).queryByTestId("wp-bar"),
+    ).toBeNull();
     expect(callsTo(mockGet, LIST)).toHaveLength(1);
     expect(
       screen.getByTestId(`wp-progress-label-${DOORS.id}`),
@@ -1757,8 +1780,12 @@ describe("weekly plan · one day at a time", () => {
   it("opens on today: the summary, the strip, then today's tasks only", async () => {
     await openWeekPlan();
 
+    // The day's name is the same length on any day; "Hôm nay" is said on the line under it.
     expect(screen.getByTestId("wp-list-title")).toHaveTextContent(
-      `${vi("days.today")} · ${vi("dow.long.thu")} ${formatDayMonth(TODAY)}`,
+      `${vi("dow.long.thu")} ${formatDayMonth(TODAY)}`,
+    );
+    expect(screen.getByTestId("wp-list-today")).toHaveTextContent(
+      vi("days.today"),
     );
     expect(screen.getByTestId("wp-list-count")).toHaveTextContent(
       vi("days.tasks", { count: 2 }),
@@ -1882,11 +1909,44 @@ describe("weekly plan · one day at a time", () => {
     expect(list.props.onMoveShouldSetResponderCapture(touch(170, 404))).toBe(
       true,
     );
-    expect(list.props.onMoveShouldSetResponderCapture(touch(196, 440))).toBe(
-      false,
-    );
-    expect(list.props.onResponderTerminationRequest()).toBe(false);
     expect(screen.queryByTestId(/^wp-detail-/)).toBeNull();
+  });
+
+  it("never takes a finger that scrolls the page: up or down first is a scroll until it lifts", async () => {
+    await openWeekPlan();
+    const list = screen.getByTestId("wp-list");
+    const claims = (pageX: number, pageY: number) =>
+      list.props.onMoveShouldSetResponderCapture(touch(pageX, pageY));
+
+    // A slow scroll, and a fast flick whose first sample is already far down.
+    await fireEvent(list, "touchStart", touch(200, 400));
+    expect(claims(196, 440)).toBe(false);
+    await fireEvent(list, "touchStart", touch(200, 400));
+    expect(claims(205, 280)).toBe(false);
+
+    // A flick that starts with a hook: once it has gone up or down by more than the limit
+    // it stays a scroll, however far it then goes sideways.
+    await fireEvent(list, "touchStart", touch(200, 400));
+    expect(claims(200 - 8, 400 + SWIPE_FAIL_DY + 1)).toBe(false);
+    expect(claims(200 - 90, 400 + SWIPE_FAIL_DY + 2)).toBe(false);
+    expect(claims(200 - 140, 400)).toBe(false);
+
+    // Sideways, but not clearly more than up or down: not taken.
+    await fireEvent(list, "touchStart", touch(200, 400));
+    expect(claims(200 - SWIPE_CLAIM_DX - 1, 400 + 9)).toBe(false);
+    // Not far enough sideways yet: the card under the finger keeps it.
+    await fireEvent(list, "touchStart", touch(200, 400));
+    expect(claims(200 - SWIPE_CLAIM_DX, 400)).toBe(false);
+    expect(claims(200 - SWIPE_CLAIM_DX - 1, 400 + 2)).toBe(true);
+
+    // The page that starts to scroll takes the finger back, and the day stays.
+    expect(list.props.onResponderTerminationRequest()).toBe(true);
+    await fireEvent(list, "responderTerminate", touch(100, 400));
+    expect(claims(100, 400)).toBe(false);
+    expect(selected(`wp-day-${TODAY}`)).toBe(true);
+    // The next touch is judged afresh.
+    await swipe(-90);
+    expect(selected(`wp-day-${FRI}`)).toBe(true);
   });
 
   it("lists every task of the week with 'Cả tuần', and comes back to the day", async () => {
@@ -1992,10 +2052,11 @@ describe("weekly plan · the task sheet and its stepper (manager)", () => {
       vi("task.progressAria", { label: "0/10 m" }),
     ])
       expect(card.props.accessibilityLabel).toContain(part);
-    // The name wraps on as many lines as it needs.
+    // A long name stops at two lines on the card; the sheet has it in full.
     expect(
       screen.getByTestId(`wp-task-title-${PIPES.id}`).props.numberOfLines,
-    ).toBeUndefined();
+    ).toBe(CARD_TITLE_LINES);
+    expect(CARD_TITLE_LINES).toBe(2);
 
     await fireEvent.press(card);
 
@@ -2139,6 +2200,19 @@ describe("weekly plan · the Việc của tôi chip", () => {
       within(screen.getByTestId("labor-scroll")).queryByTestId("wp-owner-chip"),
     ).toBeNull();
     expect(screen.getByTestId("wp-owner-chip-count")).toHaveTextContent("1");
+    // Small: the icon and the figure, no words (its name is read out), in the bottom left
+    // corner, away from the chat tab on the right edge; the figure stops growing early.
+    expect(chip).toHaveTextContent("1");
+    const dock = StyleSheet.flatten(
+      screen.getByTestId("wp-owner-dock").props.style,
+    ) as Record<string, unknown>;
+    expect(dock).toMatchObject({ left: 16, bottom: 12 });
+    expect(dock.right).toBeUndefined();
+    const figure = within(screen.getByTestId("wp-owner-chip-count")).getByText(
+      "1",
+    );
+    expect(figure.props.maxFontSizeMultiplier).toBe(DOCK_COUNT_MAX_SCALE);
+    expect(figure.props.numberOfLines).toBe(1);
     // The page leaves room under its last card for the chip.
     expect(
       (
@@ -2146,7 +2220,8 @@ describe("weekly plan · the Việc của tôi chip", () => {
           screen.getByTestId("labor-scroll").props.contentContainerStyle,
         ) as { paddingBottom: number }
       ).paddingBottom,
-    ).toBeGreaterThanOrEqual(44 + 24);
+    ).toBeGreaterThanOrEqual(WEEK_PLAN_DOCK_RESERVE);
+    expect(WEEK_PLAN_DOCK_RESERVE).toBeGreaterThanOrEqual(44 + 24);
 
     // Ticking the last one: nothing left, the chip says so without a figure.
     await fireEvent.press(chip);
@@ -2169,10 +2244,11 @@ describe("weekly plan · the Việc của tôi chip", () => {
     mockItems = mockItems.filter((row) => row.kind === "site");
     const first = await openWeekPlan();
 
-    expect(screen.getByTestId("wp-owner-chip")).toHaveTextContent(
+    expect(screen.getByTestId("wp-owner-chip").props.accessibilityLabel).toBe(
       vi("owner.title"),
     );
     expect(screen.queryByTestId("wp-owner-chip-count")).toBeNull();
+    expect(screen.queryByTestId("wp-owner-chip-done")).toBeNull();
     await fireEvent.press(screen.getByTestId("wp-owner-chip"));
     expect(screen.getByTestId("wp-owner-empty")).toBeTruthy();
     expect(screen.getByTestId("wp-owner-input")).toBeTruthy();
@@ -2391,5 +2467,200 @@ describe("weekly plan · tapping the summary", () => {
     await fireEvent.press(screen.getByTestId(`wp-day-${WED}`));
     expect(shown()).toEqual([DOORS.id, PAINT.id]);
     expect(mockPatch).not.toHaveBeenCalled();
+  });
+});
+
+describe("weekly plan · a first screen that shows the tasks", () => {
+  it("pins the week bar alone: the week, its summary and the days, as the page's third child", async () => {
+    await openWeekPlan();
+
+    const page = screen.getByTestId("labor-scroll");
+    expect(page.props.stickyHeaderIndices).toEqual(WEEK_PLAN_BAR_STICKY);
+    expect(WEEK_PLAN_BAR_STICKY).toEqual([2]);
+    // Title, segments, the bar, the plan: in that order, straight under the scroller.
+    const order = [
+      "labor-title",
+      "labor-tab-weekPlan",
+      "labor-week-bar",
+      "labor-week-plan",
+    ].map((testID) => screen.getByTestId(testID));
+    const all = within(page).getAllByTestId(
+      /^(labor-title|labor-tab-weekPlan|labor-week-bar|labor-week-plan)$/,
+    );
+    expect(all).toEqual(order);
+
+    const bar = within(screen.getByTestId("labor-week-bar"));
+    for (const testID of [
+      "wp-prev-week",
+      "wp-week-number",
+      "wp-next-week",
+      "wp-save-state",
+      "wp-summary",
+      "wp-day-strip",
+      `wp-day-${TODAY}`,
+    ])
+      expect(bar.getByTestId(testID)).toBeTruthy();
+    // Nothing of it is drawn a second time in the plan, which scrolls under it.
+    const plan = within(screen.getByTestId("labor-week-plan"));
+    for (const testID of ["wp-bar", "wp-prev-week", "wp-day-strip"])
+      expect(plan.queryByTestId(testID)).toBeNull();
+    // The day's line, its buttons and the cards scroll away.
+    for (const testID of ["wp-list-title", "wp-all-week", "wp-new-task"])
+      expect(bar.queryByTestId(testID)).toBeNull();
+    // It covers the page from edge to edge, so the cards do not show through it.
+    const frame = flat("labor-week-bar");
+    expect(frame.marginHorizontal).toBe(-16);
+    expect(frame.paddingHorizontal).toBe(16);
+    expect(frame.backgroundColor).toBeTruthy();
+  });
+
+  it("puts the week's arrows and the summary on one row that scrolls sideways", async () => {
+    await openWeekPlan();
+
+    const row = screen.getByTestId("wp-summary-chips");
+    expect(row.props.horizontal).toBe(true);
+    const inRow = within(row)
+      .getAllByTestId(
+        /^(wp-prev-week|wp-week|wp-next-week|wp-save-state|wp-task-total|wp-count-achieved)$/,
+      )
+      .map((node) => node.props.testID);
+    expect(inRow).toEqual([
+      "wp-prev-week",
+      "wp-week",
+      "wp-next-week",
+      "wp-save-state",
+      "wp-task-total",
+      "wp-count-achieved",
+    ]);
+    for (const testID of ["wp-prev-week", "wp-next-week"]) {
+      expect(flat(testID).minWidth).toBeGreaterThanOrEqual(44);
+      expect(flat(testID).minHeight).toBeGreaterThanOrEqual(44);
+    }
+    // The mark of the save keeps its size, so the chips after it do not move while it runs.
+    expect(flat("wp-save-state")).toMatchObject({ width: 26, height: 26 });
+    // No second title for the week: "Tuần này" is not written beside it any more.
+    expect(screen.queryByTestId("wp-this-week")).toBeNull();
+    expect(within(row).queryByText(vi("thisWeek"))).toBeNull();
+
+    // Another week: the way back is in the same row.
+    await fireEvent.press(screen.getByTestId("wp-next-week"));
+    expect(
+      within(screen.getByTestId("wp-summary-chips")).getByTestId(
+        "wp-back-to-this-week",
+      ),
+    ).toHaveTextContent(vi("backToThisWeek"));
+    expect(
+      screen.getByTestId("wp-week").props.accessibilityLabel,
+    ).not.toContain(vi("thisWeek"));
+  });
+
+  it("drops the month's line of the title on the plan, and brings it back on the other segments", async () => {
+    await openWeekPlan();
+    const sub = i18n.t("labor.headerSub", {
+      count: WORKERS.filter((worker) => worker.is_active).length,
+      month: formatMonth(TODAY.slice(0, 7)),
+    });
+
+    expect(screen.getByTestId("labor-title")).toBeTruthy();
+    expect(screen.queryByText(sub)).toBeNull();
+    await fireEvent.press(screen.getByTestId("labor-tab-calendar"));
+    expect(await screen.findByText(sub)).toBeTruthy();
+    // The bar goes with the plan.
+    expect(screen.queryByTestId("labor-week-bar")).toBeNull();
+    expect(
+      screen.getByTestId("labor-scroll").props.stickyHeaderIndices,
+    ).toBeUndefined();
+  });
+
+  it("keeps the day's line short: its two buttons wrap together, and a label too long wraps inside its button", async () => {
+    await openWeekPlan();
+
+    const actions = within(screen.getByTestId("wp-list-actions"));
+    expect(actions.getByTestId("wp-all-week")).toBeTruthy();
+    expect(actions.getByTestId("wp-new-task")).toBeTruthy();
+    expect(flat("wp-list-actions").maxWidth).toBe("100%");
+    for (const testID of ["wp-all-week", "wp-new-task"]) {
+      expect(flat(testID).flexShrink).toBe(1);
+      expect(flat(testID).minHeight).toBeGreaterThanOrEqual(44);
+      expect(flat(testID).height).toBeUndefined();
+    }
+    // Another day: the same line, without "Hôm nay".
+    await fireEvent.press(screen.getByTestId(`wp-day-${WED}`));
+    expect(screen.queryByTestId("wp-list-today")).toBeNull();
+  });
+
+  it("folds the reason once the rating is saved, and opens it again on a tap", async () => {
+    await openWeekPlan();
+    await openTask(PIPES);
+
+    await fireEvent.press(screen.getByTestId(`wp-rate-${PIPES.id}-acceptable`));
+    await fireEvent.press(
+      await screen.findByTestId(`wp-rate-why-${PIPES.id}-other`),
+    );
+    await fireEvent.changeText(
+      await screen.findByTestId(`wp-rate-other-${PIPES.id}`),
+      "Thiếu máy cắt",
+    );
+    await fireEvent.press(screen.getByTestId(`wp-rate-save-${PIPES.id}`));
+
+    // Saved: no form left open, one line that says the reason.
+    await waitFor(() =>
+      expect(screen.queryByTestId(`wp-rate-reason-${PIPES.id}`)).toBeNull(),
+    );
+    expect(screen.queryByTestId(`wp-rate-save-${PIPES.id}`)).toBeNull();
+    const line = screen.getByTestId(`wp-rate-summary-${PIPES.id}`);
+    expect(line).toHaveTextContent(
+      `${vi("rating.reason")}: ${vi("reason.other")} · Thiếu máy cắt`,
+    );
+    expect(line.props.accessibilityState).toEqual({ expanded: false });
+    expect(
+      flat(`wp-rate-summary-${PIPES.id}`).minHeight,
+    ).toBeGreaterThanOrEqual(44);
+
+    // A tap opens it; another reason is saved at once and folds it again.
+    await fireEvent.press(line);
+    expect(screen.getByTestId(`wp-rate-reason-${PIPES.id}`)).toBeTruthy();
+    expect(screen.queryByTestId(`wp-rate-summary-${PIPES.id}`)).toBeNull();
+    await fireEvent.press(
+      screen.getByTestId(`wp-rate-why-${PIPES.id}-weather`),
+    );
+    await waitFor(() =>
+      expect(bodiesOf(mockPatch, ITEM).at(-1)).toEqual({
+        reason_code: "weather",
+      }),
+    );
+    expect(screen.queryByTestId(`wp-rate-reason-${PIPES.id}`)).toBeNull();
+    expect(screen.getByTestId(`wp-rate-summary-${PIPES.id}`)).toHaveTextContent(
+      containing(vi("reason.weather")),
+    );
+
+    // The note is typed in the open form, and folds it when it is left.
+    await fireEvent.press(screen.getByTestId(`wp-rate-summary-${PIPES.id}`));
+    await fireEvent(screen.getByTestId(`wp-rate-note-${PIPES.id}`), "blur");
+    expect(screen.queryByTestId(`wp-rate-reason-${PIPES.id}`)).toBeNull();
+  });
+
+  it("gives today's row the same shape as any other day, and room under the sheet's last row", async () => {
+    await openWeekPlan();
+    await openTask(PIPES);
+
+    const days = screen
+      .getAllByTestId(new RegExp(`^wp-cell-day-${PIPES.id}-`))
+      .map((node) => String(node.props.testID));
+    expect(days).toContain(`wp-cell-day-${PIPES.id}-${TODAY}`);
+    expect(days.length).toBeGreaterThan(1);
+    // The day's name takes the room the stepper leaves: "Hôm nay" wraps under it instead of
+    // pushing the stepper to a second line.
+    for (const testID of days) {
+      const style = flat(testID);
+      expect(style.flexGrow).toBe(1);
+      expect(style.flexShrink).toBe(1);
+      expect(style.flexBasis).toBe(0);
+      expect(style.minWidth).toBe(96);
+    }
+    expect(flat(`wp-detail-${PIPES.id}`).paddingBottom).toBe(
+      DETAIL_BOTTOM_ROOM,
+    );
+    expect(DETAIL_BOTTOM_ROOM).toBeGreaterThanOrEqual(24);
   });
 });

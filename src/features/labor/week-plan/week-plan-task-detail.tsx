@@ -5,7 +5,9 @@
  * delete.
  *
  * Someone who only reads gets the same sheet without anything that writes. Nothing here has a
- * fixed height: at a larger text size a row's stepper goes under its day.
+ * fixed height: at a larger text size a row's stepper goes under its day. The last row (change
+ * or delete) keeps `DETAIL_BOTTOM_ROOM` under it, over the sheet's own safe-area padding, so it
+ * never sits against the home indicator.
  */
 
 import { useState } from "react";
@@ -38,6 +40,11 @@ import { QtyStepper } from "./week-plan-stepper";
 import { WEEK_PLAN_NOTE_MAX } from "./week-plan-types";
 import type { WeekPlanEntry, WeekPlanItem } from "./week-plan-types";
 
+/** Room under the sheet's last row, on top of the safe-area padding the sheet already has. */
+export const DETAIL_BOTTOM_ROOM = 24;
+/** The least width of a day's name beside its stepper; narrower, the stepper goes under it. */
+const DAY_NAME_MIN_WIDTH = 96;
+
 interface TaskDetailProps {
   item: WeekPlanItem;
   /** The x of the sheet. */
@@ -58,7 +65,11 @@ export function TaskDetail({ item, onClose }: TaskDetailProps) {
   const after = all.filter((day) => day > days[days.length - 1]).length;
 
   return (
-    <View testID={`wp-detail-${item.id}`} className="gap-4 px-4 pb-2">
+    <View
+      testID={`wp-detail-${item.id}`}
+      className="gap-4 px-4"
+      style={{ paddingBottom: DETAIL_BOTTOM_ROOM }}
+    >
       <View className="gap-2">
         <View className="flex-row items-start gap-2">
           <Text
@@ -254,7 +265,18 @@ function DayRow({ item, entry, open, onToggle }: DayRowProps) {
       }}
     >
       <View className="flex-row flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
-        <View className="min-w-0 shrink flex-row flex-wrap items-center gap-x-2 gap-y-0.5">
+        {/* The day takes the room the stepper leaves, on today as on any day: "Hôm nay" goes
+            under the day's name instead of pushing the stepper to a second line. */}
+        <View
+          testID={`wp-cell-day-${item.id}-${day}`}
+          className="flex-row flex-wrap items-center gap-x-2 gap-y-0.5"
+          style={{
+            flexGrow: 1,
+            flexShrink: 1,
+            flexBasis: 0,
+            minWidth: DAY_NAME_MIN_WIDTH,
+          }}
+        >
           <Text className="text-[14.5px] leading-[20px] text-muted">
             <Text className="font-sans-semibold text-ink">{dayName}</Text>{" "}
             <Text className="font-mono-regular">{formatDayMonth(day)}</Text>

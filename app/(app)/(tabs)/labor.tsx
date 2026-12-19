@@ -89,6 +89,11 @@ import {
   WEEK_PLAN_DOCK_RESERVE,
   WeekPlanDock,
 } from "@/features/labor/week-plan/week-plan-dock";
+import {
+  WEEK_PLAN_BAR_STICKY,
+  WeekPlanBar,
+  weekPlanBarFrame,
+} from "@/features/labor/week-plan/week-plan-bar";
 import { WeekPlanTab } from "@/features/labor/week-plan/week-plan-tab";
 import { WorkerProfileTab } from "@/features/labor/worker-profile-tab";
 import { MemberLaborTab } from "@/features/labor/member-labor-tab";
@@ -452,6 +457,11 @@ function LaborTabContent() {
           testID="labor-scroll"
           className="flex-1"
           contentContainerClassName="px-4 pt-3.5"
+          // The weekly plan's week bar (the week, its summary, the day strip) stays on screen
+          // while its cards scroll: it is the third child, after the title and the segments.
+          stickyHeaderIndices={
+            segment === "weekPlan" ? WEEK_PLAN_BAR_STICKY : undefined
+          }
           // The chat button floats over this tab, and the last row — the export button —
           // is tall enough to reach under it, where it cannot be tapped.
           contentContainerStyle={{
@@ -482,8 +492,9 @@ function LaborTabContent() {
                 </View>
               ) : null}
             </View>
-            {/* J2-006: no "0 thợ" while the workers load; nothing if their read failed. */}
-            {workers.data !== undefined ? (
+            {/* J2-006: no "0 thợ" while the workers load; nothing if their read failed. The
+                weekly plan has no month: the line would only push its cards down. */}
+            {segment === "weekPlan" ? null : workers.data !== undefined ? (
               <Text className="mt-1 font-sans text-[12.5px] text-muted">
                 {t("labor.headerSub", {
                   count: activeCount,
@@ -510,6 +521,19 @@ function LaborTabContent() {
               label: t(`labor.segments.${value}`),
             }))}
           />
+          {segment === "weekPlan" ? (
+            // Pinned (stickyHeaderIndices above): the plan fills it, see `week-plan-bar`.
+            <View
+              key="week-bar"
+              testID="labor-week-bar"
+              style={weekPlanBarFrame(tokens)}
+              onLayout={(event) => {
+                weekPlanTop.current = event.nativeEvent.layout.y;
+              }}
+            >
+              <WeekPlanBar />
+            </View>
+          ) : null}
 
           {segment === "overview" ? (
             <>
@@ -636,12 +660,7 @@ function LaborTabContent() {
           ) : null}
 
           {segment === "weekPlan" ? (
-            <View
-              testID="labor-week-plan"
-              onLayout={(event) => {
-                weekPlanTop.current = event.nativeEvent.layout.y;
-              }}
-            >
+            <View testID="labor-week-plan">
               <WeekPlanTab
                 projectId={id}
                 // Writing the plan needs project:manage_labor; everyone else reads it.
@@ -650,6 +669,7 @@ function LaborTabContent() {
                 workers={workers.data ?? []}
                 colorOf={colorOf}
                 roleOf={roleOf}
+                barHosted
                 onScrollTo={(y) =>
                   scrollRef.current?.scrollTo({
                     y: Math.max(0, weekPlanTop.current + y),

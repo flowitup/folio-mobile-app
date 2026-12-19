@@ -1,6 +1,11 @@
 /**
- * The chip that floats at the bottom of the weekly plan: "Việc của tôi", with how many of the
- * owner's tasks are still open. One tap opens their checklist.
+ * The chip that floats at the bottom of the weekly plan, for "Việc của tôi": the checklist's
+ * icon and how many of the owner's tasks are still open. One tap opens their checklist.
+ *
+ * It is small and sits in the bottom left corner: the chat tab keeps the right edge, the cards'
+ * figures stay readable, and the page keeps `WEEK_PLAN_DOCK_RESERVE` under its last row, so
+ * nothing ends up under it. It keeps its size at any text size (its name is read out, not
+ * written).
  *
  * The plan is drawn inside the labor tab's scroller, and the chip must not scroll with it: the
  * screen mounts `WeekPlanDock` beside its scroller, and the plan says through `useWeekPlanDock`
@@ -19,6 +24,10 @@ import { cardShadow, useTokens } from "@/theme/tokens";
 
 /** Gap between the chip and the bottom of the screen (the top of the tab bar). */
 const DOCK_GAP = 12;
+/** Gap between the chip and the left edge: the page's own side padding. */
+const DOCK_SIDE = 16;
+/** The count grows with the text up to here, so the chip stays a small round button. */
+export const DOCK_COUNT_MAX_SCALE = 1.3;
 
 /** Bottom padding the scroller under the chip needs, so its last card clears it. */
 export const WEEK_PLAN_DOCK_RESERVE =
@@ -74,9 +83,10 @@ export function WeekPlanDock() {
 
   return (
     <View
+      testID="wp-owner-dock"
       pointerEvents="box-none"
-      className="absolute inset-x-0 items-center"
-      style={{ bottom: DOCK_GAP }}
+      className="absolute"
+      style={{ left: DOCK_SIDE, bottom: DOCK_GAP }}
     >
       <Pressable
         testID="wp-owner-chip"
@@ -89,13 +99,17 @@ export function WeekPlanDock() {
               : t("labor.weekPlan.owner.title")
         }
         onPress={value.onPress}
-        className="flex-row items-center gap-2 rounded-full border border-line-strong bg-card px-4 active:opacity-80"
-        style={[{ minHeight: BUTTON_MIN_HEIGHT.sm }, cardShadow(tokens)]}
+        hitSlop={4}
+        className="flex-row items-center justify-center gap-1.5 rounded-full border border-line-strong bg-card px-3 active:opacity-80"
+        style={[
+          {
+            minWidth: BUTTON_MIN_HEIGHT.sm,
+            minHeight: BUTTON_MIN_HEIGHT.sm,
+          },
+          cardShadow(tokens),
+        ]}
       >
-        <Icon name="list-checks" size={18} color={tokens.ink} />
-        <Text className="font-sans-semibold text-[14px] leading-[20px] text-ink">
-          {t("labor.weekPlan.owner.title")}
-        </Text>
+        <Icon name="list-checks" size={20} color={tokens.ink} />
         {value.open > 0 ? (
           // How many are still to do: a figure, never colour alone.
           <View
@@ -103,7 +117,11 @@ export function WeekPlanDock() {
             className="items-center justify-center rounded-full bg-ink px-1.5"
             style={{ minWidth: 22, minHeight: 22 }}
           >
-            <Text className="font-mono text-[12.5px] leading-[17px] text-on-ink">
+            <Text
+              numberOfLines={1}
+              maxFontSizeMultiplier={DOCK_COUNT_MAX_SCALE}
+              className="font-mono text-[12.5px] leading-[17px] text-on-ink"
+            >
               {value.open}
             </Text>
           </View>

@@ -3,8 +3,9 @@
  * total / planned with the unit, the star when over plan), what was logged on the day shown,
  * how it was rated, and whether it is late. Three or four of them fit under the day strip.
  *
- * The card is one button: a tap opens the task's sheet, where everything is typed. Nothing
- * here has a fixed height: at a larger text size the name and the figures wrap.
+ * The card is one button: a tap opens the task's sheet, where everything is typed. A long name
+ * stops at two lines here (the sheet and the screen reader have it in full). Nothing has a
+ * fixed height: at a larger text size the name and the figures wrap.
  */
 
 import { useTranslation } from "react-i18next";
@@ -32,6 +33,9 @@ import {
   useGroupLabel,
 } from "./week-plan-parts";
 import type { WeekPlanItem } from "./week-plan-types";
+
+/** A card's name is cut after this many lines; the task's sheet shows it whole. */
+export const CARD_TITLE_LINES = 2;
 
 export function TaskCard({ item }: { item: WeekPlanItem }) {
   const { t } = useTranslation();
@@ -88,7 +92,7 @@ export function TaskCard({ item }: { item: WeekPlanItem }) {
         .join(", ")}
       accessibilityHint={t("labor.weekPlan.card.openHint")}
       onPress={() => openTask(item.id)}
-      className="gap-1.5 rounded-[14px] border border-line bg-card px-3 py-2.5 active:opacity-80"
+      className="gap-1 rounded-[14px] border border-line bg-card px-3 py-2 active:opacity-80"
       style={cardShadow(tokens)}
     >
       <View className="flex-row items-start gap-2">
@@ -107,6 +111,7 @@ export function TaskCard({ item }: { item: WeekPlanItem }) {
         ) : null}
         <Text
           testID={`wp-task-title-${item.id}`}
+          numberOfLines={CARD_TITLE_LINES}
           className="min-w-0 flex-1 font-sans-semibold text-[15.5px] leading-[21px] text-ink"
         >
           {item.title}
@@ -115,7 +120,7 @@ export function TaskCard({ item }: { item: WeekPlanItem }) {
         <StatusStamp testID={`wp-status-${item.id}`} status={item.status} />
       </View>
 
-      <View className="flex-row flex-wrap items-center gap-x-2.5 gap-y-1">
+      <View className="flex-row flex-wrap items-center gap-x-2.5 gap-y-0.5">
         {ratio !== null ? (
           <View style={{ flexGrow: 1, flexBasis: 72, maxWidth: 150 }}>
             <Bar ratio={ratio} testID={`wp-bar-${item.id}`} />

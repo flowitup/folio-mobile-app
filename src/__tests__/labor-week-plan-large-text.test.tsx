@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react-native";
+import { fireEvent, render, screen } from "@testing-library/react-native";
 import type { ReactNode } from "react";
 import { StyleSheet } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -10,7 +10,10 @@ import type { WeekPlanContextValue } from "@/features/labor/week-plan/week-plan-
 import { DayStrip } from "@/features/labor/week-plan/week-plan-day-strip";
 import { OwnerList } from "@/features/labor/week-plan/week-plan-owner";
 import { STEPPER_BUTTON } from "@/features/labor/week-plan/week-plan-stepper";
-import { TaskCard } from "@/features/labor/week-plan/week-plan-task-card";
+import {
+  CARD_TITLE_LINES,
+  TaskCard,
+} from "@/features/labor/week-plan/week-plan-task-card";
 import { TaskDetail } from "@/features/labor/week-plan/week-plan-task-detail";
 import type { WeekPlanItem } from "@/features/labor/week-plan/week-plan-types";
 import { NO_WEEK_FILTER, weekDays } from "@/lib/labor/week-plan";
@@ -150,13 +153,18 @@ describe("weekly plan at large text", () => {
     },
   );
 
-  it("lets a card's name wrap, with no fixed height anywhere on the card", async () => {
+  it("lets a card's name wrap on two lines, with no fixed height anywhere on the card", async () => {
     mockFontScale = 1.5;
     await render(inApp(<TaskCard item={JOB} />));
 
+    // Two lines at most on the card (the sheet shows the name whole), and the screen reader
+    // still hears all of it.
     expect(
       screen.getByTestId(`wp-task-title-${JOB.id}`).props.numberOfLines,
-    ).toBeUndefined();
+    ).toBe(CARD_TITLE_LINES);
+    expect(
+      screen.getByTestId(`wp-task-${JOB.id}`).props.accessibilityLabel,
+    ).toContain(JOB.title);
     expect(flat(`wp-task-${JOB.id}`).height).toBeUndefined();
     expect(flat(`wp-delay-${JOB.id}`).height).toBeUndefined();
     expect(
@@ -187,6 +195,12 @@ describe("weekly plan at large text", () => {
     // The chosen rating is marked by more than its colour: a thicker edge.
     expect(flat(`wp-rate-${JOB.id}-not_achieved`).borderWidth).toBe(2);
     expect(flat(`wp-rate-${JOB.id}-achieved`).borderWidth).toBe(1);
+    // A task rated before shows its reason on one line; a tap opens the reasons.
+    expect(screen.queryByTestId(`wp-rate-reason-${JOB.id}`)).toBeNull();
+    const line = flat(`wp-rate-summary-${JOB.id}`);
+    expect(line.minHeight).toBeGreaterThanOrEqual(BUTTON_MIN_HEIGHT.sm);
+    expect(line.height).toBeUndefined();
+    await fireEvent.press(screen.getByTestId(`wp-rate-summary-${JOB.id}`));
     // The reasons are chips that wrap, each a touch target.
     for (const reason of ["materials", "weather", "other"]) {
       const style = flat(`wp-rate-why-${JOB.id}-${reason}`);

@@ -2,8 +2,9 @@
  * "Kế hoạch tuần": the weekly labor plan of a project. A task is created once and runs over
  * several days; each day takes the quantity done that day; the task is rated by hand, once.
  *
- * The phone shows one day at a time: the week's summary as a row of chips, the days of the
- * week as a strip, then the tasks of the day chosen as short cards (a swipe goes to the next
+ * The phone shows one day at a time: the week bar (the week's arrows and its summary chips on
+ * one row, the days of the week as a strip under it, the only part that stays on screen while
+ * the page scrolls), then the tasks of the day chosen as short cards (a swipe goes to the next
  * day, "Cả tuần" lists every task). A card opens the task's sheet, where everything is typed;
  * the owner's own tasks are a checklist behind the chip that floats at the bottom. The web's
  * A4 sheet and its grid are not drawn here.
@@ -38,7 +39,6 @@ import {
   deleteNeedsConfirm,
   dowKey,
   entryOn,
-  formatWeekRange,
   groupOptions,
   isWeekFilterActive,
   isoWeekNumber,
@@ -71,11 +71,10 @@ import type {
   PlanWorker,
   WeekPlanContextValue,
 } from "./week-plan-context";
-import { DayStrip } from "./week-plan-day-strip";
+import { WeekBar, useWeekPlanBar } from "./week-plan-bar";
 import { useWeekPlanDock } from "./week-plan-dock";
 import { OwnerList } from "./week-plan-owner";
 import { OutlineAction, Stamp, qtyLabel } from "./week-plan-parts";
-import { WeekSummary } from "./week-plan-summary";
 import { useDaySwipe } from "./week-plan-swipe";
 import { TaskCard } from "./week-plan-task-card";
 import { TaskDetail } from "./week-plan-task-detail";
@@ -102,8 +101,13 @@ interface WeekPlanTabProps {
   workers: Worker[];
   colorOf: (workerId: string) => string;
   roleOf: (workerId: string) => string | null;
-  /** Scrolls the page to `y`, counted from the top of this tab (another week starts from its top). */
+  /** Scrolls the page to `y`, counted from the top of the plan (another week starts from its top). */
   onScrollTo?: (y: number) => void;
+  /**
+   * The screen pins the week bar itself: it mounts `WeekPlanBar` in its scroller
+   * (`week-plan-bar`). Without it the bar is drawn at the top of the plan and scrolls away.
+   */
+  barHosted?: boolean;
 }
 
 export function WeekPlanTab({
@@ -114,6 +118,7 @@ export function WeekPlanTab({
   colorOf,
   roleOf,
   onScrollTo,
+  barHosted = false,
 }: WeekPlanTabProps) {
   const { t, i18n } = useTranslation();
   const tokens = useTokens();
@@ -575,92 +580,34 @@ export function WeekPlanTab({
         })}`
       : pendingDelete.title;
 
+  // The week's row and the day strip: pinned by the screen's scroller when it hosts the bar,
+  // drawn at the top of the plan otherwise.
+  const bar = (
+    <WeekPlanProvider value={context}>
+      <WeekBar
+        ready={data.status === "ready"}
+        saving={data.saving}
+        isThisWeek={weekStart === thisWeek}
+        onPreviousWeek={() => goToWeek(previousWeek)}
+        onNextWeek={() => goToWeek(nextWeek)}
+        onThisWeek={() => goToWeek(thisWeek)}
+        selectedDay={wholeWeek ? null : selectedDay}
+        onSelectDay={selectDay}
+      />
+    </WeekPlanProvider>
+  );
+  useWeekPlanBar(barHosted ? bar : null);
+
   return (
     <WeekPlanProvider value={context}>
       <View testID="week-plan" style={{ gap: 8 }}>
-        <View className="flex-row flex-wrap items-center gap-x-2 gap-y-1.5">
-          <WeekArrow
-            testID="wp-prev-week"
-            icon="chevron-left"
-            label={t("labor.weekPlan.prevWeek")}
-            onPress={() => goToWeek(previousWeek)}
-          />
-          <View className="shrink px-1" accessibilityLiveRegion="polite">
-            <Text
-              testID="wp-week-number"
-              className="font-serif-medium text-[18px] leading-[23px] text-ink"
-            >
-              {t("labor.weekPlan.weekNumber", { week: weekNumber })}
-            </Text>
-            <Text
-              testID="wp-week-range"
-              className="font-mono-regular text-[12px] leading-[16px] text-muted"
-            >
-              {formatWeekRange(days[0], days[days.length - 1])}
-            </Text>
-          </View>
-          <WeekArrow
-            testID="wp-next-week"
-            icon="chevron-right"
-            label={t("labor.weekPlan.nextWeek")}
-            onPress={() => goToWeek(nextWeek)}
-          />
-          {weekStart === thisWeek ? (
-            <Stamp
-              testID="wp-this-week"
-              tone="accent"
-              label={t("labor.weekPlan.thisWeek")}
-            />
-          ) : (
-            <Pressable
-              testID="wp-back-to-this-week"
-              accessibilityRole="button"
-              onPress={() => goToWeek(thisWeek)}
-              hitSlop={8}
-              className="justify-center px-1 active:opacity-70"
-              style={{ minHeight: BUTTON_MIN_HEIGHT.sm }}
-            >
-              <Text className="font-sans-medium text-[13.5px] leading-[19px] text-accent-ink underline">
-                {t("labor.weekPlan.backToThisWeek")}
-              </Text>
-            </Pressable>
-          )}
-          <View className="ml-auto">
-            {canEdit ? (
-              // Every change is saved as it is made: this mark says so, there is no "save
-              // the plan" button to press.
-              <View accessibilityLiveRegion="polite" testID="wp-save-state">
-                {data.saving ? (
-                  <Stamp
-                    tone="warning"
-                    label={t("labor.weekPlan.saving.saving")}
-                  />
-                ) : (
-                  <Stamp
-                    tone="positive"
-                    icon="check"
-                    label={t("labor.weekPlan.saving.saved")}
-                  />
-                )}
-              </View>
-            ) : (
-              <Stamp
-                testID="wp-read-only"
-                tone="muted"
-                icon="lock"
-                label={t("labor.weekPlan.readOnly")}
-              />
-            )}
-          </View>
-        </View>
-
+        {barHosted ? null : bar}
         {data.status === "loading" ? (
           <View testID="wp-loading" style={{ gap: 8 }}>
-            <Skeleton width="100%" height={44} radius={16} />
-            <Skeleton width="100%" height={56} radius={12} />
-            <Skeleton width="100%" height={72} radius={14} />
-            <Skeleton width="100%" height={72} radius={14} />
-            <Skeleton width="100%" height={72} radius={14} />
+            <Skeleton width="100%" height={52} radius={12} />
+            <Skeleton width="100%" height={64} radius={14} />
+            <Skeleton width="100%" height={64} radius={14} />
+            <Skeleton width="100%" height={64} radius={14} />
           </View>
         ) : data.status === "error" ? (
           <View testID="wp-load-failed">
@@ -672,13 +619,9 @@ export function WeekPlanTab({
           </View>
         ) : (
           <>
-            <WeekSummary />
-            <DayStrip
-              selected={wholeWeek ? null : selectedDay}
-              onSelect={selectDay}
-            />
-
-            {/* What is listed: a day (its tasks, what was done on it, who was on site) or the week. */}
+            {/* What is listed: a day (its tasks, what was done on it, who was on site) or the
+                week. The day's name stays short, so the two buttons share its line; when they
+                no longer fit (large text) they go under it together, at the right. */}
             <View className="flex-row flex-wrap items-center gap-x-2 gap-y-1">
               <View
                 testID="wp-day-line"
@@ -693,11 +636,17 @@ export function WeekPlanTab({
                 >
                   {wholeWeek
                     ? t("labor.weekPlan.list.allWeek")
-                    : dayRel(selectedDay, today) === "today"
-                      ? `${t("labor.weekPlan.days.today")} · ${dayLabel(selectedDay)}`
-                      : dayLabel(selectedDay)}
+                    : dayLabel(selectedDay)}
                 </Text>
                 <View className="flex-row flex-wrap items-center gap-x-2">
+                  {!wholeWeek && dayRel(selectedDay, today) === "today" ? (
+                    <Text
+                      testID="wp-list-today"
+                      className="font-sans-semibold text-[12.5px] leading-[17px] text-accent-ink"
+                    >
+                      {t("labor.weekPlan.days.today")}
+                    </Text>
+                  ) : null}
                   <Text
                     testID="wp-list-count"
                     className="font-sans text-[12.5px] leading-[17px] text-muted"
@@ -748,50 +697,58 @@ export function WeekPlanTab({
                   ) : null}
                 </View>
               </View>
-              <Pressable
-                testID="wp-all-week"
-                accessibilityRole="switch"
-                accessibilityState={{ checked: wholeWeek }}
-                accessibilityLabel={t("labor.weekPlan.list.allWeekAria")}
-                onPress={() => {
-                  // Off: back to the day, and what the summary narrowed goes with it.
-                  if (wholeWeek) {
-                    clearFilter();
-                    setAllWeek(false);
-                  } else setAllWeek(true);
-                }}
-                className="justify-center active:opacity-70"
-                style={{ minHeight: BUTTON_MIN_HEIGHT.sm }}
+              <View
+                testID="wp-list-actions"
+                className="ml-auto flex-row flex-wrap items-center justify-end gap-2"
+                style={{ maxWidth: "100%" }}
               >
-                {/* On: filled in ink, with a check, never colour alone. */}
-                <View
-                  className={`flex-row items-center gap-1 rounded-full border px-3 py-1.5 ${wholeWeek ? "border-ink bg-ink" : "border-line-strong bg-card"}`}
+                <Pressable
+                  testID="wp-all-week"
+                  accessibilityRole="switch"
+                  accessibilityState={{ checked: wholeWeek }}
+                  accessibilityLabel={t("labor.weekPlan.list.allWeekAria")}
+                  onPress={() => {
+                    // Off: back to the day, and what the summary narrowed goes with it.
+                    if (wholeWeek) {
+                      clearFilter();
+                      setAllWeek(false);
+                    } else setAllWeek(true);
+                  }}
+                  className="justify-center active:opacity-70"
+                  style={{ minHeight: BUTTON_MIN_HEIGHT.sm, flexShrink: 1 }}
                 >
-                  {wholeWeek ? (
-                    <Icon name="check" size={13} color={tokens.onInk} />
-                  ) : null}
-                  <Text
-                    className={`font-sans-medium text-[13px] leading-[18px] ${wholeWeek ? "text-on-ink" : "text-ink"}`}
+                  {/* On: filled in ink, with a check, never colour alone. */}
+                  <View
+                    className={`flex-row items-center gap-1 rounded-full border px-3 py-1.5 ${wholeWeek ? "border-ink bg-ink" : "border-line-strong bg-card"}`}
                   >
-                    {t("labor.weekPlan.list.allWeek")}
-                  </Text>
-                </View>
-              </Pressable>
-              {canEdit ? (
-                <Button
-                  testID="wp-new-task"
-                  label={t("labor.weekPlan.task.add")}
-                  size="sm"
-                  onPress={() =>
-                    openTarget({
-                      mode: "create",
-                      kind: "site",
-                      // A task added from a day starts on that day.
-                      day: wholeWeek ? defaultDay(days, today) : selectedDay,
-                    })
-                  }
-                />
-              ) : null}
+                    {wholeWeek ? (
+                      <Icon name="check" size={13} color={tokens.onInk} />
+                    ) : null}
+                    <Text
+                      className={`shrink font-sans-medium text-[13px] leading-[18px] ${wholeWeek ? "text-on-ink" : "text-ink"}`}
+                    >
+                      {t("labor.weekPlan.list.allWeek")}
+                    </Text>
+                  </View>
+                </Pressable>
+                {canEdit ? (
+                  <Button
+                    testID="wp-new-task"
+                    label={t("labor.weekPlan.task.add")}
+                    size="sm"
+                    // A label wider than the line (large text) wraps inside the button.
+                    style={{ flexShrink: 1 }}
+                    onPress={() =>
+                      openTarget({
+                        mode: "create",
+                        kind: "site",
+                        // A task added from a day starts on that day.
+                        day: wholeWeek ? defaultDay(days, today) : selectedDay,
+                      })
+                    }
+                  />
+                ) : null}
+              </View>
             </View>
 
             {future && siteTasks.length > 0 ? (
@@ -989,34 +946,5 @@ export function WeekPlanTab({
         }}
       />
     </WeekPlanProvider>
-  );
-}
-
-function WeekArrow({
-  icon,
-  label,
-  onPress,
-  testID,
-}: {
-  icon: "chevron-left" | "chevron-right";
-  label: string;
-  onPress: () => void;
-  testID: string;
-}) {
-  const tokens = useTokens();
-  return (
-    <Pressable
-      testID={testID}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={onPress}
-      className="items-center justify-center rounded-xl border border-line-strong bg-card active:opacity-70"
-      style={{
-        minWidth: BUTTON_MIN_HEIGHT.sm,
-        minHeight: BUTTON_MIN_HEIGHT.sm,
-      }}
-    >
-      <Icon name={icon} size={18} color={tokens.ink} />
-    </Pressable>
   );
 }
