@@ -170,4 +170,23 @@ describe("weekly plan · messages", () => {
       "2 thợ có mặt",
     );
   });
+
+  it("names the summary's filter: 'Bỏ lọc', and how many tasks are left", () => {
+    const tVi = i18n.getFixedT("vi");
+    expect(tVi("labor.weekPlan.filter.clear")).toBe("Bỏ lọc");
+    expect(tVi("labor.weekPlan.filter.count", { count: 2 })).toBe("2 việc");
+    expect(tVi("labor.weekPlan.filter.unit", { unit: "m²" })).toBe(
+      "Đơn vị: m²",
+    );
+    const tEn = i18n.getFixedT("en");
+    expect(tEn("labor.weekPlan.filter.count", { count: 1 })).toBe("1 task");
+    expect(tEn("labor.weekPlan.filter.count", { count: 0 })).toBe("0 tasks");
+    const tFr = i18n.getFixedT("fr");
+    expect(tFr("labor.weekPlan.filter.count", { count: 1 })).toBe("1 tâche");
+    expect(tFr("labor.weekPlan.filter.count", { count: 2 })).toBe("2 tâches");
+    for (const locale of [vi, fr, en])
+      expect(Object.keys(locale.labor.weekPlan.filter)).toEqual(
+        Object.keys(vi.labor.weekPlan.filter),
+      );
+  });
 });

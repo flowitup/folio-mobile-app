@@ -799,7 +799,6 @@
         "delayedNone": "Aucune tâche en retard",
         "stars_one": "{{count}} tâche au-delà du prévu",
         "stars_other": "{{count}} tâches au-delà du prévu",
-        "owner": "Mes tâches : {{done}}/{{total}} faites",
         "unitsTitle": "Prévu et réalisé par unité",
         "planned": "prévu",
         "actual": "Réalisé",
@@ -814,6 +813,17 @@
         "tasks_other": "{{count}} tâches",
         "noTasks": "Aucune tâche",
         "noQty": "Quantité non saisie"
+      },
+      "filter": {
+        "title": "Tâches filtrées",
+        "hint": "Touchez un élément pour filtrer la liste des tâches ci-dessous.",
+        "clear": "Retirer le filtre",
+        "count_one": "{{count}} tâche",
+        "count_other": "{{count}} tâches",
+        "late": "Tâches en retard",
+        "unit": "Unité : {{unit}}",
+        "empty": "Aucune tâche ne correspond à ce choix.",
+        "emptyHint": "Touchez « Retirer le filtre » pour revoir toutes les tâches de la semaine."
       },
       "status": {
         "group": "Évaluation de la tâche",
@@ -858,7 +868,6 @@
         "labelReason": "En retard sur le prévu : {{day}}, seulement {{qty}}, {{reason}}"
       },
       "task": {
-        "sectionTitle": "Tâches du chantier",
         "add": "Ajouter une tâche",
         "empty": "Aucune tâche de chantier cette semaine.",
         "emptyHint": "Cliquez sur « Ajouter une tâche » pour planifier une tâche sur un ou plusieurs jours.",
@@ -880,7 +889,6 @@
         "dayReasonAria": "Raison du retard, {{day}} : {{reason}}",
         "dayNote": "Note du jour",
         "dayNotePlaceholder": "Note du jour (facultatif)",
-        "dayDetailTitle": "{{day}} : raison du retard et note",
         "addDay": "Ajouter un jour",
         "addDayAria": "Ajouter un jour à la tâche : {{task}}",
         "removeDay": "Retirer ce jour",
@@ -893,7 +901,20 @@
         "continuesTo": "Se poursuit jusqu'au {{date}}",
         "crewAria": "Ouvriers : {{names}}",
         "crewCountAria_one": "{{count}} ouvrier",
-        "crewCountAria_other": "{{count}} ouvriers"
+        "crewCountAria_other": "{{count}} ouvriers",
+        "qtyMinusAria": "Diminuer la quantité de {{day}}",
+        "qtyPlusAria": "Augmenter la quantité de {{day}}"
+      },
+      "card": {
+        "logged": "{{day}} : {{qty}}",
+        "notLogged": "{{day}} : pas encore noté",
+        "openHint": "Touchez pour noter la quantité de chaque jour et évaluer"
+      },
+      "list": {
+        "allWeek": "Toute la semaine",
+        "allWeekAria": "Voir toutes les tâches de la semaine",
+        "dayEmpty": "Aucune tâche ce jour-là.",
+        "dayEmptyHint": "Touchez un autre jour, ou « Toute la semaine » pour tout voir."
       },
       "owner": {
         "title": "Mes tâches",
@@ -906,7 +927,10 @@
         "addAria": "Ajouter une tâche pour moi",
         "dayAria": "Jour",
         "add": "Ajouter",
-        "deleteAria": "Supprimer la tâche : {{task}}"
+        "deleteAria": "Supprimer la tâche : {{task}}",
+        "chipOpenAria_one": "Mes tâches : {{count}} à faire",
+        "chipOpenAria_other": "Mes tâches : {{count}} à faire",
+        "chipDoneAria": "Mes tâches : tout est fait"
       },
       "group": {
         "label": "Catégorie",

@@ -7,9 +7,19 @@ import { ProjectTopBar } from "@/components/shell/project-top-bar";
 import { Segmented } from "@/components/ui/chip";
 import { ScreenTitle } from "@/components/ui/typography";
 import { RestrictedNotice } from "@/features/labor/restricted-area";
+import {
+  WEEK_PLAN_DOCK_RESERVE,
+  WeekPlanDock,
+} from "@/features/labor/week-plan/week-plan-dock";
+import {
+  WEEK_PLAN_BAR_STICKY,
+  WeekPlanBar,
+  weekPlanBarFrame,
+} from "@/features/labor/week-plan/week-plan-bar";
 import { WeekPlanTab } from "@/features/labor/week-plan/week-plan-tab";
 import { useSelectedProject } from "@/features/projects/selected-project";
 import { refreshKeys, usePullToRefresh } from "@/lib/query/use-pull-to-refresh";
+import { useTokens } from "@/theme/tokens";
 
 /** The labor segments a member sees; only the weekly plan opens. */
 export const MEMBER_LABOR_SEGMENTS = [
@@ -33,6 +43,7 @@ type MemberSegment = (typeof MEMBER_LABOR_SEGMENTS)[number];
  */
 export function MemberLaborTab() {
   const { t } = useTranslation();
+  const tokens = useTokens();
   const { projectId } = useSelectedProject();
   const [segment, setSegment] = useState<MemberSegment>("weekPlan");
   const scrollRef = useRef<ScrollView>(null);
@@ -50,7 +61,18 @@ export function MemberLaborTab() {
         testID="labor-member-scroll"
         className="flex-1"
         contentContainerClassName="px-4 pt-3.5"
-        contentContainerStyle={{ gap: 16, paddingBottom: bottomPadding }}
+        // The plan's week bar stays on screen while its cards scroll: the third child, after
+        // the title and the segments.
+        stickyHeaderIndices={
+          segment === "weekPlan" ? WEEK_PLAN_BAR_STICKY : undefined
+        }
+        contentContainerStyle={{
+          gap: 16,
+          paddingBottom:
+            segment === "weekPlan"
+              ? Math.max(bottomPadding, WEEK_PLAN_DOCK_RESERVE)
+              : bottomPadding,
+        }}
       >
         <ScreenTitle testID="labor-title">{t("tabs.labor")}</ScreenTitle>
         <Segmented<MemberSegment>
@@ -65,12 +87,20 @@ export function MemberLaborTab() {
         />
         {segment === "weekPlan" ? (
           <View
-            testID="labor-week-plan"
+            key="week-bar"
+            testID="labor-week-bar"
+            style={weekPlanBarFrame(tokens)}
             onLayout={(event) => {
               weekPlanTop.current = event.nativeEvent.layout.y;
             }}
           >
+            <WeekPlanBar />
+          </View>
+        ) : null}
+        {segment === "weekPlan" ? (
+          <View testID="labor-week-plan">
             <WeekPlanTab
+              barHosted
               projectId={projectId}
               canEdit={false}
               fullView={false}
@@ -89,6 +119,7 @@ export function MemberLaborTab() {
           <RestrictedNotice message={t("labor.restricted.labor")} />
         )}
       </ScrollView>
+      {segment === "weekPlan" ? <WeekPlanDock /> : null}
     </View>
   );
 }

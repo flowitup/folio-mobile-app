@@ -2,6 +2,10 @@
  * The rating of a task: four buttons, pressed by hand, once for the whole task. "Tạm được"
  * and "Chưa đạt" are saved only with a reason; "Không làm" may carry one. The app never
  * proposes a rating from the quantities.
+ *
+ * The reason form (the reasons, the note) is open only while a reason is being given. Once
+ * the rating is saved it folds into one line, "Lý do: …", which opens it again on a tap; a
+ * task rated before shows that line too.
  */
 
 import { useState } from "react";
@@ -17,6 +21,7 @@ import {
   Cap,
   DraftField,
   PlanField,
+  REASON_ICON,
   ReasonChips,
   STATUS_ICON,
   STATUS_TONE,
@@ -50,11 +55,14 @@ export function RatingButtons({ item }: { item: WeekPlanItem }) {
   const [pending, setPending] = useState<NeedsReason | null>(null);
   // "Khác" was chosen and waits for its note.
   const [otherDraft, setOtherDraft] = useState<string | null>(null);
+  // The reason of a rating already saved is being changed.
+  const [editing, setEditing] = useState(false);
 
   const shown = pending ?? item.status;
   const reset = () => {
     setPending(null);
     setOtherDraft(null);
+    setEditing(false);
   };
 
   const press = (rating: WeekPlanRating) => {
@@ -72,6 +80,8 @@ export function RatingButtons({ item }: { item: WeekPlanItem }) {
     }
     reset();
     if (!needsReason(rating)) {
+      // "Không làm" is saved at once; its reason, optional, is offered right away.
+      if (rating === "skipped") setEditing(true);
       editItem(
         item.id,
         rating === "achieved"
@@ -100,12 +110,12 @@ export function RatingButtons({ item }: { item: WeekPlanItem }) {
       setOtherDraft("");
       return;
     }
-    setOtherDraft(null);
     editItem(
       item.id,
       pending ? { status: pending, reason_code: code } : { reason_code: code },
     );
-    setPending(null);
+    // Saved: the form folds.
+    reset();
   };
 
   const saveOther = () => {
@@ -121,6 +131,14 @@ export function RatingButtons({ item }: { item: WeekPlanItem }) {
 
   const showReason = required || shown === "skipped";
   const reasonCode = otherDraft !== null ? "other" : item.reason_code;
+  const formOpen = pending !== null || otherDraft !== null || editing;
+  const note = item.reason_note?.trim();
+  // The folded line: the reason and its note, or the question when none was given.
+  const summary = item.reason_code
+    ? [t(`labor.weekPlan.reason.${item.reason_code}`), note]
+        .filter(Boolean)
+        .join(" · ")
+    : note || null;
 
   return (
     <View testID={`wp-rate-${item.id}`} className="gap-2.5">
@@ -168,7 +186,47 @@ export function RatingButtons({ item }: { item: WeekPlanItem }) {
         })}
       </View>
 
-      {showReason ? (
+      {showReason && !formOpen ? (
+        <Pressable
+          testID={`wp-rate-summary-${item.id}`}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: false }}
+          accessibilityLabel={
+            summary
+              ? `${t("labor.weekPlan.rating.reason")}: ${summary}`
+              : t(WHY_KEY[shown as keyof typeof WHY_KEY])
+          }
+          accessibilityHint={t("common.edit")}
+          onPress={() => setEditing(true)}
+          className="flex-row items-center gap-2 rounded-xl border border-line-2 bg-card px-3 py-1.5 active:opacity-70"
+          style={{ minHeight: BUTTON_MIN_HEIGHT.sm }}
+        >
+          {item.reason_code ? (
+            <Icon
+              name={REASON_ICON[item.reason_code]}
+              size={15}
+              color={tokens.ink}
+            />
+          ) : null}
+          <Text className="min-w-0 flex-1 font-sans text-[13.5px] leading-[19px] text-ink">
+            {summary ? (
+              <>
+                <Text className="text-muted">
+                  {t("labor.weekPlan.rating.reason")}:{" "}
+                </Text>
+                <Text className="font-sans-semibold">{summary}</Text>
+              </>
+            ) : (
+              <Text className="text-muted">
+                {t(WHY_KEY[shown as keyof typeof WHY_KEY])}
+              </Text>
+            )}
+          </Text>
+          <Icon name="edit-3" size={15} color={tokens.muted} />
+        </Pressable>
+      ) : null}
+
+      {showReason && formOpen ? (
         <View testID={`wp-rate-reason-${item.id}`} className="gap-2">
           <Cap>{t(WHY_KEY[shown as keyof typeof WHY_KEY])}</Cap>
           <ReasonChips
@@ -236,7 +294,11 @@ export function RatingButtons({ item }: { item: WeekPlanItem }) {
               onEdit={(reason_note) =>
                 editItem(item.id, { reason_note }, "typing")
               }
-              onCommit={() => commit(item.id)}
+              onCommit={() => {
+                commit(item.id);
+                // The note is done with: the form folds, with the note on its line.
+                setEditing(false);
+              }}
               placeholder={t("labor.weekPlan.reason.notePlaceholder")}
               accessibilityLabel={t("labor.weekPlan.reason.noteAria")}
               returnKeyType="done"
