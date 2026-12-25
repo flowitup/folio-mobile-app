@@ -2,7 +2,7 @@
   "expo": {
     "name": "Folio",
     "slug": "folio-mobile-app",
-    "version": "0.5.38",
+    "version": "0.5.39",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "folio",
@@ -28,6 +28,7 @@
     },
     "android": {
       "package": "com.flowitup.folio",
+      "googleServicesFile": "./google-services.json",
       "intentFilters": [
         {
           "action": "VIEW",
