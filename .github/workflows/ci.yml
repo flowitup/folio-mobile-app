@@ -6,7 +6,7 @@
 #                   version:minor | version:patch, default patch; version:none opts
 #                   out), and pushes the commit back to the PR branch. This keeps the
 #                   manifests roughly right; it does not decide the release.
-#   lint, type-check (parallel) → test.
+#   lint, type-check, app bundle (parallel) → test.
 #
 # Push to master (a squash-merged PR):
 #   release → computes the next version from the TAG LIST, tags the merge commit and
@@ -227,15 +227,47 @@ jobs:
       - run: npm ci
       - run: npm run type-check
 
-  # Job 4: jest (after lint + type-check)
+  # Job 4: build the app's JavaScript the way a release does (parallel with lint).
+  # Jest loads only the files a test touches: a missing import or image in any other
+  # file would first show up when a build is cut on the Mac.
+  bundle:
+    name: App bundle
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: [version-bump]
+    if: always() && (needs.version-bump.result == 'success' || needs.version-bump.result == 'skipped')
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.head_ref || github.ref }}
+
+      - name: Pull latest changes (post-bump commit)
+        if: github.event_name == 'pull_request'
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: git pull origin "$HEAD_REF" || true
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - run: npm ci
+      - run: npx expo export --platform ios --platform android --output-dir /tmp/bundle
+
+  # Job 5: jest (after lint + type-check + bundle)
   test:
     name: Test
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    needs: [lint, type-check]
+    needs: [lint, type-check, bundle]
     # Explicit result checks: the default success() also inspects transitive
     # ancestors, and version-bump is skipped on pushes to master.
-    if: always() && needs.lint.result == 'success' && needs.type-check.result == 'success'
+    if: >-
+      always()
+      && needs.lint.result == 'success'
+      && needs.type-check.result == 'success'
+      && needs.bundle.result == 'success'
     steps:
       - uses: actions/checkout@v6
         with:
@@ -278,7 +310,7 @@ jobs:
             -f description="test (forwarded from ${EVENT_SHA:0:7})" \
             -f context="test"
 
-  # Job 5: release — tag + GitHub Release (push to master only)
+  # Job 6: release — tag + GitHub Release (push to master only)
   release:
     name: Release
     runs-on: ubuntu-latest

@@ -183,7 +183,8 @@ change, rebuild the binary (`npm run android:check-apk` tells you when the Andro
 | `npm run pdfjs:vendor`            | refreshes the bundled pdf.js under `assets/pdfjs/` from the pinned version     |
 
 Before every commit: `npx prettier --write`, `npm run lint`, `npm run type-check`, `npx jest --ci` —
-all four green, zero warnings (CI runs the last three).
+all four green, zero warnings (CI runs the last three, and builds the app
+bundle for both systems). `.claude/skills/verify/SKILL.md` has the longer check, against the real API and on a device.
 
 ## Releases (CI/CD)
 
@@ -192,7 +193,7 @@ all four green, zero warnings (CI runs the last three).
 - **Pull request to `master`** — the `version-bump` job reads the PR labels and commits the bump to
   `package.json`, `package-lock.json` and `app.json` (`expo.version`) on the PR branch:
   `version:major` / `version:minor` / `version:patch` (default when unlabeled) / `version:none` (no bump,
-  no release). Then `lint`, `type-check` and `test` run against the bumped commit.
+  no release). Then `lint`, `type-check`, `bundle` and `test` run against the bumped commit.
 - **Push to `master`** (squash merge) — the `release` job derives the next version from the highest
   existing `v*` tag plus the merged PR's label (not from `package.json`), tags it and publishes a GitHub
   Release with generated notes. `version:none` skips the release.
