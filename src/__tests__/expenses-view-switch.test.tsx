@@ -3,6 +3,7 @@ import { fireEvent, screen } from "@testing-library/react-native";
 import type { Invoice } from "@/features/invoices/invoice-types";
 import { buildSiteMoney } from "@/lib/dashboard/site-money";
 import { formatMoney } from "@/lib/format/money";
+import { shiftMonth } from "@/lib/format/date";
 import ExpensesTab from "../../app/(app)/(tabs)/expenses";
 import {
   INVOICE_MATERIALS,
@@ -393,7 +394,11 @@ describe("Chi phí · Biểu đồ · Số liệu công trình and the period (o
     const year = MONTH.slice(0, 4);
     expect(screen.queryByTestId("expense-chart-period")).toBeNull();
     expect(screen.queryByTestId(`expense-chart-period-${year}`)).toBeNull();
-    expect(screen.queryByTestId(`expense-chart-col-${year}-01`)).toBeNull();
+    // The first entry is this month's: this month has a column, the month before has none.
+    expect(screen.getByTestId(`expense-chart-col-${MONTH}`)).toBeTruthy();
+    expect(
+      screen.queryByTestId(`expense-chart-col-${shiftMonth(MONTH, -1)}`),
+    ).toBeNull();
     expect(screen.getByTestId("expense-chart-total")).toHaveTextContent(
       formatMoney(720),
     );
