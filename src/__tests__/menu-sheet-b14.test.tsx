@@ -205,16 +205,17 @@ describe("MenuSheet — B14 and L31", () => {
       "menu-billing",
       "menu-refunds",
       "menu-company-members",
+      "menu-company-labor-days",
     ]);
   });
 
-  it("goes from 12 rows to 11 and keeps every destination", async () => {
+  it("goes from 12 rows to 11, plus the company labor row, and keeps every destination", async () => {
     await renderWithProviders(<MenuSheet />);
     await screen.findByTestId("menu-refunds");
 
     expect(
       rowIds("menu-project-rows").length + rowIds("menu-company-rows").length,
-    ).toBe(11);
+    ).toBe(12); // 11 rows + "Nhân công theo công trường" (company admins)
     for (const gone of [
       "menu-section-documents",
       "menu-section-photos",

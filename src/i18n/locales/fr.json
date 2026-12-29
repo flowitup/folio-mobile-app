@@ -1903,6 +1903,18 @@
         "alreadyMember": "Vous appartenez déjà à cette entreprise."
       }
     },
+    "laborDays": {
+      "title": "Ouvriers par chantier",
+      "sub": "Sur quel chantier chaque ouvrier a travaillé, et quels jours du mois (jours validés seulement).",
+      "prev": "Mois précédent",
+      "next": "Mois suivant",
+      "loadError": "Impossible de charger les jours travaillés",
+      "empty": "Aucun jour travaillé en {{month}}.",
+      "days_one": "{{count}} jour",
+      "days_other": "{{count}} jours",
+      "legend": "½ = demi-journée · + = heures supplémentaires",
+      "menuSub": "Qui a travaillé où, et quels jours"
+    },
     "members": {
       "title": "Membres de l'entreprise",
       "companyLabel": "Entreprise",

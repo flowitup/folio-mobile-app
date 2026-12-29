@@ -1903,6 +1903,18 @@
         "alreadyMember": "Bạn đã thuộc công ty này."
       }
     },
+    "laborDays": {
+      "title": "Nhân công theo công trường",
+      "sub": "Mỗi thợ làm ở công trường nào, những ngày nào trong tháng (chỉ tính ngày đã xác nhận).",
+      "prev": "Tháng trước",
+      "next": "Tháng sau",
+      "loadError": "Không tải được ngày công",
+      "empty": "Tháng {{month}} chưa có ngày công nào.",
+      "days_one": "{{count}} ngày",
+      "days_other": "{{count}} ngày",
+      "legend": "½ = nửa ngày · + = tăng ca",
+      "menuSub": "Ai làm ở đâu, những ngày nào"
+    },
     "members": {
       "title": "Thành viên công ty",
       "companyLabel": "Công ty",
