@@ -1903,6 +1903,18 @@
         "alreadyMember": "You already belong to this company."
       }
     },
+    "laborDays": {
+      "title": "Workers by site",
+      "sub": "Which site each worker was on, and which days of the month (confirmed days only).",
+      "prev": "Previous month",
+      "next": "Next month",
+      "loadError": "Could not load worked days",
+      "empty": "No worked days in {{month}}.",
+      "days_one": "{{count}} day",
+      "days_other": "{{count}} days",
+      "legend": "½ = half day · + = overtime",
+      "menuSub": "Who worked where, and which days"
+    },
     "members": {
       "title": "Company members",
       "companyLabel": "Company",

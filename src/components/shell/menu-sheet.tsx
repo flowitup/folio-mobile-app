@@ -197,6 +197,13 @@ export function MenuSheet() {
           title: t("companies.members.title"),
           onPress: () => go("/company/members"),
         },
+        {
+          testID: "menu-company-labor-days",
+          icon: "users",
+          title: t("companies.laborDays.title"),
+          subtitle: t("companies.laborDays.menuSub"),
+          onPress: () => go("/company/labor-days"),
+        },
       ]
     : [];
 
